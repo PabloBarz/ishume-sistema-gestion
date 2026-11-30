@@ -9,6 +9,18 @@ export function centimos(valor, permitirCero = false) {
   const monto = Number(entero) * 100 + Number(decimal.padEnd(2, '0'));
   return Number.isSafeInteger(monto) && monto <= 999999999999 && (monto > 0 || permitirCero && monto === 0) ? monto : null;
 }
+function fechaLimiteISO(texto){
+  const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(texto||'').trim());
+  if(!m)return null;
+  const dia=Number(m[1]),mes=Number(m[2]),anio=Number(m[3]),fecha=new Date(Date.UTC(anio,mes-1,dia));
+  return fecha.getUTCFullYear()===anio&&fecha.getUTCMonth()===mes-1&&fecha.getUTCDate()===dia?`${m[3]}-${m[2]}-${m[1]}`:null;
+}
+function fechaLimiteTexto(valor){
+  if(!valor)return '';
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(valor));
+  return m?`${m[3]}/${m[2]}/${m[1]}`:'';
+}
+function fechaLimiteMostrar(valor){return fechaLimiteTexto(valor)||'—'}
 const metodosPago = ['Yape', 'Transferencia'];
 const esMasiva = o => Number.isSafeInteger(o?.id_solicitud) && o.id_solicitud > 0 && /^(?:OC-MAS-[0-9]+|ORDEN-MAS-[A-Z0-9]+-[0-9]+)$/.test(o.codigo);
 const moneda=n=>n===null||n===undefined?'—':formatCurrencyPEN(Number(n));
@@ -66,7 +78,7 @@ export async function init() {
     cerrarDetalle(); soltarArchivo();
     el('pagosDetalle').hidden = true;
     el('pagosCotizacionForm').reset();
-    clearErrors(['pagosArchivo', 'pagosImporte', 'pagosAdelanto']);
+    clearErrors(['pagosArchivo', 'pagosImporte', 'pagosAdelanto','pagosFechaLimitePago']);
     economiaActual=null;archivoSeleccionado=null;claveDocumento=crypto.randomUUID();
     el('pagosAdelanto').readOnly=false;el('pagosMotivoCampo').hidden=true;el('pagosMotivo').required=false;
   }
@@ -123,11 +135,11 @@ export async function init() {
         const desconocidas=resumen?n-resumen.cotizadas:null;
         const texto=resumen?(n+' '+(n===1?'orden':'órdenes')+' · Importes registrados: '+moneda(resumen.total)+' · Abonado: '+moneda(resumen.abonado)+' · Saldo: '+moneda(resumen.saldo)+(desconocidas?' · '+desconocidas+' sin cotización':'')):'Importes del proveedor no disponibles';
         const abrir=!!el('pagosBusqueda').value.trim()||(gruposAbiertos.get(id)??true);
-        return '<details class="card-panel pagos-proveedor-grupo" data-pago-proveedor="'+id+'" '+(abrir?'open':'')+'><summary><span class="pagos-proveedor-cabecera"><strong>'+esc(g.nombre)+'</strong><span>'+esc(texto)+'</span></span></summary><div class="table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Orden</th><th scope="col">Total</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+g.ordenes.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><strong class="cell-primary">'+esc(o.codigo)+'</strong>'+(o.importe==null?'<span class="cell-secondary">Sin cotización</span>':'')+'</td><td>'+moneda(o.importe)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div></details>';
+        return '<details class="card-panel pagos-proveedor-grupo" data-pago-proveedor="'+id+'" '+(abrir?'open':'')+'><summary><span class="pagos-proveedor-cabecera"><strong>'+esc(g.nombre)+'</strong><span>'+esc(texto)+'</span></span></summary><div class="table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Orden</th><th scope="col">Total</th><th scope="col">Fecha límite</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+g.ordenes.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><strong class="cell-primary">'+esc(o.codigo)+'</strong>'+(o.importe==null?'<span class="cell-secondary">Sin cotización</span>':'')+'</td><td>'+moneda(o.importe)+'</td><td>'+fechaLimiteMostrar(o.fecha_limite_pago)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div></details>';
       }).join('');
       el('pagosResultados').querySelectorAll('[data-pago-proveedor]').forEach(grupo=>grupo.querySelector('summary').addEventListener('click',()=>{if(!el('pagosBusqueda').value.trim())gruposAbiertos.set(Number(grupo.dataset.pagoProveedor),!grupo.open);}));
       }else{
-        el('pagosResultados').innerHTML=filas.length?'<div class="card-panel table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Orden / Proveedor</th><th scope="col">Total</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+filas.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><strong class="cell-primary">'+esc(o.codigo)+'</strong><span class="cell-secondary">'+esc(o.proveedor)+'</span>'+(o.importe==null?'<span class="cell-secondary">Sin cotización</span>':'')+'</td><td>'+moneda(o.importe)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div>':'';
+        el('pagosResultados').innerHTML=filas.length?'<div class="card-panel table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Orden / Proveedor</th><th scope="col">Total</th><th scope="col">Fecha límite</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+filas.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><strong class="cell-primary">'+esc(o.codigo)+'</strong><span class="cell-secondary">'+esc(o.proveedor)+'</span>'+(o.importe==null?'<span class="cell-secondary">Sin cotización</span>':'')+'</td><td>'+moneda(o.importe)+'</td><td>'+fechaLimiteMostrar(o.fecha_limite_pago)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div>':'';
       }
       paginaGeneral = data.pagina; hayMasGeneral = data.hayMas;
       el('pagosPaginacion').hidden = paginaGeneral === 1 && !hayMasGeneral;
@@ -316,16 +328,24 @@ export async function init() {
     el('pagosGuardar').disabled=valor||!economiaActual?.habilitado;
 
   }
+  el('pagosFechaLimitePago').addEventListener('input',event=>{
+    const entrada=event.currentTarget,digitos=entrada.value.replace(/\D/g,'').slice(0,8);
+    entrada.value=digitos.length>4?digitos.slice(0,2)+'/'+digitos.slice(2,4)+'/'+digitos.slice(4):digitos.length>2?digitos.slice(0,2)+'/'+digitos.slice(2):digitos;
+    clearErrors(['pagosFechaLimitePago']);
+  });
   el('pagosCotizacionForm').addEventListener('submit',async event=>{
     event.preventDefault();
     if(guardando)return;
     if(!economiaActual?.habilitado){el('pagosModalEstado').textContent='Falta preparar la base de datos de Pagos.';return;}
     const importes=calcular();
+    const textoFechaLimite=el('pagosFechaLimitePago').value.trim();
+    const fechaLimite=textoFechaLimite?fechaLimiteISO(textoFechaLimite):null;
+    if(textoFechaLimite&&!fechaLimite){setError('pagosFechaLimitePago','err-pagosFechaLimitePago','Escribe una fecha válida como DD/MM/AAAA.');showToast('Revisa la fecha límite de pago.','warning');return;}
     if(importes.importe===null||importes.adelanto===null||importes.saldo===null){showToast('Revisa el importe y el adelanto.','warning');return;}
     if(!archivoSeleccionado&&(!economiaActual.documento||documentoQuitado)){setError('pagosArchivo','err-pagosArchivo','Selecciona una imagen o PDF.');showToast('Selecciona una imagen o PDF.','warning');return;}
     if(importes.adelanto>0&&!metodosPago.includes(el('pagosMetodoAdelanto').value)){el('pagosModalEstado').textContent='Selecciona el método del adelanto.';return;}
     if(economiaActual.documento&&(!el('pagosMotivo').value.trim()||importes.importe<centimos(String(economiaActual.abonado),true))){el('pagosModalEstado').textContent='Indica el motivo y un importe que cubra los abonos registrados.';return;}
-    const datos={clave_operacion:claveDocumento,importe:(importes.importe/100).toFixed(2),adelanto:(importes.adelanto/100).toFixed(2),metodo_pago:importes.adelanto>0?el('pagosMetodoAdelanto').value:'',version_esperada:economiaActual.documento?.version??0,motivo:el('pagosMotivo').value.trim()};
+    const datos={clave_operacion:claveDocumento,importe:(importes.importe/100).toFixed(2),adelanto:(importes.adelanto/100).toFixed(2),metodo_pago:importes.adelanto>0?el('pagosMetodoAdelanto').value:'',version_esperada:economiaActual.documento?.version??0,motivo:el('pagosMotivo').value.trim(),fecha_limite_pago:textoFechaLimite};
     ocupacion(true);el('pagosModalEstado').textContent='Guardando documento…';
     try{
       const r=await fetch('/api/pagos/ordenes/'+orden.id_solicitud+'/documento',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Pagos-Datos':encodeURIComponent(JSON.stringify(datos)),'X-Pagos-Nombre':encodeURIComponent(archivoSeleccionado?.name||''),'X-Pagos-Mime':archivoSeleccionado?.type||''},body:archivoSeleccionado||new Uint8Array(),signal:AbortSignal.timeout(30000)});
@@ -340,8 +360,9 @@ export async function init() {
   });
   function prepararDocumento() {
     soltarArchivo();archivoSeleccionado=null;documentoQuitado=false;claveDocumento=crypto.randomUUID();
-    el('pagosCotizacionForm').reset();clearErrors(['pagosArchivo','pagosImporte','pagosAdelanto']);
+    el('pagosCotizacionForm').reset();clearErrors(['pagosArchivo','pagosImporte','pagosAdelanto','pagosFechaLimitePago']);
     const existe=!!economiaActual.documento;
+    el('pagosFechaLimitePago').value=existe?fechaLimiteTexto(economiaActual.documento.fecha_limite_pago):'';
     el('pagosImporte').value=existe?economiaActual.importe:'';el('pagosAdelanto').value='';el('pagosAdelanto').readOnly=existe;el('pagosAdelantoCampo').hidden=existe;
     el('pagosMotivoCampo').hidden=!existe;el('pagosMotivo').required=existe;
     if(existe)mostrarArchivoFormulario(economiaActual.documento.nombre,economiaActual.documento.mime,economiaActual.documento.url);

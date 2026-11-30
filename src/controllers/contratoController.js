@@ -23,8 +23,10 @@ export const contratoController = {
     res.set('Cache-Control', 'no-store');
     try {
       const contrato = await contratoService.obtenerPorId(id);
+      const contratoConCantidades=await contratoPedidoService.agregarResumenCantidades(contrato);
       const registrados=await contratoPedidoService.registrados([Number(id)]);
-      return res.json({ success: true, data: {...contrato,pedido_registrado:registrados.has(Number(id))} });
+      const cantidad_comprada_total=await contratoPedidoService.cantidadCompradaContrato(Number(id));
+      return res.json({ success: true, data: {...contratoConCantidades,pedido_registrado:registrados.has(Number(id)),cantidad_comprada_total} });
     } catch (error) {
       return res.status(error.status || 500).json({
         success: false,

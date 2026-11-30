@@ -18,7 +18,7 @@ export function getAuthRuntime() {
     lastConfigurationError = undefined;
     return runtime;
   } catch (error) {
-    if (!['JWT_SECRET', 'JWT_EXPIRES_IN', 'AUTH_COOKIE_SAME_SITE', 'AUTH_COOKIE_SECURE']
+    if (!['JWT_SECRET', 'AUTH_COOKIE_SAME_SITE', 'AUTH_COOKIE_SECURE']
       .some((name) => error.message.includes(name))) throw error;
     if (lastConfigurationError !== error.message) {
       console.error(`Authentication is unavailable: ${error.message}`);

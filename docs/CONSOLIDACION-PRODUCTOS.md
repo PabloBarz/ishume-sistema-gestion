@@ -4,7 +4,7 @@ Preparacion y revision inicial de pedidos: conservar colegios, contratos,
 cantidades originales y proveedores. No cambia su registro.
 
 Consultas de pedidos ya guardados, revision de consolidacion de pedidos internos,
-ordenes generadas, PDF y seguimiento general: usar
+ordenes generadas y PDF: usar
 `public/js/shared/consolidacionProductos.js` con un unico pedido/orden y proveedor.
 La tabla visible contiene productos acumulados por identidad real, sin destinos.
 
@@ -20,7 +20,3 @@ se rechaza con un mensaje, en lugar de adivinar o ocultar diferencias.
 La funcion solo crea copias para presentacion. No actualiza MySQL, instantaneas,
 contratos, `solicitud_ordenes` ni `orden_distribuciones`. Estas relaciones siguen
 disponibles para preparar cajas, distribuir por colegio y despachar.
-
-El seguimiento recibe los mismos modelos consolidados, y sus cantidades
-recibidas temporales se mantienen solo en memoria. La futura integracion real
-debera distinguir el seguimiento general de la distribucion operativa por destino.

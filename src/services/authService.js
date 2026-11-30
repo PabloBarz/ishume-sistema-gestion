@@ -65,12 +65,13 @@ export function createAuthService({ pool, config, bcryptImpl = bcrypt, jwtImpl =
         config.secret,
         {
           algorithm: 'HS256',
-          expiresIn: config.expiresIn,
           issuer: config.issuer,
           audience: config.audience,
         },
       );
-      const { exp } = jwtImpl.decode(token);
+      // La sesión permanece vigente hasta que el usuario cierre sesión o un
+      // administrador revoque sus sesiones. DATETIME permite fechas hasta 9999.
+      const sessionExpiry = '9999-12-31 23:59:59';
       await connection.execute(
         'UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = ?',
         [row.id_usuario],
@@ -78,11 +79,11 @@ export function createAuthService({ pool, config, bcryptImpl = bcrypt, jwtImpl =
       await connection.execute(
         `INSERT INTO sesiones_usuario (id_usuario, jti_hash, expira_en)
          VALUES (?, ?, ?)`,
-        [row.id_usuario, hashJti(jti), new Date(exp * 1000)],
+        [row.id_usuario, hashJti(jti), sessionExpiry],
       );
       await connection.commit();
       transactionStarted = false;
-      return { token, user: safeUser(row), expiresAt: new Date(exp * 1000) };
+      return { token, user: safeUser(row), expiresAt: null };
     } catch (error) {
       if (transactionStarted) await connection.rollback();
       throw error;

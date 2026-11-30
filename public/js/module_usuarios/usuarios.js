@@ -6,7 +6,7 @@ import { createInventoryModal } from '../components/inventoryModal.js';
 const MODULE_NAMES = {
   dashboard: 'Panel', inventario: 'Inventario', categorias: 'Categorías', disenios: 'Diseños',
   modelos: 'Modelos', proveedores: 'Proveedores', compras: 'Compras', colegios: 'Colegios',
-  contratos: 'Contratos', pagos: 'Pagos', seguimiento_entrega: 'Seguimiento de entrega',
+  contratos: 'Contratos', pagos: 'Pagos',
   usuarios: 'Usuarios', roles: 'Roles', permisos: 'Permisos',
 };
 const ACTION_NAMES = {

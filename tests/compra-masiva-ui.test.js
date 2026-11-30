@@ -68,13 +68,14 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
   });
   let consultasProveedores=0;
   app.get('/api/proveedores', (req, res) => res.json({ data: [{ id_proveedor: 1, razon_social: 'Proveedor de prueba' }, {id_proveedor:2,razon_social:'Otro proveedor'}, ...(consultasProveedores++!==1?[{id_proveedor:97,razon_social:'LíderBook'}]:[])] }));
-  app.get('/api/contratos/colegios', (req,res) => { cargasListado++; if(cargasListado===1)return res.status(502).json({message:'Listado temporalmente no disponible'});res.json({data:[8,25,38,404,94,95].map(id=>({id_contrato:id,pedido_registrado:confirmaciones>0&&[8,25].includes(id),colegio:id===94?'22230 Inicial':id===95?'Colegio actualizado sin modelos':id===404?'Colegio error':'Santo Domingo Tecnológico Niño',cliente:'Responsable '+id,fecha_entrega:'2026-12-20',modelos_disponibles:id!==94,aviso_modelos:id===94?'Sin modelos disponibles':''}))}); });
+  app.get('/api/contratos/colegios', (req,res) => { cargasListado++; if(cargasListado===1)return res.status(502).json({message:'Listado temporalmente no disponible'});res.json({data:[8,25,38,404,94,95].map(id=>({id_contrato:id,pedido_registrado:id===38||confirmaciones>0&&[8,25].includes(id),colegio:id===94?'22230 Inicial':id===95?'Colegio actualizado sin modelos':id===404?'Colegio error':'Santo Domingo Tecnológico Niño',cliente:'Responsable '+id,fecha_entrega:'2026-12-20',modelos_disponibles:id!==94,aviso_modelos:id===94?'Sin modelos disponibles':''}))}); });
   app.get('/api/contratos', (req, res) => {
     if(req.query.id==='404')return res.status(404).json({message:'Contrato no encontrado'});
     return res.json({ data: {
-    pedido_registrado:confirmaciones>0&&[8,25].includes(Number(req.query.id)),
+    pedido_registrado:req.query.id==='38'||confirmaciones>0&&[8,25].includes(Number(req.query.id)),
+    cantidad_comprada_total:req.query.id==='38'?32:confirmaciones>0&&[8,25].includes(Number(req.query.id))?32:0,
     id_contrato: Number(req.query.id), colegio:'Santo Domingo Tecnol\u00f3gico Ni\u00f1o', estado_trabajo:'en_proceso', promocion:'Promoci\u00f3n', cliente: `Cliente - Colegio ${req.query.id}${req.query.id==='8'?' - BENEFICIO INICIAL AVENIDA MELCHORITA 486 GROCIO':''}`, fecha_entrega: '2026-12-20',
-    productos: req.query.id==='95'?[]:[{ id_modelo: 1, id_proveedor:1, modelo: 'Modelo compartido', categoria: 'Cuadro', cantidad: 30 }, { id_modelo: 2, id_proveedor:2, modelo: 'Anuario A', categoria: 'Anuario', cantidad: 2 }].filter(p=>req.query.id==='40'?p.categoria==='Cuadro':req.query.id==='41'?p.categoria==='Anuario':true),
+    productos: req.query.id==='95'?[]:[{ id_modelo: 1, id_proveedor:1, modelo: 'Modelo compartido', categoria: 'Cuadro', cantidad: 30, cantidad_actual:30, cantidad_pendiente:req.query.id==='38'?0:30, cantidad_comprada:req.query.id==='38'?30:0 }, { id_modelo: 2, id_proveedor:2, modelo: 'Anuario A', categoria: 'Anuario', cantidad: 2, cantidad_actual:2, cantidad_pendiente:req.query.id==='38'?0:2, cantidad_comprada:req.query.id==='38'?2:0 }].filter(p=>req.query.id==='40'?p.categoria==='Cuadro':req.query.id==='41'?p.categoria==='Anuario':true),
   } });});
   app.get('/api/colegios-compras',(req,res)=>res.json({data:{colegios:[8,38,39].map(id=>({id_contrato:id,id_contrato_api:id,colegio:'Colegio '+id,modelos:2,situaciones:['Sin pedido']})),total:3,pagina:1,paginas:1}}));
   app.get('/api/colegios-compras/:id',(req,res)=>{
@@ -84,6 +85,7 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
   app.post('/api/compras-masivas/revisar', (req, res) => {
     const grupos = new Map();
     for(const c of req.body.contratos)for(const p of c.productos){
+      if(p.cantidad===0)continue;
       assert.equal(p.id_modelo===2?p.id_proveedor===97:p.id_proveedor!==97,true,'Guardar asignaciones compatibles');
       if(!grupos.has(p.id_proveedor))grupos.set(p.id_proveedor,{razon_social:p.id_proveedor===1?'Proveedor de prueba':p.id_proveedor===97?'LíderBook':'Otro proveedor',productos:[]});
       const grupo=grupos.get(p.id_proveedor);
@@ -163,6 +165,22 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
       check(document.querySelector('[data-colegio="94"]').disabled&&el('colegioResultados').textContent.includes('Sin modelos disponibles'),'Contrato real sin modelos se muestra deshabilitado');
       document.querySelector('[data-colegio="94"]').click();check(!document.querySelector('[data-contrato="94"]'),'No agrega contratos sin modelos');
       await agregar('8',1);
+      abrirBuscador();el('colegioBusqueda').value='santo';el('colegioBusqueda').dispatchEvent(new Event('input'));
+      check(document.querySelector('[data-colegio="38"]').classList.contains('colegio-pedido-registrado')&&document.querySelector('[data-colegio="38"]').textContent.includes('Con orden'),'Colegio con orden se marca y sigue seleccionable');
+      document.querySelector('[data-colegio="38"]').click();await wait(()=>el('compraAdicionalAviso').classList.contains('open'));
+      check(el('compraAdicionalAviso').textContent.includes('Este colegio ya tiene una orden de compra registrada. ¿Deseas generar una orden adicional?'),'Advertencia de compra adicional');
+      el('compraAdicionalCancelar').click();await wait(()=>!el('colegioBusqueda').disabled);
+      check(!document.querySelector('[data-contrato="38"]'),'Cancelar advertencia no agrega colegio');
+      document.querySelector('[data-colegio="38"]').click();await wait(()=>el('compraAdicionalAviso').classList.contains('open'));
+      el('compraAdicionalContinuar').click();await wait(()=>document.querySelector('[data-contrato="38"]'));
+      const adicional=document.querySelector('[data-contrato="38"]');
+      check([...adicional.querySelectorAll('[data-cantidad]')].every(n=>n.value==='0'&&n.min==='0'),'Orden adicional inicia cantidades en cero');
+      const cantidadAdicional=adicional.querySelector('[data-cantidad="0"]');cantidadAdicional.value='5';cantidadAdicional.dispatchEvent(new Event('input',{bubbles:true}));
+      check(adicional.querySelector('[data-extra="0"]').textContent==='+5 extras','El indicador de extra corresponde a la nueva orden');
+      el('compraPreparar').click();await wait(()=>!el('compraRevision').hidden);
+      check(el('compraRevisionContenido').textContent.includes('32 unidades')&&el('compraRevisionContenido').textContent.includes('Las órdenes anteriores no se modificarán.'),'La referencia previa se separa de la nueva orden');
+      check(el('compraRevisionContenido').querySelector('.revision-tabla tbody').textContent.includes('5'),'La nueva orden contiene solo las cinco unidades solicitadas');
+      el('compraEditar').click();adicional.querySelector('[data-quitar]').click();
       const primeraTarjeta=document.querySelector('[data-contrato="8"]');
       const valoresAntes=[...primeraTarjeta.querySelectorAll('input,select')].map(n=>n.value).join('/');
       abrirBuscador();el('colegioBusqueda').value='santo';el('colegioBusqueda').dispatchEvent(new Event('input'));
@@ -181,6 +199,7 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
       check(!el('colegios-agregados-title')&&document.querySelectorAll('[data-contrato]').length===2,'Tarjetas sin encabezado ni contador');
       check(!document.querySelector('[data-contrato="8"] .compra-categoria'),'Sin encabezados visuales de categorías');
       check(document.querySelector('[data-contrato="8"]').querySelectorAll('table').length===1&&document.querySelector('[data-contrato="8"]').querySelectorAll('thead').length===1,'Una tabla continua por colegio');
+      check([...document.querySelector('[data-contrato="8"] thead tr').cells].map(c=>c.textContent.trim()).join(',')==='Modelo,Cantidad,Proveedor','Tabla simplificada con Modelo, Cantidad y Proveedor');
       check([...document.querySelectorAll('[data-contrato="8"] tbody tr')].map(n=>n.cells[0].textContent).join(',')==='Modelo compartido,Anuario A','Todos los modelos conservan el orden de origen');
       check(el('pedidoIndicadorProveedores').textContent==='1','Proveedor automatico repetido entre colegios cuenta una vez');
       const controlPaso=document.querySelector('[data-contrato="8"] [data-cantidad="0"]');
@@ -427,9 +446,9 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
       const alineacion=await call('Runtime.evaluate',{returnByValue:true,expression:`(() => {
         const centro=n=>{const r=n.getBoundingClientRect();return r.left+r.width/2;};
         return [...document.querySelectorAll('#ordenEditor .compra-table')].every(t=>[...t.querySelectorAll('tbody tr')].every(f=>
-          Math.abs(centro(t.tHead.rows[0].cells[2])-centro(f.querySelector('.compra-cantidad-control')))<1&&
-          Math.abs(centro(t.tHead.rows[0].cells[3])-centro(f.querySelector('select')))<1&&
-          getComputedStyle(t.tHead.rows[0].cells[2]).textAlign==='center'&&getComputedStyle(t.tHead.rows[0].cells[3]).textAlign==='center'));
+          Math.abs(centro(t.tHead.rows[0].cells[1])-centro(f.querySelector('.compra-cantidad-control')))<1&&
+          Math.abs(centro(t.tHead.rows[0].cells[2])-centro(f.querySelector('select')))<1&&
+          getComputedStyle(t.tHead.rows[0].cells[1]).textAlign==='center'&&getComputedStyle(t.tHead.rows[0].cells[2]).textAlign==='left'));
       })()`});
       assert.equal(alineacion.result?.result?.value,true,'Encabezados centrados sobre controles, tolerancia 1 px: '+width);
     }

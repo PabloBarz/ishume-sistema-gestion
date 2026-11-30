@@ -107,6 +107,11 @@
 .colegio-resultados button span { font-size: 12px; line-height: 1.6; color: var(--text-muted); }
 .colegio-resultados button:hover, .colegio-resultados button:focus-visible { background: var(--primary-light); outline: 2px solid var(--primary); outline-offset: -2px; }
 .colegio-resultados button:disabled { cursor: default; opacity: .6; background: #f8f8fb; }
+.colegio-resultados button.colegio-pedido-registrado { background: #f5f6f9; }
+.colegio-resultados button.colegio-pedido-registrado:hover, .colegio-resultados button.colegio-pedido-registrado:focus-visible { background: var(--primary-light); }
+.colegio-resultados .colegio-orden-estado { font-weight: 600; }
+.colegio-resultados .colegio-orden-estado.con-orden { color: #5d6470; }
+.colegio-resultados .colegio-orden-estado.sin-orden { color: #667085; }
 .colegio-resultados .colegio-sin-modelos { color: #8c570b; font-weight: 600; }
 .colegio-resultados button:has(.colegio-sin-modelos) { opacity: 1; background: #fcfaf6; }
 .colegio-resultados[hidden] { display: none; }
@@ -227,6 +232,9 @@
 .revision-colegio { border-top: 1px solid var(--border); padding-top: 12px; }
 .revision-colegio + .revision-colegio { margin-top: 12px; }
 .revision-colegio h4 { margin: 0 0 8px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.revision-ordenes-previas { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #f7f8fb; font-size: 13px; }
+.revision-ordenes-previas strong { display: block; margin-bottom: 5px; }
+.revision-ordenes-previas p { margin: 4px 0 0; color: var(--text-muted); }
 .revision-tabla { min-width: 0; table-layout: fixed; }
 .revision-tabla th, .revision-tabla td { padding: 8px 0; text-align: left; overflow-wrap: anywhere; }
 .revision-tabla th { background: var(--surface); text-transform: none; letter-spacing: normal; font-size: 11px; }
@@ -290,7 +298,8 @@ section:has(> #compraRevision:not([hidden])) #ordenPaso { margin-top: 8px; max-w
 #ordenesGuardadas .orden-generada-unidades { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 #ordenesGuardadas .orden-generada-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #ordenesGuardadas .orden-generada-acciones a { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; height: 32px; font-size: 12px; text-decoration: none; }
-#ordenesGuardadas .orden-generada-acciones button { width: 32px; height: 32px; }
+#ordenesGuardadas .orden-generada-acciones button.btn-icon-outline { width: 32px; height: 32px; padding: 0; flex: 0 0 32px; }
+#ordenesGuardadas .orden-generada-acciones button.btn-primary-action { width: auto; height: 32px; padding: 0 10px; white-space: nowrap; }
 @media (max-width: 1100px) {
   #ordenesGuardadas .orden-generada-fila { grid-template-columns: minmax(140px,1fr) auto; gap: 8px 12px; }
   #ordenesGuardadas .orden-generada-acciones { justify-content: flex-end; }
@@ -464,7 +473,6 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
   justify-content: center;
 }
 
-#ordenesGuardadas .orden-seguimiento-link:disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
 .btn-icon-outline:hover {
   background: var(--primary-light);
   color: var(--primary);
@@ -830,72 +838,7 @@ body.image-lightbox-open { overflow: hidden; }
 .image-lightbox-close:focus-visible, .image-lightbox-scroll:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 
 
-#ordenesGuardadas .orden-generada-acciones a.orden-seguimiento-link { width: 32px; padding: 0; }
 .inventario-demo-etiqueta { display: block; font-size: 10px; line-height: 1.4; margin-top: 3px; font-weight: 400; }
-
-/* Seguimiento: resumen horizontal y tabla de consulta. */
-#seguimientoEntregaDemo .page-header { margin-bottom: 6px; }
-#seguimientoEntregaDemo .seguimiento-demo-volver { margin: 0 0 18px; font-size: 13px; }
-#seguimientoEntregaDemo #seguimientoDemoEstado:empty { display: none; }
-#seguimientoEntregaDemo .seguimiento-demo-cabecera { padding-bottom: 16px; border-bottom: 1px solid var(--border); }
-#seguimientoEntregaDemo .seguimiento-demo-cabecera h2 { margin: 0 0 5px; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
-#seguimientoEntregaDemo .seguimiento-demo-cabecera p { margin: 0; font-size: 13px; color: var(--text-muted); }
-#seguimientoEntregaDemo .seguimiento-demo-cabecera strong { font-weight: 500; color: var(--text); }
-#seguimientoEntregaDemo .seguimiento-demo-recepcion { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 0 12px; }
-#seguimientoEntregaDemo .panel-title { font-size: 14px; }
-#seguimientoEntregaDemo .seguimiento-demo-control { position: relative; margin: 0; }
-#seguimientoEntregaDemo .seguimiento-demo-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#seguimientoEntregaDemo #seguimientoDemoEscenario { width: 148px; height: 36px; padding-block: 6px; font-size: 13px; }
-#seguimientoEntregaDemo .seguimiento-demo-resumen { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 0 0 20px; padding: 16px; border-radius: var(--radius-sm); background: #f7f8fa; }
-#seguimientoEntregaDemo .seguimiento-demo-resumen dt { font-size: 12px; color: var(--text-muted); }
-#seguimientoEntregaDemo .seguimiento-demo-resumen dd { display: flex; align-items: center; min-height: 28px; font-size: 21px; font-weight: 600; margin: 6px 0 0; line-height: 1.3; }
-#seguimientoEntregaDemo .seguimiento-demo-estado { font-size: 12px; font-weight: 600; padding: 4px 9px; background: #e9edf2; border-radius: 4px; color: var(--text); }
-#seguimientoEntregaDemo .seguimiento-demo-detalle-titulo { margin-bottom: 10px; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla { width: 100%; min-width: 420px; table-layout: fixed; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td) { padding: 10px 12px; font-size: 13px; border-bottom: 1px solid var(--border); }
-#seguimientoEntregaDemo .seguimiento-demo-tabla thead th { background: #f7f8fa; text-transform: none; letter-spacing: normal; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):first-child { width: 55%; text-align: left; overflow-wrap: anywhere; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
-#seguimientoEntregaDemo .seguimiento-demo-colegio th { background: #f3f5f8; font-size: 12px; font-weight: 600; }
-#seguimientoEntregaDemo .seguimiento-demo-inspeccion { border-top: 1px solid var(--border); margin-top: 20px; padding-top: 14px; }
-#seguimientoEntregaDemo .seguimiento-demo-inspeccion p { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.6; }
-#seguimientoEntregaDemo .seguimiento-demo-paginacion { margin-top: 12px; }
-@media(max-width:600px) {
-  #seguimientoEntregaDemo .seguimiento-demo-resumen { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; padding: 12px; }
-  #seguimientoEntregaDemo .seguimiento-demo-recepcion { align-items: flex-start; flex-wrap: wrap; }
-}
-
-#seguimientoEntregaDemo .seguimiento-demo-encabezado { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 18px; }
-#seguimientoEntregaDemo .seguimiento-demo-encabezado .seguimiento-demo-volver { margin: 0 0 0 auto; }
-#seguimientoEntregaDemo .seguimiento-demo-reiniciar { min-height: 32px; padding: 6px 10px; font-size: 12px; }
-#seguimientoEntregaDemo .seguimiento-demo-recibido { width: 76px; max-width: 100%; height: 34px; padding: 6px 8px; font-size: 13px; text-align: right; margin-left: auto; }
-#seguimientoEntregaDemo .seguimiento-demo-recibido[aria-invalid="true"] { border-color: var(--danger); }
-#seguimientoEntregaDemo .seguimiento-demo-tabla .field-error { white-space: normal; font-size: 11px; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):first-child { width: 49%; }
-
-/* Presentacion de la consulta de entrega, aislada del resto de las vistas. */
-body.seguimiento-entrega-activo :is(.topbar-actions,.sidebar-footer) { visibility: hidden; }
-#seguimientoEntregaDemo .seguimiento-volver-boton { display: inline-flex; align-items: center; text-decoration: none; padding: 9px 13px; font-size: 12px; }
-#seguimientoEntregaDemo .seguimiento-demo-cabecera { padding-bottom: 20px; }
-#seguimientoEntregaDemo .seguimiento-demo-recepcion { margin: 22px 0 14px; }
-#seguimientoEntregaDemo .seguimiento-demo-resumen { padding: 0; background: transparent; gap: 12px; margin-bottom: 26px; }
-#seguimientoEntregaDemo .seguimiento-demo-resumen > div { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #f8f9fb; min-width: 0; }
-#seguimientoEntregaDemo .seguimiento-demo-detalle-titulo { margin-bottom: 14px; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla { min-width: 620px; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):nth-child(-n+2) { text-align: left; overflow-wrap: anywhere; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):first-child { width: 29%; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):nth-child(2) { width: 32%; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):nth-child(n+3) { text-align: right; width: 13%; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):nth-child(4) { text-align: center; }
-#seguimientoEntregaDemo .seguimiento-demo-recibido { display: inline-block; width: 64px; margin: 0; text-align: center; }
-#seguimientoEntregaDemo .seguimiento-demo-estado[data-estado="Parcial"] { background: #fff3df; color: #805a1d; }
-#seguimientoEntregaDemo .seguimiento-demo-estado[data-estado="Recibido"] { background: #eaf5ef; color: #286143; }
-
-/* El seguimiento general consulta productos consolidados, sin destinos. */
-#seguimientoEntregaDemo .seguimiento-demo-tabla { min-width: 420px; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):first-child { width: 55%; text-align: left; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):nth-child(n+2) { width: 15%; text-align: right; }
-#seguimientoEntregaDemo .seguimiento-demo-tabla :is(th,td):nth-child(3) { text-align: center; }
 
 /* Estructura comun de consultas y confirmacion de Ordenes guardadas. */
 #ordenesGuardadas :is(#pedidoVista,#solicitudRevision) { --compras-modal-ancho: 660px; }

@@ -16,8 +16,9 @@ export const compraMasivaController = {
     try {
       const id = req.params.solicitudId ?? req.params.id;
       if (!/^\d+$/.test(id)) return res.status(400).json({ success: false, message: 'Ingresa un ID válido.' });
-      const orden = req.params.solicitudId ? await solicitudCotizacionService.obtener(Number(id)) : await compraMasivaService.obtenerOrden(Number(id));
-      const pdf = await generarOrdenCompraPdf(orden);
+      const solicitud = Boolean(req.params.solicitudId);
+      const orden = solicitud ? await solicitudCotizacionService.obtener(Number(id)) : await compraMasivaService.obtenerOrden(Number(id));
+      const pdf = solicitud ? await solicitudCotizacionService.obtenerPdf(Number(id)) : await generarOrdenCompraPdf(orden);
       const codigo = orden.codigo.replace(/[^a-zA-Z0-9_-]/g, '_');
       const proveedor = orden.proveedor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80) || 'Proveedor';
       const nombre = orden.version_documento >= 3 ? `${codigo}_${proveedor}`
@@ -36,6 +37,7 @@ export const compraMasivaController = {
   realizadas: (req,res) => responder(res,()=>solicitudCotizacionService.realizadas(req.query.q??'',Number(req.query.pagina??1))),
   revisarSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.revisar(req.body?.ordenes,req.body?.id_proveedor)),
   confirmarSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.confirmar(req.body)),
+  marcarSolicitudEnviada: (req,res) => responder(res,()=>solicitudCotizacionService.marcarEnviada(Number(req.params.solicitudId))),
   obtenerSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.obtener(Number(req.params.solicitudId))),
   buscarOrdenes: (req, res) => responder(res, () => compraMasivaService.buscarOrdenes(req.query.q ?? '', Number(req.query.pagina ?? 1))),
   obtenerOrden: (req, res) => responder(res, () => {

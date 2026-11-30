@@ -82,6 +82,7 @@ CREATE TABLE contratos_referencia (
   id_contrato_api INT NULL,
   origen ENUM('API','MANUAL') NOT NULL DEFAULT 'API',
   cliente_colegio VARCHAR(250) NOT NULL,
+  cliente_nombre VARCHAR(250) NULL COMMENT 'Referencia para futuros despachos; no se muestra a proveedores',
   fecha_entrega DATE NULL,
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   observaciones TEXT NULL,
@@ -109,10 +110,6 @@ CREATE TABLE ordenes_compra (
   id_proveedor INT UNSIGNED NOT NULL,
   fecha_emision DATE NOT NULL,
   estado ENUM('Borrador','Enviada','Cotizada','Confirmada','Cancelada') NOT NULL DEFAULT 'Borrador',
-  cotizacion_archivo VARCHAR(255) NULL,
-  fecha_cotizacion DATE NULL,
-  tipo_comprobante VARCHAR(40) NULL,
-  numero_comprobante VARCHAR(60) NULL,
   observaciones TEXT NULL,
   fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_orden_codigo UNIQUE (codigo),
@@ -126,9 +123,7 @@ CREATE TABLE orden_detalles (
   id_orden INT UNSIGNED NOT NULL,
   id_modelo INT UNSIGNED NOT NULL,
   cantidad_pedida INT UNSIGNED NOT NULL,
-  precio_unitario DECIMAL(12,2) NULL,
   CONSTRAINT chk_od_cantidad CHECK (cantidad_pedida > 0),
-  CONSTRAINT chk_od_precio CHECK (precio_unitario IS NULL OR precio_unitario >= 0),
   CONSTRAINT uq_od_orden_modelo UNIQUE (id_orden,id_modelo),
   CONSTRAINT fk_od_orden FOREIGN KEY (id_orden)
     REFERENCES ordenes_compra(id_orden) ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -142,7 +137,9 @@ CREATE TABLE orden_distribuciones (
   id_orden_detalle INT UNSIGNED NOT NULL,
   id_detalle_contrato INT UNSIGNED NOT NULL,
   cantidad_asignada INT UNSIGNED NOT NULL,
+  cantidad_extra INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Unidades adicionales dentro de la cantidad asignada',
   CONSTRAINT chk_dist_cantidad CHECK (cantidad_asignada > 0),
+  CONSTRAINT chk_dist_extra_no_supera_asignada CHECK (cantidad_extra <= cantidad_asignada),
   CONSTRAINT uq_dist_linea_contrato UNIQUE (id_orden_detalle,id_detalle_contrato),
   CONSTRAINT fk_dist_orden_detalle FOREIGN KEY (id_orden_detalle)
     REFERENCES orden_detalles(id_orden_detalle) ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -159,8 +156,8 @@ CREATE TABLE solicitudes_cotizacion (
   estado ENUM('Generada','Enviada','Cotizada','Confirmada','Cancelada') NOT NULL DEFAULT 'Generada',
   clave_operacion CHAR(36) NOT NULL,
   huella CHAR(64) NOT NULL,
-  contenido_json JSON NOT NULL,
   importe_acordado DECIMAL(12,2) NULL,
+  fecha_limite_pago DATE NULL COMMENT 'Fecha límite de pago acordada con el proveedor',
   archivo_clave VARCHAR(100) NULL,
   archivo_nombre VARCHAR(255) NULL,
   archivo_mime VARCHAR(50) NULL,
@@ -216,8 +213,6 @@ CREATE TABLE correcciones_pago_proveedor (
   metodo_nuevo VARCHAR(50) NOT NULL,
   fecha_pago_anterior DATE NULL,
   fecha_pago_nueva DATE NULL,
-  observacion_anterior TEXT NULL,
-  observacion_nueva TEXT NULL,
   motivo VARCHAR(500) NOT NULL,
   fecha_correccion DATETIME NOT NULL COMMENT 'America/Lima asignada por backend',
   responsable_identificador VARCHAR(191) NULL,
@@ -233,7 +228,6 @@ CREATE TABLE correcciones_pago_proveedor (
   CONSTRAINT ck_correccion_cambio_completo CHECK (
     monto_anterior <> monto_nuevo OR metodo_anterior <> metodo_nuevo
     OR NOT (fecha_pago_anterior <=> fecha_pago_nueva)
-    OR NOT (observacion_anterior <=> observacion_nueva)
   )
 ) ENGINE=InnoDB;
 
@@ -553,10 +547,8 @@ INSERT INTO permisos (codigo, modulo, accion, descripcion) VALUES
   ('pagos.registrar_documento', 'pagos', 'registrar_documento',
    'Registrar documentos de pago.'),
   ('pagos.registrar_abono', 'pagos', 'registrar_abono', 'Registrar abonos.'),
-  ('pagos.corregir_abono', 'pagos', 'corregir_abono', 'Corregir abonos.'),
+  ('pagos.corregir_abono', 'pagos', 'corregir_abono', 'Corregir abonos.')
 
-  ('seguimiento_entrega.consultar', 'seguimiento_entrega', 'consultar',
-   'Consultar seguimiento de entrega.')
 ON DUPLICATE KEY UPDATE
   modulo = VALUES(modulo),
   accion = VALUES(accion),
@@ -578,8 +570,7 @@ JOIN permisos AS p
   ON p.accion = 'consultar'
  AND p.modulo IN (
    'dashboard', 'inventario', 'categorias', 'disenios', 'modelos',
-   'proveedores', 'compras', 'colegios', 'contratos', 'pagos',
-   'seguimiento_entrega'
+   'proveedores', 'compras', 'colegios', 'contratos', 'pagos'
  )
 WHERE r.codigo IN ('consulta', 'operador_confianza');
 
@@ -600,7 +591,7 @@ WHERE r.codigo IN ('consulta', 'operador_confianza');
 -- H. No se administran existencias ni movimientos de inventario.
 -- I. Usar transacciones, bloqueo de filas y controles de idempotencia.
 -- J. No asumir que productos asignados documentalmente ya estan separados.
--- L. No usar `precio` del catalogo como costo real de compra; para eso
---    existe orden_detalles.precio_unitario y solicitudes_cotizacion.
+-- L. No usar modelos.precio como costo real de compra; solicitudes_cotizacion.importe_acordado
+--    representa el importe total acordado con el proveedor.
 
 SHOW TABLES;

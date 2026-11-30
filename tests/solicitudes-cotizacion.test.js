@@ -50,8 +50,8 @@ test('MySQL: consolidación, selección parcial, PDF, historial y restricciones 
     const elegido={id_proveedor:fixtureProveedor.insertId,razon_social:`Proveedor LíderBook prueba ${marca}`};
     const proveedor=elegido.id_proveedor,otro=proveedores[0].id_proveedor;
     const [categoria]=await conn.query('INSERT INTO categorias (nombre_categoria) VALUES (?)', ['Prueba '+marca]);
-    const [diseno]=await conn.query('INSERT INTO disenios (id_categoria,nombre_diseno) VALUES (?,?)', [categoria.insertId,'Reflex prueba']);
-    const [p]=await conn.query('INSERT INTO modelos (id_diseno,nombre_modelo,nivel_educativo) VALUES (?,?,?)',[diseno.insertId,`Modelo prueba ${marca}`,'INICIAL']);
+    const [diseno]=await conn.query('INSERT INTO disenios (id_categoria,id_proveedor,nombre_diseno) VALUES (?,?,?)', [categoria.insertId,proveedor,'Reflex prueba']);
+    const [p]=await conn.query('INSERT INTO modelos (id_diseno,nombre_modelo,nivel_educativo) VALUES (?,?,?)',[diseno.insertId,`Modelo prueba ${marca}`,'PRONOEI - Inicial']);
     const apiBase=1000000000+Math.floor(Math.random()*100000000);
     nombres.set(apiBase,`Colegio A ${marca}`);nombres.set(apiBase+1,`Colegio B ${marca}`);
     const [c1]=await conn.query("INSERT INTO contratos_referencia (origen,id_contrato_api,cliente_colegio) VALUES ('API',?,?)",[apiBase,'Cliente antiguo A']);
@@ -90,8 +90,8 @@ test('MySQL: consolidación, selección parcial, PDF, historial y restricciones 
     assert.equal(buscadas.proveedores.find(v=>v.id_proveedor===proveedor).ordenes.length,3);
     assert.equal(plan.total,30);assert.equal(plan.productos.length,1);assert.equal(plan.productos[0].cantidad,30);
     assert.equal(plan.distribuciones.length,2);
-    assert.equal(plan.productos[0].tipo,'Reflex');assert.equal(plan.productos[0].nivel,'Inicial');
-    assert.equal(plan.distribuciones[0].tipo,'Reflex');assert.equal(plan.distribuciones[0].nivel,'Inicial');
+    assert.equal(plan.productos[0].tipo,'Reflex');assert.equal(plan.productos[0].nivel,'PRONOEI - Inicial');
+    assert.equal(plan.distribuciones[0].tipo,'Reflex');assert.equal(plan.distribuciones[0].nivel,'PRONOEI - Inicial');
     const payload={ordenes:[b,a],id_proveedor:proveedor,huella:plan.huella,clave_operacion:randomUUID()};
     forceFailure=true;await assert.rejects(service.confirmar(payload),/simulado/);forceFailure=false;
     assert.equal((await conn.query('SELECT COUNT(*) n FROM solicitudes_cotizacion'))[0][0].n,before.n);
@@ -113,8 +113,8 @@ test('MySQL: consolidación, selección parcial, PDF, historial y restricciones 
     assert.equal(guardada.version_documento,4);
     await assert.rejects(service.vistaPendientes({id_orden:a}),e=>e.status===404);
     assert.equal((await service.vistaPendientes({id_proveedor:proveedor})).total,4,'La vista general incluye solamente pendientes');
-    await conn.query('UPDATE productos SET nombre=? WHERE id_modelo=?',[`Nombre posterior ${marca}`,p.insertId]);
-    assert.equal((await service.obtener(creada.id_solicitud)).productos[0].modelo,guardada.productos[0].modelo,'Instantánea documental estable');
+    await conn.query('UPDATE modelos SET nombre_modelo=? WHERE id_modelo=?',[`Nombre posterior ${marca}`,p.insertId]);
+    assert.equal((await service.obtener(creada.id_solicitud)).productos[0].modelo,`Nombre posterior ${marca}`,'La solicitud se reconstruye desde el catálogo y sus relaciones');
     const [[original]]=await conn.query('SELECT COUNT(*) n FROM ordenes_compra WHERE id_orden IN (?) AND estado=\'Borrador\'',[[a,b,c,otroId]]);
     assert.equal(original.n,4,'No cambia estados ni elimina órdenes originales');
     const app=express();app.use(express.json());app.use(cookieParser());app.use('/api/compras-masivas',router);
@@ -147,16 +147,17 @@ test('MySQL: consolidación, selección parcial, PDF, historial y restricciones 
     // Historial paginado: documentos históricos y nuevos conservan identidad y totales.
     for(let i=0;i<21;i++){
       const codigo=`SC-HIS-${marca}-${i}`;
-      const documento={...guardada,codigo,version_documento:undefined};
-      await conn.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella,contenido_json)
-        VALUES (?,?,CURRENT_DATE,?,?,?)`,[codigo,proveedor,randomUUID(),'0'.repeat(64),JSON.stringify(documento)]);
+      await conn.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella)
+        VALUES (?,?,CURRENT_DATE,?,?)`,[codigo,proveedor,randomUUID(),'0'.repeat(64)]);
     }
     const historial1=await service.realizadas(marca,1),historial2=await service.realizadas(marca,2);
     assert.equal(historial1.solicitudes.length,20);assert.equal(historial1.hayMas,true);
     assert.equal(historial2.solicitudes.length,2);assert.equal(historial2.hayMas,false);
     const documentos=[...historial1.solicitudes,...historial2.solicitudes];
     assert.equal(new Set(documentos.map(d=>d.id_solicitud)).size,22);
-    assert.ok(documentos.every(d=>d.id_proveedor===proveedor&&d.total===30&&d.estado==='Generada'));
+    assert.ok(documentos.every(d=>d.id_proveedor===proveedor&&d.estado==='Generada'));
+    assert.equal(documentos.find(d=>d.id_solicitud===creada.id_solicitud).total,30);
+    assert.ok(documentos.filter(d=>d.id_solicitud!==creada.id_solicitud).every(d=>d.total===0));
     assert.equal((await service.realizadas(`SC-HIS-${marca}-20`)).solicitudes.length,1);
   }finally{
     server?.closeAllConnections();if(server)await new Promise(r=>server.close(r));

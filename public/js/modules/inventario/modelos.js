@@ -251,58 +251,71 @@ export function createModelsModule(root, { isActive, onChanged, modal }) {
     const requestError = document.createElement('p');
     requestError.className = 'field-error'; requestError.setAttribute('role', 'alert'); requestError.hidden = true;
 
-    const category = makeSelect('modelCategoryInput', 'id_categoria', 'Selecciona una categoría activa');
-    categories.filter((item) => Number(item.estado) === 1).forEach((item) => appendOption(category, item.id_categoria, item.nombre_categoria));
-    if (currentCategory && Number(currentCategory.estado) !== 1) appendOption(category, currentCategory.id_categoria, `${currentCategory.nombre_categoria} (inactiva; histórica)`, true);
-    category.value = String(currentDesign?.id_categoria ?? '');
-
-    const supplier = makeSelect('modelSupplierInput', 'id_proveedor', 'Selecciona una categoría primero');
-    supplier.disabled = true;
+    const supplier = makeSelect('modelSupplierInput', 'id_proveedor', 'Selecciona un proveedor');
     const design = makeSelect('modelDesignInput', 'id_diseno', 'Selecciona un diseño activo');
+    const category = makeSelect('modelCategoryInput', 'id_categoria', 'Selecciona un proveedor primero');
+    category.disabled = true;
     design.disabled = true;
     let filteredDesigns = [];
-    const syncDependentOptions = (preferredProviderId = '', preferredDesignId = '') => {
+    const syncDependentOptions = (preferredProviderId = '', preferredCategoryId = '', preferredDesignId = '') => {
       const previousProvider = preferredProviderId || supplier.value;
+      const previousCategory = preferredCategoryId || category.value;
       const previousDesign = preferredDesignId || design.value;
-      const providerChoices = getDependentModelFilterOptions(designs, { categoryId: category.value });
-      supplier.replaceChildren();
-      const choices = !category.value ? [] : providerChoices.providers.filter(({ id }) => {
-        const designsForProvider = providerChoices.designs.filter((item) => String(item.id_proveedor) === String(id));
-        return designsForProvider.some((item) => item.estado_proveedor === 'Activo') ||
-          (isEdit && String(currentDesign?.id_categoria) === String(category.value) && String(currentDesign?.id_proveedor) === String(id));
+      const isUsableDesign = (item) => Number(item.estado) === 1 && Number(item.estado_categoria) === 1 && item.estado_proveedor === 'Activo';
+      const providerNames = new Map();
+      designs.forEach((item) => {
+        if (item.id_proveedor != null && (isUsableDesign(item) ||
+            (isEdit && String(currentDesign?.id_proveedor) === String(item.id_proveedor) && String(currentDesign?.id_diseno) === String(item.id_diseno)))) {
+          providerNames.set(String(item.id_proveedor), item.nombre_proveedor || `Proveedor ${item.id_proveedor}`);
+        }
       });
-      appendOption(supplier, '', category.value
-        ? choices.length ? 'Selecciona un proveedor' : 'No hay proveedores relacionados con esta categoría'
-        : 'Selecciona una categoría primero', true);
-      choices.forEach(({ id, name }) => {
-        const inactiveHistorical = isEdit && String(currentDesign?.id_categoria) === String(category.value) &&
-          String(currentDesign?.id_proveedor) === String(id) && currentDesign.estado_proveedor !== 'Activo';
+      const providerChoices = [...providerNames].map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'es-PE'));
+      supplier.replaceChildren();
+      appendOption(supplier, '', providerChoices.length ? 'Selecciona un proveedor' : 'No hay proveedores con diseños activos', true);
+      providerChoices.forEach(({ id, name }) => {
+        const inactiveHistorical = isEdit && String(currentDesign?.id_proveedor) === String(id) && currentDesign.estado_proveedor !== 'Activo';
         appendOption(supplier, id, inactiveHistorical ? `${name} (inactivo; relación histórica)` : name, inactiveHistorical);
       });
-      supplier.disabled = !category.value || choices.length === 0;
-      supplier.value = choices.some(({ id }) => String(id) === String(previousProvider)) ? String(previousProvider) : '';
+      supplier.disabled = providerChoices.length === 0;
+      supplier.value = providerChoices.some(({ id }) => String(id) === String(previousProvider)) ? String(previousProvider) : '';
 
       const selectedProvider = supplier.value;
-      const dependent = getDependentModelFilterOptions(designs, { categoryId: category.value, providerId: selectedProvider });
+      const categoriesById = new Map();
+      if (selectedProvider) {
+        designs.filter((item) => String(item.id_proveedor) === String(selectedProvider) &&
+          (isUsableDesign(item) || (isEdit && String(currentDesign?.id_diseno) === String(item.id_diseno))))
+          .forEach((item) => {
+            const categoryItem = categories.find((candidate) => String(candidate.id_categoria) === String(item.id_categoria));
+            if (categoryItem) categoriesById.set(String(categoryItem.id_categoria), categoryItem);
+          });
+      }
+      category.replaceChildren();
+      appendOption(category, '', !selectedProvider ? 'Selecciona un proveedor primero'
+        : categoriesById.size ? 'Selecciona una categoría' : 'Este proveedor no tiene categorías con diseños activos', true);
+      [...categoriesById.values()].sort((a, b) => a.nombre_categoria.localeCompare(b.nombre_categoria, 'es-PE'))
+        .forEach((item) => appendOption(category, item.id_categoria,
+          Number(item.estado) === 1 ? item.nombre_categoria : `${item.nombre_categoria} (inactiva; histórica)`, Number(item.estado) !== 1));
+      category.disabled = !selectedProvider || categoriesById.size === 0;
+      category.value = [...categoriesById.keys()].includes(String(previousCategory)) ? String(previousCategory) : '';
+
       const historical = isEdit && currentDesign && String(currentDesign.id_categoria) === String(category.value) &&
         String(currentDesign.id_proveedor) === String(selectedProvider);
-      filteredDesigns = !category.value || !selectedProvider ? [] : dependent.designs.filter((item) => {
-        const isCurrentHistorical = historical && String(item.id_diseno) === String(currentDesign.id_diseno);
-        const active = Number(item.estado) === 1 && Number(item.estado_categoria) === 1 && item.estado_proveedor === 'Activo';
-        return active || isCurrentHistorical;
-      });
+      filteredDesigns = !category.value || !selectedProvider ? [] : designs.filter((item) =>
+        String(item.id_categoria) === String(category.value) && String(item.id_proveedor) === String(selectedProvider) &&
+        (isUsableDesign(item) || (historical && String(item.id_diseno) === String(currentDesign.id_diseno))));
       design.replaceChildren();
-      appendOption(design, '', !category.value ? 'Selecciona una categoría primero'
-        : !selectedProvider ? 'Selecciona un proveedor primero'
-          : filteredDesigns.length ? 'Selecciona un diseño' : 'No hay diseños relacionados con esta categoría y proveedor', true);
+      appendOption(design, '', !selectedProvider ? 'Selecciona un proveedor primero'
+        : !category.value ? 'Selecciona una categoría primero'
+          : filteredDesigns.length ? 'Selecciona un diseño' : 'No hay diseños para este proveedor y categoría', true);
       filteredDesigns.forEach((item) => {
-        const active = Number(item.estado) === 1 && Number(item.estado_categoria) === 1 && item.estado_proveedor === 'Activo';
+        const active = isUsableDesign(item);
         appendOption(design, item.id_diseno, active ? item.nombre_diseno : `${item.nombre_diseno} (inactivo; relación histórica)`, !active);
       });
       design.disabled = !category.value || !selectedProvider || filteredDesigns.length === 0;
       design.value = filteredDesigns.some((item) => String(item.id_diseno) === String(previousDesign)) ? String(previousDesign) : '';
     };
-    syncDependentOptions(currentDesign?.id_proveedor ?? '', model?.id_diseno ?? '');
+    syncDependentOptions(currentDesign?.id_proveedor ?? '', currentDesign?.id_categoria ?? '', model?.id_diseno ?? '');
 
     const name = document.createElement('input');
     name.className = 'input-custom'; name.id = 'modelNameInput'; name.name = 'nombre_modelo'; name.type = 'text'; name.required = true; name.maxLength = 60; name.autocomplete = 'off'; name.value = model?.nombre_modelo ?? '';
@@ -386,16 +399,17 @@ export function createModelsModule(root, { isActive, onChanged, modal }) {
       note.textContent = 'La relación inactiva se conserva para este modelo histórico; selecciona relaciones activas para reasignarlo.';
       designField.append(note);
     }
-    form.append(requestError, categoryField, supplierField, designField, nameField, levelField, priceField, presentationField, imageField);
+    form.append(requestError, supplierField, categoryField, designField, nameField, levelField, priceField, presentationField, imageField);
 
-    category.addEventListener('change', () => {
-      supplier.value = ''; design.value = '';
-      categoryError.textContent = ''; supplierError.textContent = ''; designError.textContent = ''; requestError.hidden = true;
-      syncDependentOptions('', '');
-    });
     supplier.addEventListener('change', () => {
-      design.value = ''; supplierError.textContent = ''; designError.textContent = ''; requestError.hidden = true;
-      syncDependentOptions(supplier.value, '');
+      category.value = ''; design.value = '';
+      supplierError.textContent = ''; categoryError.textContent = ''; designError.textContent = ''; requestError.hidden = true;
+      syncDependentOptions(supplier.value, '', '');
+    });
+    category.addEventListener('change', () => {
+      design.value = '';
+      categoryError.textContent = ''; designError.textContent = ''; requestError.hidden = true;
+      syncDependentOptions(supplier.value, category.value, '');
     });
     level.addEventListener('change', () => { levelError.textContent = ''; requestError.hidden = true; });
     form.addEventListener('submit', async (event) => {

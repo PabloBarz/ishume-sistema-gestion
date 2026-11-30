@@ -1,7 +1,13 @@
 import { esc } from './ordenesCompraUi.js';
 import { http, formatDate, formatNumber, openOverlay, closeOverlay, showToast } from '../utils.js';
 
-const cantidadValida = (n, original) => Number.isInteger(n) && n >= Math.max(1, original) && n <= 2147483647;
+const cantidadValida = (n, minimo = 0) => Number.isInteger(n) && n >= minimo && n <= 2147483647;
+const cantidadExtra = p => Number.isSafeInteger(p.cantidad_pedir)
+  ? Math.max(0, p.cantidad_pedir - Number(p.cantidad_pendiente || 0)) : 0;
+const textoExtra = p => {
+  const extra = cantidadExtra(p);
+  return extra ? `+${formatNumber(extra)} ${extra === 1 ? 'extra' : 'extras'}` : '';
+};
 const categoria = (p) => {
   const name = String(p.categoria ?? '').trim().toLowerCase();
   if (['cuadro', 'cuadros'].includes(name)) return 'Cuadros';
@@ -27,6 +33,7 @@ export async function init() {
   const colegios = el('contratoColegios');
   const resumen = el('compraResumen');
   const revision = el('compraRevision');
+  const avisoAdicional = el('compraAdicionalAviso');
   const confirmar = el('compraConfirmar');
   const preparar = el('compraPreparar');
   const editor = el('ordenEditor');
@@ -38,10 +45,37 @@ export async function init() {
   let guardado = false;
   let resumenValido = false;
 
+  function preguntarOrdenAdicional() {
+    return new Promise(resolve => {
+      const cancelar = el('compraAdicionalCancelar');
+      const continuar = el('compraAdicionalContinuar');
+      const cerrar = aceptado => {
+        cancelar.removeEventListener('click', alCancelar);
+        continuar.removeEventListener('click', alContinuar);
+        avisoAdicional.removeEventListener('click', alFondo);
+        avisoAdicional.removeEventListener('keydown', alTeclado);
+        closeOverlay('compraAdicionalAviso');
+        avisoAdicional.hidden = true;
+        resolve(aceptado);
+      };
+      const alCancelar = () => cerrar(false);
+      const alContinuar = () => cerrar(true);
+      const alFondo = event => { if (event.target === avisoAdicional) cerrar(false); };
+      const alTeclado = event => { if (event.key === 'Escape') { event.preventDefault(); cerrar(false); } };
+      cancelar.addEventListener('click', alCancelar);
+      continuar.addEventListener('click', alContinuar);
+      avisoAdicional.addEventListener('click', alFondo);
+      avisoAdicional.addEventListener('keydown', alTeclado);
+      avisoAdicional.hidden = false;
+      openOverlay('compraAdicionalAviso');
+    });
+  }
+
   const proveedoresPara = p => proveedores.filter(v => Number(v.id_proveedor) === Number(p.id_proveedor));
   const proveedorPara = p => proveedoresPara(p).find(v => v.id_proveedor === p.id_proveedor) ?? (proveedoresPara(p).length === 1 ? proveedoresPara(p)[0] : null);
   function ajustarProveedores() {
     for (const c of contratos.values()) c.productos.forEach(p => {
+      p.cantidad_minima_pedir ??= c.pedido_registrado ? 0 : p.cantidad_pendiente;
       p.id_proveedor = proveedorPara(p)?.id_proveedor ?? null;
     });
   }
@@ -69,7 +103,12 @@ export async function init() {
       return { ...o, colegios: [...colegiosProveedor.values()], total: o.productos.reduce((s,p) => s + p.cantidad, 0) };
     });
     const total = proveedoresRevision.reduce((s,p) => s + p.total, 0);
-    return `<p class="revision-resumen-linea">${colegiosIncluidos.size} ${colegiosIncluidos.size === 1 ? 'colegio' : 'colegios'} · ${proveedoresRevision.length} ${proveedoresRevision.length === 1 ? 'proveedor' : 'proveedores'} · ${unidadesTexto(total)}</p>
+    const anteriores = [...contratos.values()].filter(c => c.pedido_registrado);
+    const referenciaPrevia = anteriores.length ? `<aside class="revision-ordenes-previas" aria-label="Referencia de órdenes anteriores"><strong>Órdenes anteriores (solo referencia)</strong>${anteriores.map(c => {
+      const cantidad = Number.isSafeInteger(c.cantidad_comprada_total) ? c.cantidad_comprada_total : c.productos.reduce((s, p) => s + Number(p.cantidad_comprada || 0), 0);
+      return `<p>${esc(c.colegio)}: ${unidadesTexto(cantidad)}. Las órdenes anteriores no se modificarán.</p>`;
+    }).join('')}</aside>` : '';
+    return `${referenciaPrevia}<p class="revision-resumen-linea">${colegiosIncluidos.size} ${colegiosIncluidos.size === 1 ? 'colegio' : 'colegios'} · ${proveedoresRevision.length} ${proveedoresRevision.length === 1 ? 'proveedor' : 'proveedores'} · ${unidadesTexto(total)}</p>
     <div class="revision-proveedores">${proveedoresRevision.map(o => `<details class="revision-proveedor">
       <summary class="revision-proveedor-header"><span class="revision-proveedor-nombre">${esc(o.razon_social)}</span><strong class="revision-proveedor-total">${unidadesTexto(o.total)}</strong><small>Ver detalle</small></summary>
       ${o.colegios.map(c => `<section class="revision-colegio"><h4>${esc(c.nombre)}</h4>
@@ -92,7 +131,7 @@ export async function init() {
     const pedidos = new Map();
     let unidades = 0;
     for (const p of productos) {
-      if (!cantidadValida(p.cantidad_pedir, p.cantidad)) continue;
+      if (!cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)) continue;
       unidades += p.cantidad_pedir;
       const proveedor = proveedores.find(v => v.id_proveedor === p.id_proveedor);
       if (!proveedor) continue;
@@ -100,24 +139,24 @@ export async function init() {
       pedido.cantidad += p.cantidad_pedir;
       pedidos.set(proveedor.id_proveedor, pedido);
     }
-    const asignados = productos.filter(p => proveedores.some(v => v.id_proveedor === p.id_proveedor)).length;
+    const asignados = productos.filter(p => p.cantidad_pedir>0&&proveedores.some(v => v.id_proveedor === p.id_proveedor)).length;
     el('compraAccionResumen').textContent = `${contratos.size} ${contratos.size === 1 ? 'colegio' : 'colegios'} · ${asignados} de ${productos.length} modelos asignados · ${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'} a pedir`;
     const asignadas = [...pedidos.values()].reduce((s,p) => s + p.cantidad, 0);
     el('compraPedidosProveedor').innerHTML = [...pedidos.values()].map(p => `<div><dt>${esc(p.nombre)}</dt><dd>${formatNumber(p.cantidad)} ${p.cantidad === 1 ? 'unidad' : 'unidades'}</dd></div>`).join('');
-    const invalidos = productos.filter((p) => !p.id_proveedor || !cantidadValida(p.cantidad_pedir, p.cantidad)).length;
-    resumenValido = productos.length > 0 && invalidos === 0 && asignadas === unidades;
+    const invalidos = productos.filter((p) => (p.cantidad_pedir>0&&!p.id_proveedor) || !cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)).length;
+    resumenValido = productos.length > 0 && unidades>0 && invalidos === 0 && asignadas === unidades;
     resumen.hidden = !resumenValido;
     if (resumenValido) el('compraAccionResumen').textContent = `Total general: ${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}`;
     el('compraValidacionTexto').textContent = invalidos
       ? `${invalidos} ${invalidos === 1 ? 'modelo requiere' : 'modelos requieren'} proveedor o una cantidad válida. Las cantidades inválidas no se suman.`
-      : resumenValido ? 'Pedido completo. Listo para preparar las órdenes.' : 'Revisa la asignación de unidades antes de preparar las órdenes.';
+      : resumenValido ? 'Pedido completo. Listo para preparar las órdenes.' : unidades===0 ? 'Indica las cantidades que deseas solicitar.' : 'Revisa la asignación de unidades antes de preparar las órdenes.';
     el('compraValidacionIcono').hidden = !resumenValido;
     el('compraValidacion').classList.toggle('is-complete', resumenValido);
     preparar.disabled = bloqueado || pending || !resumenValido;
   }
 
   function actualizarTotal(c, card) {
-    card.querySelector('[data-total]').textContent = c.productos.every((p) => cantidadValida(p.cantidad_pedir, p.cantidad)) ? `Total a solicitar: ${formatNumber(c.productos.reduce((s, p) => s + p.cantidad_pedir, 0))} unidades` : 'Revisa las cantidades';
+    card.querySelector('[data-total]').textContent = c.productos.every((p) => cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)) ? `Total a solicitar: ${formatNumber(c.productos.reduce((s, p) => s + p.cantidad_pedir, 0))} unidades` : 'Revisa las cantidades';
   }
 
   function actualizarBuscador() {
@@ -143,14 +182,10 @@ export async function init() {
     card.className = 'card-panel colegio-card';
     card.id = `colegio-${c.id_contrato}`;
     card.dataset.contrato = c.id_contrato;
-    card.innerHTML = `<div class="panel-header colegio-header"><div><h2 class="panel-title">${esc(c.colegio)}</h2><p>${c.productos.length} ${c.productos.length===1?'modelo':'modelos'} · ${formatNumber(c.productos.reduce((s,p)=>s+p.cantidad,0))} unidades contratadas</p></div>
+    card.innerHTML = `<div class="panel-header colegio-header"><div><h2 class="panel-title">${esc(c.colegio)}</h2><p>${c.productos.length} ${c.productos.length===1?'modelo':'modelos'} · ${formatNumber(c.productos.reduce((s,p)=>s+p.cantidad_actual,0))} unidades actuales del contrato${c.orden_adicional ? ' · Nueva orden adicional' : ''}</p></div>
       <button type="button" class="btn-action btn-action-delete" data-quitar aria-label="Quitar ${esc(c.colegio)}"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button></div>
-      <div class="table-scroll"><table class="table-custom compra-table"><thead><tr><th scope="col">Modelo</th><th scope="col">Contrato</th><th scope="col">A pedir</th><th scope="col">Proveedor</th></tr></thead><tbody>
-      ${c.productos.map((producto,index) => {const p={...producto,index};return `<tr><td>${esc(p.modelo)}</td><td>${formatNumber(p.cantidad)}</td><td><div class="compra-cantidad-control"><button type="button" data-cantidad-step="-1" data-index="${p.index}" aria-label="Reducir cantidad: ${esc(p.modelo)}">−</button><input type="number" class="input-custom" data-cantidad="${p.index}" value="${p.cantidad_pedir}" min="${Math.max(1, p.cantidad)}" max="2147483647" step="1" aria-label="Cantidad a pedir: ${esc(p.modelo)}" aria-describedby="extra-${c.id_contrato}-${p.index}"><button type="button" data-cantidad-step="1" data-index="${p.index}" aria-label="Aumentar cantidad: ${esc(p.modelo)}">+</button></div><span class="cell-secondary" id="extra-${c.id_contrato}-${p.index}" data-extra="${p.index}"></span></td>
-      <td><select class="input-custom" data-proveedor="${p.index}" aria-label="Proveedor de ${esc(p.modelo)}">
-        <option value="">${proveedoresPara(p).length ? 'Selecciona proveedor' : 'Sin proveedor activo asignado al diseño'}</option>
-        ${proveedoresPara(p).map(v => `<option value="${v.id_proveedor}" ${v.id_proveedor === p.id_proveedor ? 'selected' : ''}>${esc(v.razon_social)}</option>`).join('')}
-      </select></td></tr>`;}).join('')}
+      <div class="table-scroll"><table class="table-custom compra-table"><thead><tr><th scope="col">Modelo</th><th scope="col">Cantidad</th><th scope="col">Proveedor</th></tr></thead><tbody>
+      ${c.productos.map((producto,index) => {const p={...producto,index};return `<tr><td>${esc(p.modelo)}</td><td><div class="compra-cantidad-control"><button type="button" data-cantidad-step="-1" data-index="${p.index}" aria-label="Reducir cantidad: ${esc(p.modelo)}">−</button><input type="number" class="input-custom" data-cantidad="${p.index}" value="${p.cantidad_pedir}" min="${p.cantidad_minima_pedir}" max="2147483647" step="1" aria-label="Cantidad: ${esc(p.modelo)}" aria-describedby="extra-${c.id_contrato}-${p.index}"><button type="button" data-cantidad-step="1" data-index="${p.index}" aria-label="Aumentar cantidad: ${esc(p.modelo)}">+</button></div><span class="cell-secondary compra-extra" id="extra-${c.id_contrato}-${p.index}" data-extra="${p.index}">${textoExtra(p)}</span></td><td><select class="input-custom" data-proveedor="${p.index}" aria-label="Proveedor de ${esc(p.modelo)}"><option value="">${proveedoresPara(p).length ? 'Selecciona proveedor' : 'Sin proveedor activo asignado al diseño'}</option>${proveedoresPara(p).map(v => `<option value="${v.id_proveedor}" ${v.id_proveedor === p.id_proveedor ? 'selected' : ''}>${esc(v.razon_social)}</option>`).join('')}</select></td></tr>`;}).join('')}
       </tbody></table></div>
       <div class="table-footer compra-totals"><span data-total></span></div>`;
     colegios.append(card);
@@ -172,7 +207,7 @@ export async function init() {
     const coincidencias = listado.filter(c => normalizar(c.colegio).includes(texto));
     estadoBusqueda.textContent = !listado.length ? 'No hay contratos escolares en proceso con colegio registrado.'
       : !coincidencias.length ? 'No se encontraron colegios' : `${coincidencias.length} contratos encontrados. Selecciona un colegio para agregarlo.`;
-    resultados.innerHTML = coincidencias.map(c => `<li><button type="button" class="${c.pedido_registrado ? 'colegio-pedido-registrado' : ''}" data-colegio="${c.id_contrato}" ${c.pedido_registrado || c.modelos_disponibles === false || contratos.has(c.id_contrato) || pending || bloqueado || !proveedores.length ? 'disabled' : ''}><strong>${esc(c.colegio)}</strong><span>${c.cliente ? esc(c.cliente) + ' · ' : ''}Contrato #${c.id_contrato} · Entrega: ${esc(fecha(c.fecha_entrega))}${c.pedido_registrado ? ' · Pedido registrado' : contratos.has(c.id_contrato) ? ' · Agregado' : ''}</span>${c.modelos_disponibles === false ? `<span class="colegio-sin-modelos">${esc(c.aviso_modelos || 'Sin modelos disponibles')}</span>` : ''}</button></li>`).join('');
+    resultados.innerHTML = coincidencias.map(c => `<li><button type="button" class="${c.pedido_registrado ? 'colegio-pedido-registrado' : ''}" data-colegio="${c.id_contrato}" ${c.modelos_disponibles === false || contratos.has(c.id_contrato) || pending || bloqueado || !proveedores.length ? 'disabled' : ''}><strong>${esc(c.colegio)}</strong><span>Contrato #${c.id_contrato} · Entrega: ${esc(fecha(c.fecha_entrega))}</span><span class="colegio-orden-estado ${c.pedido_registrado ? 'con-orden' : 'sin-orden'}">${c.pedido_registrado ? 'Con orden' : 'Sin orden'}${contratos.has(c.id_contrato) ? ' · Agregado al pedido actual' : ''}</span>${c.modelos_disponibles === false ? `<span class="colegio-sin-modelos">${esc(c.aviso_modelos || 'Sin modelos disponibles')}</span>` : ''}</button></li>`).join('');
   }
   async function cargarColegios() {
     if (cargandoListado) return;
@@ -206,15 +241,22 @@ export async function init() {
     try {
       const { data } = await http(`/api/contratos?id=${id}`);
       if (!form.isConnected) return;
-      if(data.pedido_registrado){listado=listado.map(c=>c.id_contrato===id?{...c,pedido_registrado:true}:c);throw new Error('Este contrato ya tiene un pedido registrado.');}
       if (typeof data.colegio !== 'string' || !data.colegio.trim()) { listado=listado.filter(c=>c.id_contrato!==id); throw new Error('El contrato no tiene un colegio registrado.'); }
       if (data.estado_trabajo !== 'en_proceso' || normalizar(data.promocion || '') !== 'promocion') { listado=listado.filter(c=>c.id_contrato!==id); throw new Error('El contrato ya no es un contrato escolar en proceso.'); }
       if (!data.productos.length || data.modelos_disponibles === false) {
         listado=listado.map(c=>c.id_contrato===id?{...c,modelos_disponibles:false,aviso_modelos:data.aviso_modelos || 'Sin modelos disponibles'}:c);
         throw new Error(data.aviso_modelos || 'Sin modelos disponibles. Completa los modelos en el sistema de contratos.');
       }
-      const c = { ...data, productos: data.productos.map(p => ({ ...p, cantidad_pedir: p.cantidad,
-        id_proveedor: proveedorPara(p)?.id_proveedor ?? null })) };
+      const pedidoRegistrado = data.pedido_registrado === true;
+      listado = listado.map(colegio => colegio.id_contrato === id ? { ...colegio, pedido_registrado: pedidoRegistrado } : colegio);
+      if (pedidoRegistrado && !(await preguntarOrdenAdicional())) {
+        estado.textContent = '';
+        return;
+      }
+      const c = { ...data, pedido_registrado: pedidoRegistrado, orden_adicional: pedidoRegistrado,
+        productos: data.productos.map(p => ({ ...p, cantidad_minima_pedir: pedidoRegistrado ? 0 : p.cantidad_pendiente,
+          cantidad_pedir: pedidoRegistrado ? 0 : p.cantidad_pendiente,
+          id_proveedor: proveedorPara(p)?.id_proveedor ?? null })) };
       const card = renderColegio(c);
       contratos.set(c.id_contrato, c); buscadorDesplegado=false;actualizarResumen(); actualizarBuscador(); input.value = ''; cerrarBusqueda();
       agregarColegio.focus({ preventScroll: true });
@@ -264,9 +306,10 @@ export async function init() {
     if (control.matches('[data-cantidad]')) {
       const p = c.productos[Number(control.dataset.cantidad)];
       p.cantidad_pedir = control.value === '' ? NaN : Number(control.value);
-      const valida = cantidadValida(p.cantidad_pedir, p.cantidad);
+      const valida = cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir);
       control.setAttribute('aria-invalid', String(!valida)); control.classList.toggle('is-invalid', !valida);
-      card.querySelector(`[data-extra="${control.dataset.cantidad}"]`).textContent = !valida ? 'Usa un entero igual o mayor al contrato.' : p.cantidad_pedir > p.cantidad ? `+${formatNumber(p.cantidad_pedir - p.cantidad)} extra` : '';
+      card.querySelector(`[data-extra="${control.dataset.cantidad}"]`).textContent = !valida
+        ? `Usa un entero entre ${formatNumber(p.cantidad_minima_pedir)} y 2147483647.` : textoExtra(p);
       actualizarTotal(c, card);
     } else return;
     actualizarResumen();
@@ -277,7 +320,7 @@ export async function init() {
     if (pending || bloqueado) return;
     actualizarResumen();
     const productos = [...contratos.values()].flatMap((c) => c.productos);
-    if (!productos.length || productos.some((p) => !p.id_proveedor || !cantidadValida(p.cantidad_pedir, p.cantidad))) {
+    if (!productos.length || productos.some((p) => (p.cantidad_pedir>0&&!p.id_proveedor) || !cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)) || productos.every(p=>p.cantidad_pedir===0)) {
       estado.textContent = 'Completa todos los proveedores y cantidades antes de preparar las \u00f3rdenes.'; showToast(estado.textContent,'warning'); return;
     }
     setBloqueado(true); estado.textContent = 'Verificando contratos y proveedores antes de guardar…';

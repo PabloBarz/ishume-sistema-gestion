@@ -8,7 +8,6 @@ Add these values to the backend `.env` file; never commit the real secret:
 
 ```dotenv
 JWT_SECRET=replace-with-a-random-secret-of-at-least-32-bytes
-JWT_EXPIRES_IN=15m
 AUTH_COOKIE_NAME=ishume_session
 AUTH_COOKIE_SAME_SITE=lax
 ```
@@ -19,7 +18,7 @@ Generate a secret locally with Node.js:
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
 ```
 
-The cookie is HttpOnly, uses `Path=/api`, and is Secure by default in production. Set `AUTH_COOKIE_SECURE=true` when HTTPS is terminated in front of the app; `SameSite=None` always requires Secure. JWT lifetime accepts a positive value such as `15m`, `1h`, or `1d`.
+The cookie is HttpOnly, uses `Path=/api`, and is Secure by default in production. Set `AUTH_COOKIE_SECURE=true` when HTTPS is terminated in front of the app; `SameSite=None` always requires Secure. New sessions do not expire by time; they remain active until logout, administrator revocation, or browser cookie removal. Close the session manually on shared computers.
 
 ## Create the first administrator
 

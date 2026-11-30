@@ -11,6 +11,7 @@ import contratoRouter from './routes/contratoRouter.js';
 import proveedorRouter from './routes/proveedorRouter.js';
 import compraMasivaRouter from './routes/compraMasivaRouter.js';
 import pagosRouter from './routes/pagosRouter.js';
+import recepcionesRouter from './routes/recepcionesRouter.js';
 import colegioComprasRouter from './routes/colegioComprasRouter.js';
 import catalogoIntegracionRouter from './routes/catalogoIntegracionRouter.js';
 import { createModelImageStaticMiddleware } from './services/modelImageService.js';
@@ -36,6 +37,7 @@ app.use('/api/contratos', contratoRouter);
 app.use('/api/proveedores', proveedorRouter);
 app.use('/api/compras-masivas', compraMasivaRouter);
 app.use('/api/pagos', pagosRouter);
+app.use('/api/recepciones', recepcionesRouter);
 app.use('/api/colegios-compras', colegioComprasRouter);
 app.use('/api/integracion/catalogo', catalogoIntegracionRouter);
 

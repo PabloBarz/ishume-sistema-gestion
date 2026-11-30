@@ -43,8 +43,8 @@ test('MariaDB/MySQL aislado: edición, auditoría, concurrencia, idempotencia, r
     const {pagosService}=await import('../src/services/pagosService.js');
     const [[identidad]]=await pool.query('SELECT DATABASE() AS nombre');assert.equal(identidad.nombre,base);
     const [[proveedor]]=await pool.query('SELECT id_proveedor FROM proveedores LIMIT 1');
-    const [o]=await pool.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella,contenido_json,importe_acordado,archivo_clave,archivo_nombre,archivo_mime,documento_revision)
-      VALUES ('ORDEN-MAS-PRU-001',?,CURRENT_DATE,?,?,'{"total":10}',1000.00,'prueba.png','prueba.png','image/png',1)`,[proveedor.id_proveedor,randomUUID(),'a'.repeat(64)]);
+    const [o]=await pool.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella,importe_acordado,archivo_clave,archivo_nombre,archivo_mime,documento_revision)
+      VALUES ('ORDEN-MAS-PRU-001',?,CURRENT_DATE,?,?,1000.00,'prueba.png','prueba.png','image/png',1)`,[proveedor.id_proveedor,randomUUID(),'a'.repeat(64)]);
     const id=o.insertId;
     const primero=await pagosService.abonar(id,{monto:'300.00',metodo_pago:'Yape',clave_operacion:randomUUID()});
     assert.equal(primero.abonado,'300.00');
@@ -84,7 +84,7 @@ test('MariaDB/MySQL aislado: edición, auditoría, concurrencia, idempotencia, r
     let respuesta=await patch();assert.equal(respuesta.status,200);assert.equal((await respuesta.json()).data.abonado,'700.00');
     respuesta=await patch();assert.equal(respuesta.status,200);assert.equal((await respuesta.json()).data.repetida,true);
     const lectura=await fetch(url.replace('/abonos/'+pago.id_abono,''));assert.equal((await lectura.json()).data.saldo,'300.00');
-    const [otra]=await pool.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella,contenido_json) VALUES ('ORDEN-MAS-PRU-002',?,CURRENT_DATE,?,?,'{}')`,[proveedor.id_proveedor,randomUUID(),'b'.repeat(64)]);
+    const [otra]=await pool.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella) VALUES ('ORDEN-MAS-PRU-002',?,CURRENT_DATE,?,?)`,[proveedor.id_proveedor,randomUUID(),'b'.repeat(64)]);
     await assert.rejects(pagosService.corregirAbono(otra.insertId,pago.id_abono,entrada()),/no pertenece/);
     data=await pagosService.obtener(id);const antes=JSON.stringify(data);
     await admin.query("CREATE TRIGGER prueba_fallo_auditoria BEFORE INSERT ON correcciones_pago_proveedor FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Fallo auditoria de prueba'");

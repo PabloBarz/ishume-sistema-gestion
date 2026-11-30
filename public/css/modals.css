@@ -131,6 +131,9 @@ body:has(.compras-modal.open) { overflow: hidden; }
   animation: overlayIn .15s ease;
 }
 #compraRevision, #solicitudRevision { --compras-modal-ancho: 560px; }
+#compraAdicionalAviso .modal-panel { max-width: 460px; }
+#compraAdicionalAviso .modal-body-custom p { margin: 0; line-height: 1.6; color: var(--text); }
+#compraAdicionalAviso .modal-footer-custom { flex-wrap: wrap; }
 .compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel > :is(.modal-header-custom, .panel-header) {
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);

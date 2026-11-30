@@ -1,4 +1,4 @@
-﻿/* Exclusivo de Pagos. */
+/* Exclusivo de Pagos. */
 #pagos .pagos-aviso { padding: 12px 16px; margin: 0 0 18px; border: 1px solid #e5def5; border-radius: var(--radius-sm); background: #faf8ff; color: var(--text-muted); font-size: 13px; line-height: 1.6; }
 #pagos .pagos-selectores, #pagos .pagos-form-fila { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
 #pagos .input-custom { width: 100%; min-width: 0; }
@@ -33,7 +33,6 @@ body:has(#pagosProductos.open) { overflow: hidden; }
 #pagos .pagos-grupo { margin-top: 18px; }
 #pagos .pagos-grupo .panel-header { gap: 12px; flex-wrap: wrap; }
 #pagos .pagos-grupo .panel-title { font-size: 15px; }
-#pagos .pagos-lista { min-width: 540px; }
 #pagos .pagos-lista th, #pagos .pagos-lista td { padding: 11px 14px; font-size: 13px; }
 #pagos .pagos-lista th { text-transform: none; letter-spacing: normal; }
 #pagos .pagos-lista th:nth-child(n+2):nth-child(-n+4), #pagos .pagos-lista td:nth-child(n+2):nth-child(-n+4) { text-align: right; }
@@ -43,7 +42,6 @@ body:has(#pagosProductos.open) { overflow: hidden; }
 #pagos .pagos-adjuntar { display: inline-flex; align-items: center; cursor: pointer; margin-bottom: 6px; }
 #pagos #pagosArchivoAyuda { display: block; }
 @media(max-width:600px) { #pagos .pagos-general-busqueda { grid-template-columns: 1fr; } }
-#pagos .pagos-lista { min-width: 540px; }
 #pagos .pagos-lista th:last-child, #pagos .pagos-lista td:last-child { width: 128px; text-align: center; }
 #pagosProductos .pagos-detalle { margin: 0; }
 #pagosProductos .pagos-documento, #pagosProductos .pagos-economia { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
@@ -164,3 +162,5 @@ body:has(#pagosProductos.open) { overflow: hidden; }
 #pagos .pagos-correcciones dd { margin: 0 0 5px; overflow-wrap: anywhere; }
 #pagos .pagos-correcciones p { margin: 4px 0; overflow-wrap: anywhere; }
 #pagos [data-editar-abono]:disabled { opacity: .5; cursor: not-allowed; }
+
+#pagosCotizacionForm .pagos-fecha-limite-fila { grid-template-columns: minmax(0,1fr); }

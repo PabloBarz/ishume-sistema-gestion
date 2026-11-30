@@ -6,7 +6,7 @@ Se retiro InventarioProducto: no hay CRUD de productos locales, SKU, stock, disp
 
 Los estados de categorias, disenos y modelos siguen controlando la disponibilidad del catalogo. Un modelo puede desactivarse sin consultar productos o existencias. Su activacion requiere diseno y categoria activos.
 
-Compras referencia directamente modelos.id_modelo. El sistema externo consume el catalogo local y devuelve esos mismos IDs. Se verifican los IDs al consultar el contrato; los nombres, clasificacion y proveedores se obtienen de nuestra base. El precio referencial de modelos no reemplaza el precio cotizado por proveedor en orden_detalles.precio_unitario.
+El precio referencial de modelos no reemplaza el total acordado con el proveedor, que se guarda en solicitudes_cotizacion.importe_acordado.
 
 Cada diseño pertenece a un único proveedor mediante `disenios.id_proveedor`; un proveedor puede abastecer varios diseños. Los modelos heredan el proveedor de su diseño. Solo se asignan proveedores activos al crear o cambiar la relación; una relación histórica a un proveedor desactivado puede conservarse al editar otros datos, pero no permite comprar mientras permanezca inactivo.
 
@@ -14,9 +14,9 @@ Recepciones, clasificacion por colegio, preparacion y despachos siguen siendo ca
 
 ## Desarrollo
 
-El esquema de instalaciones nuevas es database/ishume_bd_unificada.sql. Los cambios compatibles con bases existentes se documentan en database/migrations/ y tienen su script de reversión correspondiente.
+El esquema para instalaciones nuevas es database/ishume_bd_unificada.sql. Para actualizar una base con datos existentes se necesita un procedimiento separado, respaldado y revisado; no se debe ejecutar el esquema desde cero sobre ella.
 
-Para una instalacion nueva, ejecutar el esquema, luego database/ishume_insert_proveedores.sql y database/ishume_inserts_catalogo.sql (catalogo demostrativo de 73 modelos). Despues aplicar database/migrations/20261118_catalogo_giratorios_up.sql para incluir los cinco modelos oficiales y copiar las cinco imagenes de storage/uploads/modelos/. Configurar DB_NAME=bd_ishume.
+Para una instalacion nueva, ejecutar en orden database/ishume_bd_unificada.sql, database/ishume_insert_proveedores.sql y database/ishume_inserts_catalogo.sql. El catalogo carga 89 modelos conservando los IDs 1 a 91, excepto 19 y 21 retirados por duplicidad. Copiar los archivos de imagen desde storage/uploads/modelos/ y configurar DB_NAME=bd_ishume.
 
 El reinicio elimina los registros anteriores. Las compras, ordenes y pagos se crean desde la aplicacion. No se ejecuta ningun reinicio automaticamente desde el proyecto.
 

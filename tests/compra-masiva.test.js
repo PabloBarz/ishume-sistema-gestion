@@ -5,6 +5,7 @@ import { contratoService } from '../src/services/contratoService.js';
 import { proveedorService } from '../src/services/proveedorService.js';
 import { disenioService } from '../src/services/disenioService.js';
 import { pool } from '../src/config/db.js';
+import { contratoPedidoService } from '../src/services/contratoPedidoService.js';
 
 test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva colegios', async () => {
   const getContrato = contratoService.obtenerPorId;
@@ -14,20 +15,26 @@ test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva col
     productos: [{ id_modelo: 100, id_proveedor: 1, modelo: 'Cuadro A', categoria: 'Cuadro', estado:1, estado_diseno:1, estado_categoria:1, cantidad: 30 }],
   });
   proveedorService.listarActivos = async () => [{ id_proveedor: 1, razon_social: 'Proveedor activo' }];
-  const entrada = [8, 25].map((id) => ({ id_contrato: id, productos: [{ id_modelo: 100, cantidad: 35, id_proveedor: 1 }] }));
+  const entrada = [8, 25].map((id) => ({ id_contrato: id, productos: [{ id_modelo: 100, cantidad: 30, id_proveedor: 1 }] }));
   try {
     const { ordenes } = await compraMasivaService.revisar(entrada);
     assert.equal(ordenes.length, 1);
     assert.equal(ordenes[0].productos.length, 1);
-    assert.equal(ordenes[0].productos[0].cantidad, 70);
+    assert.equal(ordenes[0].productos[0].cantidad, 60);
     assert.equal(ordenes[0].productos[0].distribuciones[0].colegio,'Colegio 8');
-    assert.deepEqual(ordenes[0].productos[0].distribuciones.map((d) => [d.id_contrato, d.original, d.cantidad]), [[8, 30, 35], [25, 30, 35]]);
-    for (const cantidad of [0, -1, 29, 30.5, null, 2147483648]) {
+    assert.deepEqual(ordenes[0].productos[0].distribuciones.map((d) => [d.id_contrato, d.original, d.cantidad]), [[8, 30, 30], [25, 30, 30]]);
+    for (const cantidad of [-1, 30.5, null, 2147483648]) {
       const bad = structuredClone(entrada); bad[0].productos[0].cantidad = cantidad;
-      await assert.rejects(compraMasivaService.revisar(bad), /cantidades/);
+      await assert.rejects(compraMasivaService.revisar(bad), /entero/);
     }
+    const extra = structuredClone(entrada); extra[0].productos[0].cantidad = 35;
+    const adicional = await compraMasivaService.revisar(extra);
+    assert.equal(adicional.ordenes[0].productos[0].cantidad, 65, 'Acepta cantidades por encima del contrato y conserva su cantidad original');
     const bad = structuredClone(entrada); bad[0].productos[0].id_proveedor = 99;
     await assert.rejects(compraMasivaService.revisar(bad), /proveedor/);
+    const parcial = structuredClone(entrada); parcial[0].productos[0].cantidad = 0;
+    const { ordenes: soloPendiente } = await compraMasivaService.revisar(parcial);
+    assert.equal(soloPendiente[0].productos[0].cantidad, 30, 'Una línea en cero se omite y las demás se agrupan');
     await assert.rejects(compraMasivaService.revisar([entrada[0], entrada[0]]), /duplicados/);
     await assert.rejects(compraMasivaService.revisar([]), /contratos/);
     const distinto = structuredClone(entrada); distinto[0].productos[0].id_modelo = 101;
@@ -37,6 +44,26 @@ test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva col
     contratoService.obtenerPorId = getContrato;
     proveedorService.listarActivos = getProveedores;
   }
+});
+
+test('combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos', async () => {
+  const originales={contrato:contratoService.obtenerPorId,proveedores:proveedorService.listarActivos};
+  contratoService.obtenerPorId=async()=>({id_contrato:300,colegio:'Colegio con combo',cliente:'Prueba',fecha_entrega:null,
+    productos:[
+      {id_modelo:110,id_proveedor:1,modelo:'Cuadro A',categoria:'Cuadros',cantidad:10,estado:1,estado_diseno:1,estado_categoria:1},
+      {id_modelo:220,id_proveedor:2,modelo:'Book B',categoria:'Anuarios',cantidad:5,estado:1,estado_diseno:1,estado_categoria:1},
+    ],
+    combos:[{nombre:'Combo A+B',cantidad:5,componentes:[{id_modelo:110,cantidad:1},{id_modelo:220,cantidad:1}]}],
+  });
+  proveedorService.listarActivos=async()=>[{id_proveedor:1,razon_social:'Proveedor 1'},{id_proveedor:2,razon_social:'Proveedor 2'}];
+  try{
+    const {ordenes}=await compraMasivaService.revisar([{id_contrato:300,productos:[
+      {id_modelo:110,id_proveedor:1,cantidad:10},{id_modelo:220,id_proveedor:2,cantidad:5},
+    ]}]);
+    assert.equal(ordenes.length,2,'Cada proveedor recibe su orden');
+    assert.deepEqual(ordenes.map(o=>[o.id_proveedor,o.productos[0].id_modelo,o.productos[0].cantidad]),[[1,110,10],[2,220,5]]);
+    assert.equal(ordenes.reduce((total,o)=>total+o.productos[0].cantidad,0),15,'El detalle combo no vuelve a sumarse');
+  }finally{contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;}
 });
 
 test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes', { skip: process.env.TEST_MYSQL !== '1' }, async () => {
@@ -77,7 +104,7 @@ test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras pe
   contratoService.obtenerPorId = async (id) => ({id_contrato:Number(id),colegio:`Colegio real ${id}`,cliente:'Responsable',fecha_entrega:null,
     productos:modelosPrueba.map((m,i)=>({...m,modelo:'Modelo local '+m.id_modelo,categoria:'Cuadro',cantidad:i?2:30,
       estado:1,estado_diseno:1,estado_categoria:1,id_proveedor:m.id_proveedor}))});
-  const entrada = [2000000101,2000000102].map(id=>({id_contrato:id,productos:modelosPrueba.map((m,i)=>({id_modelo:m.id_modelo,cantidad:i?2:35,id_proveedor:m.id_proveedor}))}));
+  const entrada = [2000000101,2000000102].map(id=>({id_contrato:id,productos:modelosPrueba.map((m,i)=>({id_modelo:m.id_modelo,cantidad:i?2:30,id_proveedor:m.id_proveedor}))}));
   try {
     const revision = await compraMasivaService.revisar(entrada);
     const result = await compraMasivaService.confirmar(revision.token);
@@ -104,19 +131,6 @@ test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras pe
     assert.deepEqual(originales.map((r) => r.cantidad_requerida).sort((a, b) => a - b), [2, 2, 30, 30]);
     await conn.rollback();
     assert.deepEqual(await conteos(), antes);
-    const lider = proveedores.find(p => p.razon_social.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()==='LIDERBOOK');
-    if (lider) {
-      const seleccion = structuredClone(entrada);
-      seleccion.forEach(c => c.productos.forEach(p => { p.id_proveedor = lider.id_proveedor; }));
-      const revisionLider = await compraMasivaService.revisar(seleccion);
-      const guardadaLider = await compraMasivaService.confirmar(revisionLider.token);
-      assert.equal(guardadaLider.ordenes.length,1);
-      assert.match(guardadaLider.ordenes[0].codigo,/^OC-LIB-\d{4,}$/);
-      assert.equal(guardadaLider.ordenes[0].total,74);
-      assert.equal(guardadaLider.ordenes[0].modelos,2);
-      await conn.rollback();
-      assert.deepEqual(await conteos(), antes);
-    }
     const segunda = await compraMasivaService.revisar(entrada);
     forzarError = true;
     await assert.rejects(compraMasivaService.confirmar(segunda.token), /simulado/);
@@ -162,7 +176,20 @@ test('códigos por proveedor: independientes, concurrentes, reintentables y sin 
         if(sql.includes('RELEASE_LOCK')){bloqueado=false;liberar();return [[{}]];}
         if(sql.includes('WHERE observaciones = ?')) return [filas().filter(o=>o.observaciones===args[0])];
         if(sql.includes('AS modelos')) return [filas().filter(o=>args[0].includes(o.id_orden)).map(o=>({...o,proveedor:catalogo.find(p=>p.id_proveedor===o.id_proveedor).razon_social,total:1,modelos:1}))];
-        if(sql.startsWith('SELECT DISTINCT cr.id_contrato_api')){assert.ok(bloqueado&&transaccion,'Comprobar contrato dentro del bloqueo y transaccion');contratoActual=args[0][0];return [filas().filter(o=>args[0].includes(o.id_contrato_api)).map(o=>({id_contrato_api:o.id_contrato_api}))];}
+      if(sql.includes('AS cantidad_comprada')){
+        assert.ok(bloqueado&&transaccion,'Recalcular unidades dentro del bloqueo y transacción');
+        const ids=(Array.isArray(args[1])?args[1]:[args[1]]).map(Number);
+        const cantidades=new Map();
+        for(const orden of filas()) if(orden.id_contrato_api===Number(args[0])&&orden.estado!=='Cancelada'&&ids.includes(orden.id_modelo))
+          cantidades.set(orden.id_modelo,(cantidades.get(orden.id_modelo)||0)+orden.cantidad_asignada);
+        return [[...cantidades].map(([id_modelo,cantidad_comprada])=>({id_modelo,cantidad_comprada}))];
+      }
+      if(sql.includes('AS cantidad')&&sql.includes('FROM contratos_referencia cr')&&sql.includes('SUM(d.cantidad_asignada)')){
+        assert.ok(bloqueado&&transaccion,'Calcular extras dentro del bloqueo y la transacción');
+        const cantidad=filas().filter(o=>o.id_contrato_api===Number(args[0])&&o.id_modelo===Number(args[1])&&o.estado!=='Cancelada').reduce((s,o)=>s+o.cantidad_asignada,0);
+        return [[{cantidad}]];
+      }
+      if(sql.startsWith('SELECT DISTINCT cr.id_contrato_api')){assert.ok(bloqueado&&transaccion,'Comprobar contrato dentro del bloqueo y transaccion');contratoActual=args[0][0];return [filas().filter(o=>args[0].includes(o.id_contrato_api)).map(o=>({id_contrato_api:o.id_contrato_api}))];}
         if(sql.startsWith('SELECT m.id_modelo FROM modelos')) {assert.ok(bloqueado&&transaccion);return [[{id_modelo:args[0]}]];}
         if(sql.includes('FOR UPDATE')) {assert.ok(bloqueado&&transaccion);return [catalogo.filter(p=>args[0].includes(p.id_proveedor))];}
         if(sql.includes('SUBSTRING_INDEX')) {
@@ -173,13 +200,16 @@ test('códigos por proveedor: independientes, concurrentes, reintentables y sin 
         if(sql.startsWith('SELECT id_orden FROM ordenes_compra WHERE codigo=')) return [filas().filter(o=>o.codigo===args[0])];
         if(sql.startsWith('INSERT INTO ordenes_compra')) {
           assert.ok(!filas().some(o=>o.codigo===args[0]),'Código único');
-          const id_orden=++siguienteId;transaccion.push({id_orden,codigo:args[0],id_proveedor:args[1],observaciones:args[2],estado:'Borrador',id_contrato_api:contratoActual});
+          const id_orden=++siguienteId;transaccion.push({id_orden,codigo:args[0],id_proveedor:args[1],observaciones:args[2],estado:'Borrador',id_contrato_api:contratoActual,id_modelo:modeloPorProveedor.get(args[1]),cantidad_asignada:0,cantidad_extra:0});
           return [{insertId:id_orden}];
         }
-        if(sql.startsWith('SELECT id_contrato FROM'))return [[{id_contrato:1}]];
+        if(sql.startsWith('INSERT INTO orden_distribuciones')&&fallar){fallar=false;throw Error('Fallo simulado antes del commit');}
+        if(sql.startsWith('INSERT INTO orden_distribuciones')){
+          const orden=filas().at(-1);orden.cantidad_asignada=Number(args[2]);orden.cantidad_extra=Number(args[3]);return [{insertId:1}];
+        }
+        if(sql.startsWith('SELECT id_contrato FROM')){contratoActual=Number(args[0]);return [[{id_contrato:1}]];}
         if(sql.startsWith('SELECT id_modelo FROM'))return [[{id_modelo:1}]];
         if(sql.startsWith('SELECT id_detalle_contrato FROM'))return [[{id_detalle_contrato:1}]];
-        if(sql.startsWith('INSERT INTO orden_distribuciones')&&fallar){fallar=false;throw Error('Fallo simulado antes del commit');}
         if(sql.startsWith('INSERT INTO'))return [{insertId:1}];
         throw Error('Consulta no prevista: '+sql);
       },
@@ -214,15 +244,96 @@ test('códigos por proveedor: independientes, concurrentes, reintentables y sin 
     assert.equal(new Set(registros.map(o=>o.codigo)).size,registros.length);
     const uno=await revisar(73,99999),dos=await revisar(73,99999),conteo=registros.length;
     const concurrentes=await Promise.allSettled([compraMasivaService.confirmar(uno.token),compraMasivaService.confirmar(dos.token)]);
-    assert.equal(concurrentes.filter(r=>r.status==='fulfilled').length,1,'Solo una operacion compra el mismo contrato');
-    const rechazo=concurrentes.find(r=>r.status==='rejected');assert.equal(rechazo.reason.status,409);assert.match(rechazo.reason.message,/ya tiene un pedido registrado/);
-    assert.equal(registros.length,conteo+1,'No deja pedidos parciales');
-    const conservados=structuredClone(registros);const otra=await revisar(73,99999);await assert.rejects(compraMasivaService.confirmar(otra.token),e=>e.status===409);assert.deepEqual(registros,conservados);
-    registros.find(o=>o.id_contrato_api===99999).estado='Cancelada';
-    const cancelada=await revisar(73,99999);await assert.rejects(compraMasivaService.confirmar(cancelada.token),e=>e.status===409);
+    assert.equal(concurrentes.filter(r=>r.status==='fulfilled').length,2,'Permite pedidos adicionales explícitos con revisiones distintas');
+    assert.equal(registros.length,conteo+2,'Cada confirmación independiente conserva su propia orden');
+    registros.filter(o=>o.id_contrato_api===99999).forEach(o=>{o.estado='Cancelada';});
+    const cancelada=await revisar(73,99999);const reabastecida=await compraMasivaService.confirmar(cancelada.token);
+    assert.equal(reabastecida.ordenes.length,1,'Una orden cancelada no cuenta como cantidad comprometida');
 
   } finally {
     pool.getConnection=originales.conexion;contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;
+  }
+});
+
+test('MySQL: distribuye extras históricamente, respeta compras previas y cancelaciones con rollback', { skip: process.env.TEST_MYSQL !== '1' }, async () => {
+  const originales={query:pool.query,getConnection:pool.getConnection,contrato:contratoService.obtenerPorId};
+  const conn=await pool.getConnection();
+  const query=conn.query.bind(conn);
+  let transaccionAbierta=false;
+  const idContrato=2000000201;
+  try {
+    pool.query=query;
+    pool.getConnection=async()=>( {
+      query,
+      beginTransaction:async()=>{if(!transaccionAbierta){await conn.beginTransaction();transaccionAbierta=true;}},
+      commit:async()=>{},
+      rollback:async()=>{if(transaccionAbierta){await conn.rollback();transaccionAbierta=false;}},
+      release:()=>{},
+    });
+    const proveedores=await proveedorService.listarActivos();
+    let modelo;
+    for(const proveedor of proveedores){
+      const [[row]]=await query(`SELECT m.id_modelo,d.id_proveedor FROM modelos m
+        JOIN disenios d ON d.id_diseno=m.id_diseno JOIN categorias c ON c.id_categoria=d.id_categoria
+        WHERE d.id_proveedor=? AND m.estado=1 AND d.estado=1 AND c.estado=1 LIMIT 1`,[proveedor.id_proveedor]);
+      if(row){modelo=row;break;}
+    }
+    assert.ok(modelo,'Se requiere un modelo activo del catálogo para la prueba reversible');
+  let cantidadContrato=11;
+  contratoService.obtenerPorId=async()=>({id_contrato:idContrato,colegio:'Contrato simulado adicional',cliente:'Prueba',fecha_entrega:null,
+      productos:[{id_modelo:modelo.id_modelo,id_proveedor:modelo.id_proveedor,modelo:'Modelo simulado',categoria:'Prueba',cantidad:cantidadContrato,
+        estado:1,estado_diseno:1,estado_categoria:1}]});
+    const resumen=async()=>contratoPedidoService.agregarResumenCantidades(await contratoService.obtenerPorId(String(idContrato)));
+    const seleccion=(cantidad)=>[{id_contrato:idContrato,productos:[{id_modelo:modelo.id_modelo,id_proveedor:modelo.id_proveedor,cantidad}]}];
+    assert.equal((await resumen()).productos[0].cantidad_pendiente,11,'El contrato PHP de 11 inicia con 11 por comprar');
+    const inicial=await compraMasivaService.revisar(seleccion(10));
+    const guardadaInicial=await compraMasivaService.confirmar(inicial.token);
+    const idOrdenInicial=guardadaInicial.ordenes[0].id_orden;
+    assert.equal((await resumen()).productos[0].cantidad_pendiente,1,'La primera orden deja una unidad original pendiente');
+    const adicional=await compraMasivaService.revisar(seleccion(3));
+    const guardadaAdicional=await compraMasivaService.confirmar(adicional.token);
+    const idOrdenAdicional=guardadaAdicional.ordenes[0].id_orden;
+    assert.notEqual(idOrdenAdicional,idOrdenInicial,'La compra adicional crea una orden distinta aunque PHP no cambie');
+    const [registros]=await query(`SELECT o.id_orden,SUM(d.cantidad_asignada) AS cantidad,SUM(d.cantidad_extra) AS extras
+      FROM contratos_referencia cr JOIN contrato_detalles cd ON cd.id_contrato=cr.id_contrato
+      JOIN orden_distribuciones d ON d.id_detalle_contrato=cd.id_detalle_contrato
+      JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle AND od.id_modelo=cd.id_modelo
+      JOIN ordenes_compra o ON o.id_orden=od.id_orden
+      WHERE cr.id_contrato_api=? AND cd.id_modelo=? GROUP BY o.id_orden ORDER BY o.id_orden`,[idContrato,modelo.id_modelo]);
+    assert.deepEqual(registros.map(r=>Number(r.cantidad)),[10,3],'Se conservan las cantidades totales de ambas órdenes');
+    assert.deepEqual(registros.map(r=>Number(r.extras)),[0,2],'La segunda orden cubre una unidad original y guarda dos extras');
+    cantidadContrato=13;
+    const cantidades=(await resumen()).productos[0];
+    assert.equal(cantidades.cantidad_comprada,13);
+    assert.equal(cantidades.cantidad_pendiente,0,'El cambio posterior de PHP no pierde las compras registradas');
+    const [[extraHistorico]]=await query('SELECT cantidad_extra FROM orden_distribuciones WHERE id_orden_detalle IN (SELECT id_orden_detalle FROM orden_detalles WHERE id_orden=?)',[idOrdenAdicional]);
+    assert.equal(Number(extraHistorico.cantidad_extra),2,'El extra histórico no cambia al actualizar PHP');
+    await query("UPDATE ordenes_compra SET estado='Cancelada' WHERE id_orden=?",[idOrdenInicial]);
+    const luegoDeCancelar=(await resumen()).productos[0];
+    assert.equal(luegoDeCancelar.cantidad_comprada,3,'La orden cancelada deja de contar como compra activa');
+    assert.equal(luegoDeCancelar.cantidad_pendiente,10,'Solo la orden no cancelada mantiene unidades comprometidas');
+    const siguiente=await compraMasivaService.revisar(seleccion(3));
+    const nueva=await compraMasivaService.confirmar(siguiente.token);
+    const [[nuevoExtra]]=await query(`SELECT d.cantidad_asignada,d.cantidad_extra FROM orden_distribuciones d
+      JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle WHERE od.id_orden=?`,[nueva.ordenes[0].id_orden]);
+    assert.equal(Number(nuevoExtra.cantidad_asignada),3);
+    assert.equal(Number(nuevoExtra.cantidad_extra),0,'La compra cancelada libera su parte original y la nueva cubre el pendiente');
+    cantidadContrato=6;
+    const nuevaAdicional=await compraMasivaService.revisar(seleccion(5));
+    const guardadaNuevaAdicional=await compraMasivaService.confirmar(nuevaAdicional.token);
+    const idOrdenExtra=guardadaNuevaAdicional.ordenes[0].id_orden;
+    assert.notEqual(idOrdenExtra,idOrdenInicial,'La orden adicional obtiene un identificador independiente');
+    const [[extraCinco]]=await query(`SELECT d.cantidad_asignada,d.cantidad_extra FROM orden_distribuciones d
+      JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle WHERE od.id_orden=?`,[idOrdenExtra]);
+    assert.equal(Number(extraCinco.cantidad_asignada),5,'La nueva orden contiene solo las cinco unidades solicitadas');
+    assert.equal(Number(extraCinco.cantidad_extra),5,'Las cinco unidades quedan identificadas históricamente como extras');
+    const [[previaIntacta]]=await query(`SELECT SUM(d.cantidad_asignada) AS cantidad FROM orden_distribuciones d
+      JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle WHERE od.id_orden=?`,[idOrdenAdicional]);
+    assert.equal(Number(previaIntacta.cantidad),3,'La compra adicional no modifica la orden anterior');
+  } finally {
+    if(transaccionAbierta)await conn.rollback();
+    pool.query=originales.query;pool.getConnection=originales.getConnection;contratoService.obtenerPorId=originales.contrato;
+    conn.release();
   }
 });
 

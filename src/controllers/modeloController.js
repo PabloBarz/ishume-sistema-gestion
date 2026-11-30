@@ -1,5 +1,6 @@
 import { modeloService } from '../services/modeloService.js';
 import { persistModelImageChange } from '../services/modelImageService.js';
+import { registrarModeloEnSeed } from '../services/catalogoSeedService.js';
 
 const EDUCATION_LEVELS = ['PRONOEI - Inicial', 'Primaria - Superior'];
 
@@ -142,7 +143,20 @@ export const modeloController = {
           imagenPath,
         }),
       });
-      return res.status(201).json({ success: true, message: 'Modelo creado correctamente.', data: modelo });
+      let seedActualizado = true;
+      try {
+        await registrarModeloEnSeed(Number(modelo.id_modelo));
+      } catch (seedError) {
+        seedActualizado = false;
+        console.error('No se pudo anexar el modelo al SQL de catálogo:', seedError);
+      }
+      return res.status(201).json({
+        success: true,
+        message: seedActualizado
+          ? 'Modelo creado correctamente.'
+          : 'Modelo creado, pero no se pudo actualizar el SQL de datos de catálogo.',
+        data: modelo,
+      });
     } catch (error) {
       return responderError(res, error, 'crear');
     }

@@ -1,7 +1,7 @@
 import { pool } from '../config/db.js';
 import { withModelImageUrl } from './modelImageService.js';
 
-export const catalogoModelosSql = `(SELECT m.id_modelo, m.nombre_modelo AS nombre, m.imagen_path,
+export const catalogoModelosSql = `(SELECT m.id_modelo, m.nombre_modelo AS nombre, m.imagen_path, m.presentacion,
   d.nombre_diseno AS tipo, c.nombre_categoria AS categoria, m.nivel_educativo
   FROM modelos m JOIN disenios d ON d.id_diseno=m.id_diseno
   JOIN categorias c ON c.id_categoria=d.id_categoria)`;
@@ -18,7 +18,11 @@ export async function completarModelos(lineas, connection = pool) {
     c.nombre_categoria AS categoria, c.estado AS estado_categoria, m.nivel_educativo AS nivel
     FROM modelos m JOIN disenios d ON d.id_diseno=m.id_diseno
     JOIN categorias c ON c.id_categoria=d.id_categoria WHERE m.id_modelo IN (?)`, [ids]);
-  if (modelos.length !== ids.length) throw Object.assign(new Error('El contrato referencia un modelo que no existe en nuestro catalogo.'), { status: 409 });
+  if (modelos.length !== ids.length) {
+    const encontrados = new Set(modelos.map((modelo) => modelo.id_modelo));
+    const faltantes = ids.filter((id) => !encontrados.has(id));
+    throw Object.assign(new Error(`El contrato referencia los modelos ${faltantes.join(', ')}, que no existen con esos IDs en el catálogo de Compras. Actualiza las referencias del contrato al ID vigente del catálogo.`), { status: 409 });
+  }
   const [proveedores] = await connection.query(`SELECT d.id_diseno, d.id_proveedor,
     p.razon_social AS nombre_proveedor, p.estado AS estado_proveedor
     FROM disenios d JOIN proveedores p ON p.id_proveedor=d.id_proveedor

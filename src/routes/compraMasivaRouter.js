@@ -9,6 +9,7 @@ router.get('/pendientes/:id/detalle', requireAuthentication, requirePermission('
 router.get('/solicitudes', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.realizadas);
 router.post('/solicitudes/revisar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.revisarSolicitud);
 router.post('/solicitudes/confirmar', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.confirmarSolicitud);
+router.patch('/solicitudes/:solicitudId/enviada', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.marcarSolicitudEnviada);
 router.get('/solicitudes/:solicitudId/pdf', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.descargarPdf);
 router.get('/solicitudes/:solicitudId', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.obtenerSolicitud);
 router.get('/ordenes', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.buscarOrdenes);

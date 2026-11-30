@@ -9,11 +9,6 @@ const routes = {
     view: '/views/consultar_colegios.html',
     loadModule: () => import('./module_compras/consultarColegios.js'),
   },
-  'inventario/demo-seguimiento': {
-    title: 'Seguimiento de entrega', permissions: ['seguimiento_entrega.consultar', 'compras.consultar'],
-    view: '/views/seguimiento_entrega_demo.html',
-    loadModule: () => import('./module_compras/seguimientoEntregaDemo.js'),
-  },
   pagos: {
     title: 'Pagos', permissions: ['pagos.consultar', 'compras.consultar', 'proveedores.consultar'], view: '/views/pagos.html',
     loadModule: () => import('./module_compras/pagos.js'),
@@ -27,6 +22,22 @@ const routes = {
     title: 'Órdenes guardadas', permission: 'compras.consultar',
     view: '/views/ordenes_guardadas.html',
     loadModule: () => import('./module_compras/ordenes_guardadas.js'),
+  },
+  recepciones: {
+    title: 'Recepciones', permission: 'compras.consultar', view: '/views/recepciones.html',
+    loadModule: () => import('./module_compras/recepciones.js'),
+  },
+  'recepciones/registrar': {
+    title: 'Registrar entrada', permission: 'compras.consultar', view: '/views/recepciones.html',
+    loadModule: () => import('./module_compras/recepciones.js'),
+  },
+  'recepciones/entradas': {
+    title: 'Entradas registradas', permission: 'compras.consultar', view: '/views/recepciones.html',
+    loadModule: () => import('./module_compras/recepciones.js'),
+  },
+  'recepciones/incidencias': {
+    title: 'Incidencias y reposiciones', permission: 'compras.consultar', view: '/views/recepciones.html',
+    loadModule: () => import('./module_compras/recepciones.js'),
   },
   dashboard: {
     title: 'Dashboard', permission: 'dashboard.consultar',
@@ -139,7 +150,6 @@ function applyNavigationPermissions() {
 }
 
 function updateShell(routeName, title) {
-  document.body.classList.toggle('seguimiento-entrega-activo', routeName === 'inventario/demo-seguimiento');
   applyNavigationPermissions();
   document.querySelectorAll('.nav-item[data-page]').forEach((link) => {
     const isActive = link.dataset.page === routeName;
@@ -158,6 +168,11 @@ function updateShell(routeName, title) {
   const ordersActive = routeName.startsWith('ordenes/') || routeName === 'pagos' || routeName === 'compras/colegios';
   orders.querySelector('summary').classList.toggle('active', ordersActive);
   if (ordersActive) orders.open = true;
+
+  const receptions = document.getElementById('recepcionesMenu');
+  const receptionsActive = routeName === 'recepciones' || routeName.startsWith('recepciones/');
+  receptions.querySelector('summary').classList.toggle('active', receptionsActive);
+  if (receptionsActive) receptions.open = true;
 }
 
 function showPageError(message, status = 'alert') {

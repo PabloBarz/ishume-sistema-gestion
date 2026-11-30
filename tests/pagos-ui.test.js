@@ -91,7 +91,7 @@ test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin es
     assert.ok(pago);assert.equal(p.version_esperada,pago.version_correccion);
     const anterior={...pago},total=Number(data.abonado)-Number(pago.monto)+Number(p.monto);assert.ok(total<=Number(data.importe));
     pago.monto=p.monto;pago.fecha_pago=p.fecha_pago;pago.metodo_pago=p.metodo_pago;assert.equal(Object.hasOwn(p,'observaciones'),false);pago.version_correccion++;
-    data.correcciones.push({id_correccion:1,id_pago:pago.id_abono,monto_anterior:anterior.monto,monto_nuevo:pago.monto,fecha_pago_anterior:anterior.fecha_pago,fecha_pago_nueva:pago.fecha_pago,metodo_anterior:anterior.metodo_pago,metodo_nuevo:pago.metodo_pago,observacion_anterior:anterior.observaciones,observacion_nueva:pago.observaciones,motivo:p.motivo,fecha_correccion:'2026-11-07 12:30:00',responsable_identificador:null});
+    data.correcciones.push({id_correccion:1,id_pago:pago.id_abono,monto_anterior:anterior.monto,monto_nuevo:pago.monto,fecha_pago_anterior:anterior.fecha_pago,fecha_pago_nueva:pago.fecha_pago,metodo_anterior:anterior.metodo_pago,metodo_nuevo:pago.metodo_pago,motivo:p.motivo,fecha_correccion:'2026-11-07 12:30:00',responsable_identificador:null});
     data.abonado=total.toFixed(2);data.saldo=(Number(data.importe)-total).toFixed(2);economias.set(Number(req.params.id),data);res.json({data});
   });
   app.get('/api/pagos/ordenes',(req,res)=>{
@@ -150,8 +150,6 @@ test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin es
       check(!acciones[0].disabled&&acciones[0].title==='Registrar cotizaci\u00f3n'&&!el('pagosResultados').querySelector('[data-pago-accion="editar"]'),'Sin cotizacion el + registra y el lapiz no edita');
       const menu=el('ordenesMenu');
       check(menu.querySelector('summary .bi-cart')&&[...document.querySelectorAll('.sidebar-nav .nav-item')].filter(n=>n.textContent.trim()==='Compras').length===1,'Un solo menu Compras con carrito');
-      const inventario=document.querySelector('[data-page="inventario/demo-seguimiento"]');
-      check(inventario.getAttribute('href')==='#/inventario/demo-seguimiento','Seguimiento conserva su ruta');
       check(document.querySelector('[data-page="inventario"]').getAttribute('href')==='#/inventario','Inventario real conserva su acceso independiente');
       check(!el('pagosResultados').querySelector('.bi-truck')&&el('pagosResultados').querySelectorAll('tbody tr button').length===3,'Pagos conserva solo tres acciones sin camion');
       check(document.querySelector('[data-page="pagos"]').classList.contains('active')&&el('ordenesMenu').open,'Sidebar activo');
@@ -178,35 +176,8 @@ test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin es
       location.hash='#/ordenes/guardadas';await wait(()=>el('tabRealizados')&&!el('tabRealizados').disabled&&el('ordenesBuscador').getAttribute('aria-busy')==='false');
       el('tabRealizados').click();await wait(()=>document.querySelector('a[href="#/pagos?localizar=72"]'));
       let accionesOrden=document.querySelector('[data-ver-orden="72"]').parentElement;
-      check(accionesOrden.children.length===4&&!accionesOrden.querySelector('a[target="_blank"]')&&!document.querySelector('.orden-generada-estado'),'Solo ojo, Pagos y descarga sin estado repetido');
+      check(accionesOrden.children.length===3&&!accionesOrden.querySelector('a[target="_blank"]')&&!document.querySelector('.orden-generada-estado'),'Solo ojo, Pagos y descarga sin estado repetido');
       check(accionesOrden.querySelector('a[href="#/pagos?localizar=72"]').textContent==='Pagos'&&accionesOrden.querySelector('a[download]').getAttribute('href')==='/api/compras-masivas/solicitudes/72/pdf','Acciones conservan rutas de la orden');
-      const camion=accionesOrden.querySelector('[data-seguimiento-orden]'),rutaAntes=location.hash;
-      check(camion.disabled&&!camion.hasAttribute('href')&&Boolean(camion.querySelector('.bi-truck')),'Camion visible y deshabilitado sin enlace');
-      camion.click();check(location.hash===rutaAntes&&!document.querySelector('[data-linea-recibida]'),'Camion no navega ni abre seguimiento');
-      location.hash='#/inventario/demo-seguimiento?orden=72';await wait(()=>document.querySelector('[data-linea-recibida]'));
-      check(location.hash==='#/inventario/demo-seguimiento?orden=72'&&!el('pedidoVista')&&document.querySelector('[data-page="inventario/demo-seguimiento"]').classList.contains('active'),'Camion navega a Inventario sin modal');
-      check(!el('seguimientoDemoContenido').textContent.includes('Colegio completo de prueba')&&el('seguimientoDemoContenido').textContent.includes('Modelo real de la orden'),'Datos reales de orden seleccionada');
-      const resumenDemo=()=>el('seguimientoDemoContenido').querySelector('.seguimiento-demo-resumen').textContent;
-      check(resumenDemo().includes('48')&&!el('seguimientoDemoContenido').textContent.includes('Vista demostrativa'),'Cantidades reales y nota demo');
-      const recibido=document.querySelector('[data-linea-recibida]');recibido.focus();
-      const ingresar=n=>{recibido.value=n;recibido.dispatchEvent(new Event('input',{bubbles:true}));};
-      ingresar('24');check(resumenDemo().includes('Parcial')&&resumenDemo().includes('24')&&document.activeElement===recibido,'Recepcion parcial sin perder foco');
-      ingresar('48');check(resumenDemo().includes('Recibido')&&document.querySelector('[data-linea-falta]').textContent==='0','Recepcion completa');
-      for(const invalido of ['-1','49','1.5','']){ingresar(invalido);check(recibido.getAttribute('aria-invalid')==='true'&&resumenDemo().includes('Revisar cantidades'),'Valida recibidos sin mostrar saldos falsos');}
-      ingresar('0');check(resumenDemo().includes('Pendiente'),'Estado vuelve a pendiente al ingresar cero');
-      check(!el('seguimientoDemoReiniciar')&&!document.querySelector('.seguimiento-demo-colegio'),'Sin reinicio ni separadores por colegio');
-      check([...el('seguimientoDemoContenido').querySelectorAll('thead th')].map(n=>n.textContent).join(',')==='Modelo,Pedido,Recibido,Falta','Cinco columnas con colegio por linea');
-      check(el('seguimientoDemoContenido').textContent.includes('Resumen de entrega')&&el('seguimientoDemoContenido').textContent.includes('Productos de la orden'),'Secciones renombradas');
-      check(!el('seguimientoDemoEscenario')&&!document.querySelector('.seguimiento-demo-inspeccion'),'Sin escenarios ni inspeccion');
-      check(el('seguimientoDemoContenido').querySelectorAll('.seguimiento-demo-resumen > div').length===4,'Cuatro indicadores en una sola franja');
-
-      check(!el('seguimientoDemoContenido').textContent.includes('Recepción simulada'),'Sin notas repetidas');
-      document.querySelector('[data-page="inventario/demo-seguimiento"]').click();await wait(()=>el('seguimientoDemoOrden')?.options.length>1);
-      check(!el('seguimientoDemoSelector').hidden,'Inventario permite elegir una orden');
-      el('seguimientoDemoOrden').value='72';el('seguimientoDemoOrden').dispatchEvent(new Event('change',{bubbles:true}));await wait(()=>document.querySelector('[data-linea-recibida]'));
-      check(document.querySelector('[data-linea-recibida]').value==='0','Simulacion reinicia al navegar');
-      el('seguimientoEntregaDemo').querySelector('a').click();await wait(()=>document.querySelector('[data-ver-orden="72"]'));
-      check(el('tabRealizados').getAttribute('aria-selected')==='true','Volver a ordenes generadas');
       accionesOrden=document.querySelector('[data-ver-orden="72"]').parentElement;
       accionesOrden.querySelector('[data-ver-orden]').click();await wait(()=>!el('pedidoVista').hidden&&el('pedidoVistaContenido').textContent.includes('Modelo real de la orden'));
       check(!el('pedidoVistaPdf').hidden&&el('pedidoVistaPdf').getAttribute('href')==='/api/compras-masivas/solicitudes/72/pdf?vista=1'&&el('pedidoVistaPdf').target==='_blank','PDF existente disponible dentro del detalle');
@@ -436,17 +407,6 @@ test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin es
       check(!el('pagosResultados').textContent.includes('LALO'),'Busqueda por proveedor ignora tildes');return true;
     })()`});
     assert.equal(listado.result?.exceptionDetails,undefined,JSON.stringify(listado.result?.exceptionDetails));
-    await call('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/#/inventario/demo-seguimiento?orden=72`});
-    await call('Emulation.setDeviceMetricsOverride',{width:1360,height:950,deviceScaleFactor:1,mobile:false});
-    const layoutSeguimiento=await call('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{for(let i=0;i<150;i++){const r=document.querySelector('.seguimiento-demo-resumen');if(r)return getComputedStyle(r).gridTemplateColumns.split(' ').length===4;await new Promise(r=>setTimeout(r,25));}return false;})()`});
-    assert.equal(layoutSeguimiento.result?.result?.value,true,'Resumen de cuatro columnas en escritorio');
-    const avisos=await call('Runtime.evaluate',{returnByValue:true,expression:"getComputedStyle(document.querySelector('.topbar-actions')).visibility==='hidden'&&!document.getElementById('seguimientoEntregaDemo').textContent.toLowerCase().includes('simulaci')"});assert.equal(avisos.result?.result?.value,true,'Sin avisos de demostracion en la pantalla');
-    const capturaEscritorio=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(tmpdir(),'ishume-seguimiento-desktop.png'),Buffer.from(capturaEscritorio.result.data,'base64'));
-    await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    const layoutMovil=await call('Runtime.evaluate',{returnByValue:true,expression:"getComputedStyle(document.querySelector('.seguimiento-demo-resumen')).gridTemplateColumns.split(' ').length===2&&document.documentElement.scrollWidth<=innerWidth"});
-    assert.equal(layoutMovil.result?.result?.value,true,'Resumen en dos columnas y sin desbordamiento movil');
-    await call('Runtime.evaluate',{awaitPromise:true,expression:'new Promise(resolve=>setTimeout(resolve,350))'});
-    const capturaMovil=await call('Page.captureScreenshot',{format:'png'});await writeFile(join(tmpdir(),'ishume-seguimiento-mobile.png'),Buffer.from(capturaMovil.result.data,'base64'));
     const escriturasAntesColegio=peticiones.filter(p=>p.metodo!=='GET').length;
     const colegiosUi=await call('Runtime.evaluate',{awaitPromise:true,returnByValue:true,expression:`(async()=>{
       const el=id=>document.getElementById(id),wait=async f=>{for(let i=0;i<150;i++){if(f())return;await new Promise(r=>setTimeout(r,25));}throw Error('Espera colegios');},check=(v,m)=>{if(!v)throw Error(m);};

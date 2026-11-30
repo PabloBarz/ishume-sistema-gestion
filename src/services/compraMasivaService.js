@@ -27,6 +27,17 @@ async function resumenes(conn, ids) {
   return rows.map((o) => ({ ...o, total: Number(o.total), modelos: Number(o.modelos) }));
 }
 
+async function cantidadComprometida(conn, idContrato, idModelo) {
+  const [[row]] = await conn.query(`SELECT COALESCE(SUM(d.cantidad_asignada),0) AS cantidad
+    FROM contratos_referencia cr
+    JOIN contrato_detalles cd ON cd.id_contrato=cr.id_contrato
+    JOIN orden_distribuciones d ON d.id_detalle_contrato=cd.id_detalle_contrato
+    JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle AND od.id_modelo=cd.id_modelo
+    JOIN ordenes_compra o ON o.id_orden=od.id_orden
+    WHERE cr.id_contrato_api=? AND cd.id_modelo=? AND o.estado<>'Cancelada'`, [idContrato, idModelo]);
+  return Number(row.cantidad);
+}
+
 // Los nombres, modelos y cantidades originales se verifican en la API, nunca en el navegador.
 async function preparar(entrada) {
   if (!Array.isArray(entrada) || !entrada.length || entrada.length > 100) throw fail('Agrega entre 1 y 100 contratos.');
@@ -37,7 +48,9 @@ async function preparar(entrada) {
   for (const solicitud of entrada) {
     if (!solicitud || !entero(solicitud.id_contrato) || ids.has(solicitud.id_contrato)) throw fail('Hay contratos inválidos o duplicados.');
     ids.add(solicitud.id_contrato);
-    const contrato = await contratoService.obtenerPorId(String(solicitud.id_contrato));
+    const contrato = await contratoPedidoService.agregarResumenCantidades(
+      await contratoService.obtenerPorId(String(solicitud.id_contrato))
+    );
     if (typeof contrato.colegio !== 'string' || !contrato.colegio.trim()) throw fail(`El contrato ${contrato.id_contrato} no tiene colegio registrado. Corrige el dato en el sistema de contratos.`,409);
     if (!contrato.productos.length || !Array.isArray(solicitud.productos) || solicitud.productos.length !== contrato.productos.length) throw fail('Debes incluir todos los modelos del contrato.');
     const modelos = new Set();
@@ -47,10 +60,15 @@ async function preparar(entrada) {
       const seleccion = solicitud.productos.filter((p) => p?.id_modelo === original.id_modelo);
       if (seleccion.length !== 1) throw fail('La selección de modelos no coincide con la API.');
       const p = seleccion[0];
-      const proveedor = proveedores.find((item) => item.id_proveedor === p.id_proveedor);
-      if (Number(original.id_proveedor) !== Number(p.id_proveedor)) throw fail('El proveedor no abastece el diseno del modelo.', 409);
+      const proveedor = proveedores.find((item) => Number(item.id_proveedor) === Number(p.id_proveedor));
       if (original.estado !== 1 || original.estado_diseno !== 1 || original.estado_categoria !== 1) throw fail('El modelo, diseno o categoria esta inactivo.', 409);
-      if (!proveedor || !entero(p.cantidad) || p.cantidad < original.cantidad) throw fail('Selecciona proveedores activos y cantidades enteras iguales o mayores al contrato.');
+      if (!Number.isSafeInteger(p.cantidad) || p.cantidad < 0 || p.cantidad > 2147483647) {
+        throw fail(`La cantidad solicitada para ${original.modelo} debe ser un entero entre 0 y 2147483647.`);
+      }
+      if (p.cantidad > 0 && (!proveedor || Number(original.id_proveedor) !== Number(p.id_proveedor))) {
+        throw fail('El proveedor no coincide con el catálogo del modelo.',409);
+      }
+      if (p.cantidad === 0) return { ...original, cantidad_pedir: 0, id_proveedor: p.id_proveedor ?? original.id_proveedor };
       if (!ordenes.has(proveedor.id_proveedor)) ordenes.set(proveedor.id_proveedor, { ...proveedor, productos: [] });
       const orden = ordenes.get(proveedor.id_proveedor);
       let detalle = orden.productos.find((item) => item.id_modelo === original.id_modelo);
@@ -65,6 +83,7 @@ async function preparar(entrada) {
     });
     contratos.push({ ...contrato, productos });
   }
+  if (!ordenes.size) throw fail('Indica al menos una cantidad mayor que cero para preparar la compra.');
   return { contratos, ordenes: [...ordenes.values()] };
 }
 
@@ -146,19 +165,20 @@ export const compraMasivaService = {
       await conn.beginTransaction();
       // GET_LOCK ya adquirido: la comprobacion y las inserciones se serializan
       // entre conexiones/procesos, tambien con tokens de revision diferentes.
-      const registrados=await contratoPedidoService.registrados(actual.contratos.map(c=>c.id_contrato),conn);
-      if(registrados.size)throw fail('Este contrato ya tiene un pedido registrado: '+[...registrados].map(id=>'#'+id).join(', ')+'.',409);
+      // Las cantidades extra se deciden en Node.js y pueden superar la cantidad de PHP.
       const proveedoresIds = actual.ordenes.map((o) => o.id_proveedor);
       const [activos] = await conn.query("SELECT id_proveedor FROM proveedores WHERE id_proveedor IN (?) AND estado = 'Activo' FOR UPDATE", [proveedoresIds]);
       if (activos.length !== proveedoresIds.length) throw fail('Un proveedor dejó de estar activo. Revisa la compra.', 409);
       const referencias = new Map();
       for (const contrato of actual.contratos) {
-        await conn.query(`INSERT INTO contratos_referencia (id_contrato_api, origen, cliente_colegio, fecha_entrega)
-          VALUES (?, 'API', ?, ?) ON DUPLICATE KEY UPDATE id_contrato=LAST_INSERT_ID(id_contrato)`,
-        [contrato.id_contrato, contrato.colegio, contrato.fecha_entrega || null]);
+        await conn.query(`INSERT INTO contratos_referencia (id_contrato_api, origen, cliente_colegio, cliente_nombre, fecha_entrega)
+          VALUES (?, 'API', ?, ?, ?) ON DUPLICATE KEY UPDATE
+          id_contrato=LAST_INSERT_ID(id_contrato), cliente_colegio=VALUES(cliente_colegio),
+          cliente_nombre=VALUES(cliente_nombre), fecha_entrega=VALUES(fecha_entrega)`,
+        [contrato.id_contrato, contrato.colegio, contrato.cliente || null, contrato.fecha_entrega || null]);
         const [[referencia]] = await conn.query('SELECT id_contrato FROM contratos_referencia WHERE id_contrato_api=?', [contrato.id_contrato]);
         for (const p of contrato.productos) {
-          await validarAbastecimiento(conn, p.id_modelo, p.id_proveedor);
+          if(p.cantidad_pedir>0)await validarAbastecimiento(conn, p.id_modelo, p.id_proveedor);
           // Una nueva versión si cambió la cantidad: conserva las referencias históricas ya compradas.
           const [detalles] = await conn.query('SELECT id_detalle_contrato FROM contrato_detalles WHERE id_contrato=? AND id_modelo=? AND cantidad_requerida=? ORDER BY id_detalle_contrato LIMIT 1',
             [referencia.id_contrato, p.id_modelo, p.cantidad]);
@@ -187,7 +207,13 @@ export const compraMasivaService = {
         const [insert] = await conn.query(`INSERT INTO ordenes_compra (codigo,id_proveedor,fecha_emision,estado,observaciones) VALUES (?,?,DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00')),'Borrador',?)`, [codigo, orden.id_proveedor, marker]);
         for (const p of orden.productos) {
           const [linea] = await conn.query('INSERT INTO orden_detalles (id_orden,id_modelo,cantidad_pedida) VALUES (?,?,?)', [insert.insertId, p.id_modelo, p.cantidad]);
-          for (const d of p.distribuciones) await conn.query('INSERT INTO orden_distribuciones (id_orden_detalle,id_detalle_contrato,cantidad_asignada) VALUES (?,?,?)', [linea.insertId, referencias.get(`${d.id_contrato}:${p.id_modelo}`), d.cantidad]);
+          for (const d of p.distribuciones) {
+            const comprometida = await cantidadComprometida(conn, d.id_contrato, p.id_modelo);
+            const cantidadOriginalPendiente = Math.max(0, Number(d.original) - comprometida);
+            const cantidadExtra = Math.max(0, d.cantidad - cantidadOriginalPendiente);
+            await conn.query('INSERT INTO orden_distribuciones (id_orden_detalle,id_detalle_contrato,cantidad_asignada,cantidad_extra) VALUES (?,?,?,?)',
+              [linea.insertId, referencias.get(`${d.id_contrato}:${p.id_modelo}`), d.cantidad, cantidadExtra]);
+          }
         }
         generadas.push({ id_orden: insert.insertId, codigo, id_proveedor: orden.id_proveedor });
       }

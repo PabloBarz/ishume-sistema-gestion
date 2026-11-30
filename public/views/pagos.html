@@ -1,4 +1,4 @@
-﻿<section id="pagos" class="ordenes-contenido" aria-labelledby="pagos-title">
+<section id="pagos" class="ordenes-contenido" aria-labelledby="pagos-title">
   <div class="page-header"><h1 class="page-title" id="pagos-title">Pagos a proveedores</h1></div>
   <p class="pagos-limitacion" id="pagosAviso">Guardado no disponible: falta preparar el esquema de Pagos.</p>
   <section id="pagosGeneral" hidden>
@@ -33,6 +33,7 @@
               <div><label class="form-label-custom" for="pagosImporte">Importe total (S/)</label><input class="input-custom" id="pagosImporte" type="text" inputmode="decimal" maxlength="13" placeholder="0.00" aria-describedby="err-pagosImporte"><p class="field-error" id="err-pagosImporte" aria-live="polite"></p></div>
               <div id="pagosAdelantoCampo"><label class="form-label-custom" for="pagosAdelanto">Adelanto inicial (S/)</label><input class="input-custom" id="pagosAdelanto" type="text" inputmode="decimal" maxlength="13" placeholder="0.00" aria-describedby="err-pagosAdelanto"><p class="field-error" id="err-pagosAdelanto" aria-live="polite"></p></div>
             </div>
+            <div class="pagos-form-fila pagos-fecha-limite-fila"><div><label class="form-label-custom" for="pagosFechaLimitePago">Fecha límite de pago</label><input class="input-custom" id="pagosFechaLimitePago" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" autocomplete="off" aria-describedby="err-pagosFechaLimitePago"><p class="field-error" id="err-pagosFechaLimitePago" aria-live="polite"></p></div></div>
             <div class="pagos-form-fila" id="pagosDatosAdelanto" hidden><div><label class="form-label-custom" for="pagosMetodoAdelanto">Método</label><select class="input-custom" id="pagosMetodoAdelanto"><option value="">Seleccionar</option><option>Yape</option><option>Transferencia</option></select></div></div></section>
             <section class="pagos-resumen-formulario" id="pagosCotizacionResumen" aria-labelledby="pagosResumenTitulo" hidden>
               <h3 id="pagosResumenTitulo">Resumen del pago</h3>

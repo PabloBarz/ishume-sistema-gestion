@@ -110,7 +110,7 @@ Implementación: `compraMasivaService.obtenerOrden()` consulta MySQL; `ordenComp
 
 ### Continuidad del proceso de compra
 
-La preparación guarda las órdenes y distribuciones en estado Borrador, con precios pendientes. La estructura actual ya tiene estados Enviada/Cotizada/Confirmada, `cotizacion_archivo`, `fecha_cotizacion`, precios unitarios por línea en `orden_detalles` y pagos vinculados en `pagos_proveedor`, además de recepción e inventario. Esto permite continuar con la cotización recibida y los importes acordados en una etapa posterior. No se implementa ahora ningún registro de precios, cálculo de descuentos, pantalla de aprobación ni cambio automático de estado. Actualmente no existe un campo independiente para un importe global acordado: ese detalle deberá definirse al implementar su registro, sin agregar columnas en este cambio.
+La preparacion guarda las ordenes y distribuciones en estado Borrador. Las cotizaciones e importes del proveedor se registran en solicitudes_cotizacion; los pagos se vinculan a esa solicitud. El PDF original de cada orden se conserva en el almacenamiento local. La tabla orden_detalles no guarda precios unitarios.
 
 Pruebas del PDF: `node --test tests/orden-compra-pdf.test.js`. Con `TEST_MYSQL=1` también se descarga dos veces una orden existente, se comprueban sus cantidades y se verifica que no se crearon órdenes. Si aún no existen órdenes guardadas, esa comprobación se omite.
 

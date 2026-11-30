@@ -55,7 +55,7 @@ export function createAuthController(serviceOrProvider, fixedConfig) {
       }
       try {
         if (req.auth) await service.logout(req.auth);
-        res.clearCookie(config.cookieName, authCookieOptions(config, { clear: true }));
+        res.clearCookie(config.cookieName, authCookieOptions(config));
         return res.status(200).json({ message: 'Sesión cerrada.' });
       } catch (error) {
         return next(error);

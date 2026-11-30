@@ -81,7 +81,6 @@ export const contratoService = {
       ids.add(c.id_contrato);
       return true;
     }).map(c => ({ id_contrato: c.id_contrato, colegio: c.colegio,
-      cliente: typeof c.cliente === 'string' ? c.cliente : '',
       fecha_entrega: typeof c.fecha_entrega === 'string' ? c.fecha_entrega : null,
       ...disponibilidad(c.productos) }));
   },
@@ -90,7 +89,7 @@ export const contratoService = {
 
     if (!data || String(data.id_contrato) !== String(Number(id)) ||
         typeof data.colegio !== 'string' || !data.colegio.trim() ||
-        typeof data.cliente !== 'string' ||
+        typeof data.cliente !== 'string' || data.cliente.length > 250 ||
         !(data.fecha_entrega === null || typeof data.fecha_entrega === 'string') ||
         data.estado_trabajo !== 'en_proceso' ||
         String(data.promocion ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() !== 'promocion' ||
@@ -107,6 +106,6 @@ export const contratoService = {
     if (productos.some((producto, index) => Number(producto.id_proveedor) !== Number(data.productos[index].proveedor_id))) {
       throw apiError('El proveedor indicado por Contratos no coincide con el catálogo local de Compras.', 409);
     }
-    return { ...data, productos, ...disponibilidad(productos) };
+    return { ...data, cliente: data.cliente.trim() || null, productos, ...disponibilidad(productos) };
   },
 };

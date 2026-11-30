@@ -47,7 +47,7 @@ export async function init() {
     ocupado = value;
     el('ordenesBuscador').querySelectorAll('input, button').forEach(n=>{n.disabled=value&&!permitirBusqueda;});
     tabs.forEach(n=>{n.disabled=value||!!revision||vistaAbierta;});
-    results.querySelectorAll('input, button:not(.orden-seguimiento-link)').forEach(n=>{n.disabled=value;});
+    results.querySelectorAll('input, button').forEach(n=>{n.disabled=value;});
     el('ordenesAnterior').disabled=value||pagina<=1;
     el('ordenesSiguiente').disabled=value||!hayMas;
     if(!value&&tab==='pendientes')actualizarSeleccion();
@@ -69,9 +69,9 @@ export async function init() {
     return `<div class="ordenes-generadas-grupos">${[...proveedores.values()].map((g,index)=>`<section class="ordenes-generadas-proveedor" aria-labelledby="ordenes-proveedor-${index}">
       <header class="ordenes-generadas-encabezado"><h3 id="ordenes-proveedor-${index}">${esc(g.nombre)}</h3><p>${g.ordenes.length} ${g.ordenes.length===1?'orden':'órdenes'}${hayMas||pagina>1?' en esta página':''} · <strong>${formatNumber(g.total)} unidades</strong></p></header>
       <ul class="ordenes-generadas-lista">${g.ordenes.map(o=>`<li class="orden-generada-fila" data-orden-generada="${o.id_solicitud}">
-        <div class="orden-generada-identidad"><strong class="cell-code">${esc(o.codigo)}</strong><span>${esc(o.fecha)}</span></div>
+        <div class="orden-generada-identidad"><strong class="cell-code">${esc(o.codigo)}</strong><span>${esc(o.fecha)}</span><span class="badge badge-info">${esc(o.estado)}</span></div>
         <strong class="orden-generada-unidades">${formatNumber(o.total)} unidades</strong>
-        <div class="orden-generada-acciones"><button class="btn-icon-outline" type="button" data-ver-orden="${o.id_solicitud}" title="Ver detalle" aria-label="Ver detalle de ${esc(o.codigo)}"><i class="bi bi-eye" aria-hidden="true"></i></button><a class="btn-cancel" href="#/pagos?localizar=${o.id_solicitud}" aria-label="Pagos de ${esc(o.codigo)}">Pagos</a><a class="btn-primary-action" href="/api/compras-masivas/solicitudes/${o.id_solicitud}/pdf" download aria-label="Descargar PDF de ${esc(o.codigo)}"><i class="bi bi-download" aria-hidden="true"></i> Descargar PDF</a><button class="btn-icon-outline orden-seguimiento-link" type="button" disabled data-seguimiento-orden="${o.id_solicitud}" title="Seguimiento de entrega" aria-label="Seguimiento de entrega"><i class="bi bi-truck" aria-hidden="true"></i></button></div>
+        <div class="orden-generada-acciones"><button class="btn-icon-outline" type="button" data-ver-orden="${o.id_solicitud}" title="Ver detalle" aria-label="Ver detalle de ${esc(o.codigo)}"><i class="bi bi-eye" aria-hidden="true"></i></button>${o.estado==='Generada'?`<button class="btn-primary-action" type="button" data-marcar-enviada="${o.id_solicitud}" data-requires-permission="compras.confirmar">Marcar como enviada</button>`:''}<a class="btn-cancel" href="#/recepciones?solicitud=${o.id_solicitud}" aria-label="Ver recepciones de ${esc(o.codigo)}">Recepciones</a><a class="btn-cancel" href="#/pagos?localizar=${o.id_solicitud}" aria-label="Pagos de ${esc(o.codigo)}">Pagos</a><a class="btn-primary-action" href="/api/compras-masivas/solicitudes/${o.id_solicitud}/pdf" download aria-label="Descargar PDF de ${esc(o.codigo)}"><i class="bi bi-download" aria-hidden="true"></i> Descargar PDF</a></div>
       </li>`).join('')}</ul>
     </section>`).join('')}</div>`;
   }
@@ -130,7 +130,22 @@ export async function init() {
   results.addEventListener('change',event=>{if(event.target.matches('[data-orden]')){seleccionPendientes.set(Number(event.target.dataset.orden),event.target.checked);actualizarSeleccion();}});
   results.addEventListener('click',async event=>{
     const preparar=event.target.closest('[data-preparar]');
+    const marcarEnviada=event.target.closest('[data-marcar-enviada]');
     if(ocupado)return;
+    if(marcarEnviada){
+      const id=Number(marcarEnviada.dataset.marcarEnviada);
+      if(!Number.isSafeInteger(id)||id<=0)return;
+      if(!window.confirm('Confirma que ya enviaste el PDF de esta orden al proveedor. Al continuar, podrás registrar sus recepciones.'))return;
+      controles(true);estado.textContent='Marcando la orden como enviada…';
+      try{
+        await http(`/api/compras-masivas/solicitudes/${id}/enviada`,'PATCH',{});
+        if(!root.isConnected)return;
+        showToast('Orden marcada como enviada. Ya puedes registrar recepciones.','success');
+        await cargar(pagina);
+      }catch(error){if(root.isConnected){estado.textContent=error.message;showToast(error.message,'error');}}
+      finally{controles(false);}
+      return;
+    }
     const verPedido=event.target.closest('[data-ver-pedido]');
     const verProveedor=event.target.closest('[data-ver-proveedor]');
     const verOrden=event.target.closest('[data-ver-orden]');
