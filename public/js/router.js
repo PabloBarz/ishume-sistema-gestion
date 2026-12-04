@@ -39,6 +39,18 @@ const routes = {
     title: 'Incidencias y reposiciones', permission: 'compras.consultar', view: '/views/recepciones.html',
     loadModule: () => import('./module_compras/recepciones.js'),
   },
+  distribucion: {
+    title: 'Distribución por orden de compra', permission: 'compras.consultar', view: '/views/distribucion.html',
+    loadModule: () => import('./module_compras/distribucion.js'),
+  },
+  'distribucion/lote': {
+    title: 'Distribuir unidades del lote', permission: 'compras.consultar', view: '/views/distribucion.html',
+    loadModule: () => import('./module_compras/distribucion.js'),
+  },
+  'distribucion/contratos': {
+    title: 'Avance de distribución por contrato', permission: 'compras.consultar', view: '/views/distribucion.html',
+    loadModule: () => import('./module_compras/distribucion.js'),
+  },
   dashboard: {
     title: 'Dashboard', permission: 'dashboard.consultar',
     view: '/views/dashboard.html',
@@ -174,6 +186,13 @@ function updateShell(routeName, title) {
   const receptionsActive = routeName === 'recepciones' || routeName.startsWith('recepciones/');
   receptions.querySelector('summary').classList.toggle('active', receptionsActive);
   if (receptionsActive) receptions.open = true;
+
+  const distribution = document.getElementById('distribucionMenu');
+  if (distribution) {
+    const distributionActive = routeName === 'distribucion' || routeName.startsWith('distribucion/');
+    distribution.querySelector('summary').classList.toggle('active', distributionActive);
+    if (distributionActive) distribution.open = true;
+  }
 }
 
 function showPageError(message, status = 'alert') {

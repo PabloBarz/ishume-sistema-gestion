@@ -261,15 +261,16 @@
   .recepciones-orden-card { overflow: visible; border: 0; background: transparent; }
   .recepciones-orden-card-header { margin-bottom: 10px; padding: 0 2px; border: 0; background: transparent; }
   .recepciones-table-scroll { overflow: visible; }
-  .recepciones-table-new { display: block; min-width: 0; }
-  .recepciones-table-new thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
-  .recepciones-table-new tbody { display: grid; gap: 10px; }
-  .recepciones-table-new tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-  .recepciones-table-new tbody tr:hover { background: var(--surface); }
-  .recepciones-table-new tbody td { display: grid; justify-items: center; align-content: start; gap: 6px; width: auto !important; min-width: 0; padding: 0; border: 0; text-align: center; }
-  .recepciones-table-new tbody td:first-child { grid-column: 1 / -1; justify-items: start; padding-bottom: 12px; border-bottom: 1px solid var(--border); text-align: left; }
-  .recepciones-table-new tbody td::before { content: attr(data-label); color: var(--text-muted); font-size: 12px; font-weight: 600; }
-  .recepciones-table-new tbody td:first-child::before { display: none; }
+  /* Tabla apilada en tarjetas: compartida con Distribución (.distribucion-tabla-apilable). */
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) { display: block; min-width: 0; }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody { display: grid; gap: 10px; }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody tr:hover { background: var(--surface); }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody td { display: grid; justify-items: center; align-content: start; gap: 6px; width: auto !important; min-width: 0; padding: 0; border: 0; text-align: center; }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody td:first-child { grid-column: 1 / -1; justify-items: start; padding-bottom: 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody td::before { content: attr(data-label); color: var(--text-muted); font-size: 12px; font-weight: 600; }
+  :is(.recepciones-table-new, .distribucion-tabla-apilable) tbody td:first-child::before { display: none; }
   .recepciones-cantidad-control { width: min(100%, 160px); }
   .recepciones-preview { padding: 14px; }
   .recepciones-preview dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }

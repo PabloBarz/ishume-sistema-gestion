@@ -31,6 +31,7 @@
 }
 
 .modal-panel.modal-sm { max-width: 400px; }
+.modal-panel.modal-lg { max-width: 860px; }
 
 /* El formulario de catálogo puede superar la altura disponible en laptops. */
 #inventoryModal .modal-panel {

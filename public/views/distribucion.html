@@ -1,0 +1,36 @@
+<section class="distribucion-page" id="distribucionModulo" aria-labelledby="distribucionTitulo">
+<header class="page-header"><div><h1 class="page-title" id="distribucionTitulo">Distribuci&oacute;n</h1><p class="distribucion-subtitulo">Reparte las unidades conformes de cada lote confirmado entre los contratos de la orden.</p></div></header>
+<nav class="solicitud-tabs distribucion-tabs" role="tablist" aria-label="Vistas de distribución"><button type="button" role="tab" data-vista-tab="ordenes" aria-selected="true">Por orden de compra</button><button type="button" role="tab" data-vista-tab="contratos" aria-selected="false">Avance por contrato</button></nav>
+
+<section class="distribucion-vista" data-vista="ordenes" hidden aria-label="Órdenes por distribuir">
+<p class="distribucion-mensaje" data-estado-ordenes role="status" aria-live="polite">Cargando órdenes...</p>
+<div class="distribucion-bloque" data-contenido-ordenes hidden>
+<section class="distribucion-resumen" aria-label="Resumen"><article class="stat-card stat-card-inline distribucion-kpi-primario"><span class="stat-icon" aria-hidden="true"><i class="bi bi-receipt"></i></span><span class="stat-label">&Oacute;rdenes con distribuci&oacute;n pendiente</span><strong data-kpi-ordenes>0</strong></article><article class="stat-card stat-card-inline distribucion-kpi-exito"><span class="stat-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span><span class="stat-label">Conformes listas para distribuir</span><strong data-kpi-disponibles>0</strong></article><article class="stat-card stat-card-inline distribucion-kpi-alerta"><span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span><span class="stat-label">Unidades pendientes de distribuir</span><strong data-kpi-pendientes>0</strong></article></section>
+<div class="distribucion-filtros" role="search" aria-label="Filtrar órdenes"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-orden maxlength="200" placeholder="Buscar orden, proveedor o colegio" aria-label="Buscar órdenes" autocomplete="off"></label><select class="filter-select" data-filtro-estado-orden aria-label="Filtrar por estado de distribución"><option value="">Todos los estados</option></select></div>
+<div class="table-scroll card-panel" data-tabla-ordenes></div>
+<p class="distribucion-vacio" data-vacio-ordenes hidden>No hay órdenes aprobadas para distribuir.</p>
+</div></section>
+
+<section class="distribucion-vista" data-vista="orden" hidden aria-labelledby="distribucionOrdenTitulo">
+<button class="btn-cancel distribucion-volver" type="button" data-volver="ordenes"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a &oacute;rdenes</button>
+<header class="distribucion-encabezado"><div><h2 id="distribucionOrdenTitulo">Orden <span data-orden-codigo></span> <span class="badge" data-orden-estado></span></h2><p data-orden-subtitulo></p></div><button class="btn-secondary-action" type="button" data-ver-historial hidden><i class="bi bi-clock-history" aria-hidden="true"></i> Ver historial</button></header>
+<p class="distribucion-mensaje" data-estado-orden role="status" aria-live="polite">Cargando orden...</p>
+<div class="distribucion-bloque" data-contenido-orden hidden>
+<div class="distribucion-alertas" data-alertas-orden role="alert" hidden></div>
+<section class="distribucion-resumen" aria-label="Resumen de la orden" data-resumen-orden></section>
+<section class="card-panel" aria-labelledby="distribucionLotesTitulo"><div class="panel-header"><h3 class="panel-title" id="distribucionLotesTitulo">Lotes confirmados</h3><span class="cell-secondary" data-lotes-conteo></span></div><div class="table-scroll" data-tabla-lotes></div><p class="distribucion-vacio distribucion-vacio-panel" data-vacio-lotes hidden>Esta orden a&uacute;n no tiene recepciones confirmadas.</p></section>
+<details class="card-panel distribucion-desplegable"><summary><span class="panel-title">Distribuci&oacute;n planificada por contrato</span><span class="cell-secondary">Lo asignado ya incluye las unidades extra</span></summary><div class="table-scroll" data-tabla-plan></div></details>
+</div></section>
+
+<section class="distribucion-vista" data-vista="lote" hidden aria-label="Distribuir unidades del lote">
+<p class="distribucion-mensaje" data-estado-lote role="status" aria-live="polite">Abriendo lote...</p>
+</section>
+
+<section class="distribucion-vista" data-vista="contratos" hidden aria-label="Avance por contrato">
+<p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando contratos...</p>
+<div class="distribucion-bloque" data-contenido-contratos hidden>
+<div class="distribucion-filtros" role="search" aria-label="Filtrar contratos"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-contrato maxlength="200" placeholder="Buscar colegio o contrato" aria-label="Buscar contratos" autocomplete="off"></label><select class="filter-select" data-filtro-estado-contrato aria-label="Filtrar por estado de distribución"><option value="">Todos los estados</option></select></div>
+<div class="table-scroll card-panel" data-tabla-contratos></div>
+<p class="distribucion-vacio" data-vacio-contratos hidden>No hay contratos registrados.</p>
+</div></section>
+</section>

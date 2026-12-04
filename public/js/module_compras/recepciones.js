@@ -4,6 +4,7 @@ import { createInventoryModal } from '../components/inventoryModal.js';
 import { porcentajeCumplimiento } from '../shared/cumplimientoRecepcion.js';
 import { claseEstado } from './ordenesCompraUi.js';
 import { ESTADOS_RECEPCION, TIPOS_INCIDENCIA, estadoRecepcion, filtrarListaRecepciones, proveedoresDeLista } from './filtrosRecepciones.js';
+import { puedeDistribuirRecepcion, rutaDistribuirLote } from '../shared/distribucionCalculos.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const entero = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) <= 1000000;
@@ -262,10 +263,14 @@ export async function init() {
     get('[data-preview-pending]').textContent = formatNumber(pending);
     get('[data-review-receipt]').disabled = arrived === 0 || !valid || !data.lineas.some(line => line.puede_recibir);
   }
+  // Distribución física: solo para lotes confirmados; borradores y cancelados no la ofrecen.
+  function botonDistribuir(receipt){
+    return puedeDistribuirRecepcion(receipt)?`<a class="btn-primary-action btn-distribuir-lote" href="${rutaDistribuirLote(receipt.id_recepcion)}" data-requires-permission="compras.confirmar"><i class="bi bi-diagram-3" aria-hidden="true"></i> Distribuir unidades</a>`:'';
+  }
   function tarjetaRecepcion(receipt){
     const esReposicion=receipt.tipo_lote==='REP',arrived=total(receipt.detalles,'cantidad_recibida'),good=total(receipt.detalles,'cantidad_conforme'),bad=arrived-good;
     const resumen=esReposicion?`<span><strong>${formatNumber(arrived)}</strong> repuestas</span><span><strong>${formatNumber(good)}</strong> conformes</span>`:`<span><strong>${formatNumber(arrived)}</strong> llegaron</span><span><strong>${formatNumber(good)}</strong> conformes</span><span><strong>${formatNumber(bad)}</strong> con incidencias</span>`;
-    const acciones=`<button class="btn-secondary-action" type="button" ${esReposicion?'data-ver-reposicion':'data-ver-entrada'}="${receipt.id_recepcion}">Ver detalle</button>${receipt.estado==='Borrador'?`<button class="btn-primary-action" type="button" data-confirmar-lote="${receipt.id_recepcion}">Confirmar lote</button><button class="btn-cancel" type="button" data-cancelar-lote="${receipt.id_recepcion}">Cancelar borrador</button>`:''}`;
+    const acciones=`<button class="btn-secondary-action" type="button" ${esReposicion?'data-ver-reposicion':'data-ver-entrada'}="${receipt.id_recepcion}">Ver detalle</button>${receipt.estado==='Borrador'?`<button class="btn-primary-action" type="button" data-confirmar-lote="${receipt.id_recepcion}">Confirmar lote</button><button class="btn-cancel" type="button" data-cancelar-lote="${receipt.id_recepcion}">Cancelar borrador</button>`:''}${botonDistribuir(receipt)}`;
     return `<article class="recepcion-card"><header><div><strong>${esReposicion?'Reposición':'Lote'} · ${esc(receipt.codigo_lote)}</strong><small>${esc(receipt.proveedor)} · Orden ${esc(receipt.codigo_orden)}</small></div><span class="recepcion-card-meta">${esc(fechaHora(receipt.fecha_recepcion))}<span class="badge ${claseEstado(receipt.estado)}">${esc(receipt.estado)}</span></span></header><div class="recepciones-batch-summary">${resumen}</div>${receipt.observacion?`<p class="recepcion-nota">${esc(receipt.observacion)}</p>`:''}<div class="recepciones-acciones">${acciones}</div></article>`;
   }
   function renderHistorial(){
@@ -305,8 +310,14 @@ export async function init() {
   const modal = createInventoryModal(root);
   const cuerpoModal = html => { const body = document.createElement('div'); body.className = 'recepciones-modal-detalle'; body.innerHTML = html; return body; };
   // Al pasar de un detalle a otro el contenido se reemplaza: el foco vuelve al botón de cierre.
-  const abrirModal = (titulo, subtitulo, html) => {
-    modal.open(titulo, subtitulo, cuerpoModal(html), [modal.createButton('Cerrar', 'btn-cancel', () => modal.close())]);
+  const abrirModal = (titulo, subtitulo, html, receipt = null) => {
+    const botones = [modal.createButton('Cerrar', 'btn-cancel', () => modal.close())];
+    if (puedeDistribuirRecepcion(receipt)) {
+      const distribuir = modal.createButton('Distribuir unidades', 'btn-primary-action', () => { modal.close(); location.hash = rutaDistribuirLote(receipt.id_recepcion); });
+      distribuir.dataset.requiresPermission = 'compras.confirmar';
+      botones.push(distribuir);
+    }
+    modal.open(titulo, subtitulo, cuerpoModal(html), botones);
     root.querySelector('#inventoryModalBody')?.scrollTo?.(0, 0);
     root.querySelector('#inventoryModalClose')?.focus();
   };
@@ -332,7 +343,7 @@ export async function init() {
       ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
       ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', receipt.estado], ['Responsable', receipt.responsable],
       ['Llegaron', formatNumber(arrived)], ['Conformes', formatNumber(good)], ['Con incidencias', formatNumber(arrived - good)],
-      ['Observación', receipt.observacion]])}<h3>Modelos recibidos</h3><div class="recepciones-historial-lineas">${lineas || '<p class="recepciones-vacio">Sin modelos registrados.</p>'}</div>`);
+      ['Observación', receipt.observacion]])}<h3>Modelos recibidos</h3><div class="recepciones-historial-lineas">${lineas || '<p class="recepciones-vacio">Sin modelos registrados.</p>'}</div>`, receipt);
   }
 
   function abrirDetalleReposicion(idRecepcion) {
@@ -352,7 +363,7 @@ export async function init() {
       ['Recepción original', originales.join(', ')], ['Unidades repuestas', formatNumber(total(receipt.detalles, 'cantidad_recibida'))],
       ['Conformes', formatNumber(total(receipt.detalles, 'cantidad_conforme'))], ['Observación', receipt.observacion]])}
       <h3>Modelos repuestos</h3><div class="recepciones-historial-lineas">${lineas}</div>
-      <h3>Incidencias atendidas</h3>${casos || '<p class="recepciones-vacio">No hay incidencias vinculadas a esta reposición.</p>'}`);
+      <h3>Incidencias atendidas</h3>${casos || '<p class="recepciones-vacio">No hay incidencias vinculadas a esta reposición.</p>'}`, receipt);
   }
 
   function abrirDetalleIncidencias(idModelo) {
