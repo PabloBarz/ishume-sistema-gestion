@@ -12,8 +12,6 @@ router.post('/solicitudes/confirmar', csrfProtection, requireAuthentication, req
 router.patch('/solicitudes/:solicitudId/enviada', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.marcarSolicitudEnviada);
 router.patch('/solicitudes/:solicitudId/respondida', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), express.raw({type:'application/octet-stream',limit:'10mb'}), compraMasivaController.responderSolicitud);
 router.patch('/solicitudes/:solicitudId/aceptar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.aceptarCotizacion);
-router.patch('/solicitudes/:solicitudId/rechazar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.rechazarCotizacion);
-router.get('/solicitudes/:solicitudId/pdf', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.descargarPdf);
 router.get('/solicitudes/:solicitudId/documento-cotizacion', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.archivoCotizacion);
 router.get('/solicitudes/:solicitudId', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.obtenerSolicitud);
 router.get('/ordenes', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.buscarOrdenes);

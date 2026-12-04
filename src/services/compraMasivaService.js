@@ -174,7 +174,7 @@ export const compraMasivaService = {
         GROUP BY cr.id_contrato, cr.id_contrato_api, cr.cliente_colegio, p.id_modelo, p.imagen_path, p.nombre, p.categoria
         ORDER BY cr.cliente_colegio, cr.id_contrato, p.categoria, p.nombre`, [id]);
       await conn.commit();
-      return { ...orden, modelos: productos.length, productos: productos.map(withModelImageUrl),
+      return { ...orden, version_documento: 4, modelos: productos.length, productos: productos.map(withModelImageUrl),
         distribuciones: distribuciones.map((d) => ({ ...withModelImageUrl(d), cantidad: Number(d.cantidad) })),
         total: productos.reduce((sum, p) => sum + p.cantidad, 0) };
     } catch (error) {

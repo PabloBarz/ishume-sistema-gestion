@@ -8,7 +8,6 @@ router.get('/ordenes', requireAuthentication, requirePermission('compras.consult
 router.get('/ordenes/:ordenId', requireAuthentication, requirePermission('compras.consultar'), recepcionesController.obtenerOrden);
 router.get('/ordenes/:ordenId/recepciones/:recepcionId', requireAuthentication, requirePermission('compras.consultar'), recepcionesController.detalleOrden);
 router.post('/ordenes/:ordenId', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), recepcionesController.registrarOrden);
-router.patch('/ordenes/:ordenId/recepciones/:recepcionId', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), recepcionesController.editarBorrador);
 router.post('/ordenes/:ordenId/recepciones/:recepcionId/confirmar', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), recepcionesController.confirmarBorrador);
 router.post('/ordenes/:ordenId/recepciones/:recepcionId/cancelar', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), recepcionesController.cancelarBorrador);
 router.get('/solicitudes/:solicitudId', requireAuthentication, requirePermission('compras.consultar'), recepcionesController.obtener);

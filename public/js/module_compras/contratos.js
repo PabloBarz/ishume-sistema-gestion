@@ -384,11 +384,10 @@ export async function init() {
     input.disabled=bloqueado||pending||cargandoListado;
     estado.textContent = proveedores.length ? '' : 'No hay proveedores activos en MySQL. Activa un proveedor antes de comenzar.';
     const params=new URLSearchParams(location.hash.split('?')[1]||'');
-    const destinos=params.get('contratos')??params.get('contrato');
-    if(destinos!==null){
-      const ids=destinos.split(',');
-      if(!ids.length||ids.length>100||ids.some(id=>!/^[1-9]\d*$/.test(id)))estado.textContent='Uno o más contratos no son válidos.';
-      else for(const id of ids)await agregarContrato(Number(id));
+    const destino=params.get('contrato');
+    if(destino!==null){
+      if(!/^[1-9]\d*$/.test(destino))estado.textContent='Contrato no válido.';
+      else await agregarContrato(Number(destino));
     }
   } catch (error) { if (form.isConnected) { estado.textContent = error.message; showToast(error.message,'error'); } }
 }

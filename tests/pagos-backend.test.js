@@ -107,9 +107,10 @@ test.after(async()=>{await pool.end();});
 
 
 
-test('instalacion limpia: 30 tablas unificadas sin auditoria general; pagos vinculados a solicitudes',async()=>{
+test('instalacion limpia: 31 tablas unificadas con secuencias de recepcion; pagos vinculados a solicitudes',async()=>{
   const sql=await readFile(new URL('../database/ishume_bd_unificada.sql',import.meta.url),'utf8');
-  assert.equal((sql.match(/CREATE TABLE/g)||[]).length,30);
+  assert.equal((sql.match(/CREATE TABLE/g)||[]).length,31);
+  assert.match(sql,/CREATE TABLE secuencias_codigo_recepcion/);
   assert.doesNotMatch(sql,/ALTER TABLE/);
   assert.doesNotMatch(sql,/fecha_documento DATE/);
   assert.doesNotMatch(sql,/CREATE TABLE (?:cotizaciones_masivas|abonos_masivos|series_ordenes_masivas)/);

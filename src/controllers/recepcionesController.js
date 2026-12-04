@@ -23,7 +23,6 @@ export const recepcionesController = {
   registrar: (req, res) => responder(res, () => recepcionesService.registrar(
     Number(req.params.solicitudId), req.body, String(req.auth?.username || req.auth?.nombres || '').slice(0, 120) || null,
   )),
-  editarBorrador: (req,res) => responder(res,()=>recepcionesService.editarBorrador(Number(req.params.ordenId),Number(req.params.recepcionId),req.body)),
   confirmarBorrador: (req,res) => responder(res,()=>recepcionesService.confirmarBorrador(Number(req.params.ordenId),Number(req.params.recepcionId))),
   cancelarBorrador: (req,res) => responder(res,()=>recepcionesService.cancelarBorrador(Number(req.params.ordenId),Number(req.params.recepcionId))),
 };

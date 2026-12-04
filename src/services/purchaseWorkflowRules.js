@@ -136,6 +136,7 @@ export function normalizePurchaseConfiguration(input = {}, totalUnits) {
       ),
       { status: 400 },
     );
+  // Campo opcional heredado: el formulario ya no lo solicita, pero la API lo acepta.
   const nextTerms =
     typeof input.condiciones_entregas_siguientes === "string"
       ? input.condiciones_entregas_siguientes.trim()
@@ -164,13 +165,6 @@ export function normalizePurchaseConfiguration(input = {}, totalUnits) {
     throw Object.assign(
       new Error(
         "La fecha límite de pago no puede ser anterior a la aceptación de la cotización.",
-      ),
-      { status: 400 },
-    );
-  if (quantity < totalUnits && !nextTerms)
-    throw Object.assign(
-      new Error(
-        "Indica cómo se entregarán las unidades de los siguientes lotes.",
       ),
       { status: 400 },
     );

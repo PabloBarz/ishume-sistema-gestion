@@ -59,8 +59,11 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
     const pagina=Number(req.query.pagina||1);
     res.json({data:{pagina,hayMas:pagina===1&&filtradas.length>3,solicitudes:filtradas.slice((pagina-1)*3,pagina*3)}});
   });
-  app.get('/api/compras-masivas/solicitudes/:id/pdf',(req,res)=>{descargas++;res.attachment('Orden-prueba.pdf').type('application/pdf').send(Buffer.from('%PDF-1.4\nPrueba consolidada'));});
-  app.get('/api/compras-masivas/solicitudes/:id',(req,res)=>res.json({data:[solicitudData,...historicas].find(o=>o.id_solicitud===Number(req.params.id))}));
+  app.get('/api/compras-masivas/ordenes/:id', (req,res) => {
+    if(req.params.id==='1')return res.json({data:{id_orden:1,codigo:'OC-PRU-0001',proveedor:'Proveedor de prueba',total:30,estado:'Borrador',fecha:'23/10/2026',productos:[{modelo:'Modelo guardado',categoria:'Cuadro',cantidad:30}],distribuciones:[]}});
+    if(req.params.id==='2')return res.json({data:{id_orden:2,codigo:'OC-PRU-0002',proveedor:'Proveedor de prueba',total:7,estado:'Borrador',fecha:'01/10/2026',productos:[{modelo:'Modelo historico',categoria:'Cuadro',cantidad:7}],distribuciones:[]}});
+    return res.status(404).json({message:'Orden de compra no encontrada.'});
+  });
   app.get('/api/compras-masivas/ordenes/:id/pdf', (req, res) => {
     if (req.params.id !== '1') return res.status(404).json({ message: 'Orden de compra no encontrada.' });
     descargas++;
@@ -368,16 +371,16 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
       check(!el('ordenConsultada').querySelector('[data-detalles]'),'Sin boton Ver detalles');
       const detalleButton=el('ordenConsultada').querySelector('[data-ver-orden="2"]');
       const acciones=detalleButton.parentElement;
-      check(acciones.children.length===4&&detalleButton.title==='Ver detalle'&&!detalleButton.textContent.trim(),'Tres acciones y ojo accesible');
+      check(detalleButton.title==='Previsualizar orden'&&!detalleButton.textContent.trim(),'Ojo accesible por orden');
       check(acciones.querySelector('a[href="#/pagos?localizar=2"]').textContent==='Pagos'&&!acciones.querySelector('a[target="_blank"]'),'Pagos y descarga sin vista previa repetida');
       detalleButton.click();
-      await wait(()=>!el('pedidoVista').hidden&&el('pedidoVistaContenido').textContent.includes('SC-000007'));
+      await wait(()=>!el('pedidoVista').hidden&&el('pedidoVistaContenido').textContent.includes('OC-PRU-0002'));
       check(!el('pedidoVistaContenido').textContent.includes('Colegio historico')&&el('pedidoVistaContenido').textContent.includes('Modelo historico')&&el('pedidoVistaContenido').textContent.includes('7 unidades')&&!el('pedidoVistaContenido').textContent.includes('OC-MAS-000001'),'Ojito solo de la orden elegida y datos historicos');
       comprobarModal('pedidoVista');
-      check(el('pedido-vista-title').textContent==='Detalle de orden de compra'&&el('pedidoVista').classList.contains('orden-consulta'),'Título y estilo exclusivos del detalle generado');
+      check(el('pedido-vista-title').textContent==='Previsualización de orden de compra'&&el('pedidoVista').classList.contains('orden-consulta'),'Título y estilo exclusivos de la previsualización');
       check(el('pedidoVistaContenido').querySelectorAll('table').length===1&&el('pedidoVistaContenido').querySelectorAll('thead').length===1&&!el('pedidoVistaContenido').querySelector('details')&&!el('pedidoVistaContenido').querySelector('.solicitud-revision-colegio'),'Una tabla sin desplegables ni tarjetas por colegio');
       check(el('pedidoVistaContenido').querySelector('.orden-consulta-datos').textContent.includes('01/10/2026')&&el('pedidoVistaContenido').querySelector('.orden-consulta-datos').textContent.includes('Proveedor de prueba'),'Metadatos reales de la orden');
-      check(!el('pedidoVistaPdf').hidden&&el('pedidoVistaPdf').getAttribute('href')==='/api/compras-masivas/solicitudes/2/pdf?vista=1'&&el('pedidoVistaPdf').target==='_blank','Ver PDF de la orden dentro del detalle');
+      check(!el('pedidoVistaPdf').hidden&&el('pedidoVistaPdf').getAttribute('href')==='/api/compras-masivas/ordenes/2/pdf?vista=1'&&el('pedidoVistaPdf').target==='_blank','PDF de la misma orden desde su previsualización');
       el('pedidoVistaCerrar').click();check(el('pedidoVista').hidden,'Cerrar detalle de orden');
       await wait(()=>el('ordenesBuscador').getAttribute('aria-busy')!=='true');
       el('ordenesSiguiente').click();await wait(()=>el('ordenConsultada').textContent.includes('SC-000009')&&el('ordenesBuscador').getAttribute('aria-busy')!=='true');

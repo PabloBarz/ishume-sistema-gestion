@@ -14,11 +14,10 @@ async function responder(res, action) {
 export const compraMasivaController = {
   async descargarPdf(req, res) {
     try {
-      const id = req.params.solicitudId ?? req.params.id;
+      const id = req.params.id;
       if (!/^\d+$/.test(id)) return res.status(400).json({ success: false, message: 'Ingresa un ID válido.' });
-      const solicitud = Boolean(req.params.solicitudId);
-      const orden = solicitud ? await solicitudCotizacionService.obtener(Number(id)) : await compraMasivaService.obtenerOrden(Number(id));
-      const pdf = solicitud ? await solicitudCotizacionService.obtenerPdf(Number(id)) : await generarOrdenCompraPdf(orden);
+      const orden = await compraMasivaService.obtenerOrden(Number(id));
+      const pdf = generarOrdenCompraPdf(orden);
       const codigo = orden.codigo.replace(/[^a-zA-Z0-9_-]/g, '_');
       const proveedor = orden.proveedor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80) || 'Proveedor';
       const nombre = orden.version_documento >= 3 ? `${codigo}_${proveedor}`
@@ -46,7 +45,6 @@ export const compraMasivaController = {
     return solicitudCotizacionService.registrarRespuesta(Number(req.params.solicitudId),datos,req.body,req.get('X-Cotizacion-Mime'),nombre);
   }),
   aceptarCotizacion: (req,res) => responder(res,()=>solicitudCotizacionService.aceptarCotizacion(Number(req.params.solicitudId), req.body)),
-  rechazarCotizacion: (req,res) => responder(res,()=>solicitudCotizacionService.rechazarCotizacion(Number(req.params.solicitudId),req.body?.motivo_rechazo)),
   async archivoCotizacion(req,res) {
     try{const r=await solicitudCotizacionService.archivoCotizacion(Number(req.params.solicitudId));res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'",'Cross-Origin-Resource-Policy':'same-origin','Content-Disposition':"inline; filename*=UTF-8''"+encodeURIComponent(r.archivo_nombre)}).type(r.archivo_mime).sendFile(r.ruta,e=>{if(e&&!res.headersSent)res.status(404).json({message:'Archivo no disponible.'});});}
     catch(e){res.status(e.status||500).json({success:false,message:e.status?e.message:'No se pudo abrir el documento de cotización.'});}

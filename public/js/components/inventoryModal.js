@@ -27,9 +27,38 @@ export function createInventoryModal(root) {
   const subtitle = root.querySelector('#inventoryModalSubtitle');
   const body = root.querySelector('#inventoryModalBody');
   const footer = root.querySelector('#inventoryModalFooter');
+  let pendingConfirm = null;
+
+  // Una confirmación pendiente se resuelve una sola vez: true al aceptar, false en cualquier otro cierre.
+  function settleConfirm(value) {
+    const resolve = pendingConfirm;
+    pendingConfirm = null;
+    resolve?.(value);
+  }
+  // Cubre también el cierre con Escape que hace el router mediante closeOverlay.
+  new MutationObserver(() => { if (!overlay.classList.contains('open')) settleConfirm(false); })
+    .observe(overlay, { attributes: true, attributeFilter: ['class'] });
 
   function close() {
     closeOverlay('inventoryModal');
+  }
+
+  function open(modalTitle, modalSubtitle, modalBody, modalFooter) {
+    settleConfirm(false);
+    title.textContent = modalTitle;
+    subtitle.textContent = modalSubtitle;
+    body.replaceChildren(modalBody);
+    footer.replaceChildren(...modalFooter);
+    openOverlay('inventoryModal');
+  }
+
+  function createButton(label, className, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    return button;
   }
 
   root.querySelector('#inventoryModalClose').addEventListener('click', close);
@@ -39,20 +68,18 @@ export function createInventoryModal(root) {
 
   return {
     close,
-    open(modalTitle, modalSubtitle, modalBody, modalFooter) {
-      title.textContent = modalTitle;
-      subtitle.textContent = modalSubtitle;
-      body.replaceChildren(modalBody);
-      footer.replaceChildren(...modalFooter);
-      openOverlay('inventoryModal');
-    },
-    createButton(label, className, onClick) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = className;
-      button.textContent = label;
-      button.addEventListener('click', onClick);
-      return button;
+    open,
+    createButton,
+    // Reemplazo accesible de window.confirm con el mismo modal y botones de la aplicación.
+    confirm({ title: confirmTitle, subtitle: confirmSubtitle = '', message, confirmLabel = 'Confirmar',
+      cancelLabel = 'Cancelar', confirmClassName = 'btn-primary-action' }) {
+      const content = document.createElement('p');
+      content.className = 'category-confirm-message';
+      content.textContent = message;
+      const cancel = createButton(cancelLabel, 'btn-cancel', close);
+      const accept = createButton(confirmLabel, confirmClassName, () => { settleConfirm(true); close(); });
+      open(confirmTitle, confirmSubtitle, content, [cancel, accept]);
+      return new Promise((resolve) => { pendingConfirm = resolve; });
     },
   };
 }

@@ -2,6 +2,18 @@ import { formatNumber, showToast } from '../utils.js';
 
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Solo presentación: color de la etiqueta (.badge-*) según el estado mostrado. No interviene en el flujo.
+const COLOR_ESTADO = {
+  'badge-neutral': ['Generada', 'Borrador', 'Sin estado'],
+  'badge-warning': ['Enviada', 'Respondida', 'Pendiente de aprobación', 'Parcialmente recibida', 'Parcial', 'Pendiente', 'En seguimiento', 'Reposición pendiente'],
+  'badge-success': ['Cerrada', 'Recibida', 'Completa', 'Completada', 'Resuelta', 'Confirmada'],
+  'badge-danger': ['Cancelada', 'Cancelado', 'Anulada', 'Rechazada'],
+};
+export function claseEstado(estado) {
+  const valor = String(estado ?? '').trim();
+  return Object.keys(COLOR_ESTADO).find(clase => COLOR_ESTADO[clase].includes(valor)) || 'badge-info';
+}
+
 // Tabla de consulta compartida: conserva cada colegio y cada línea recibida.
 export function tablaColegios(colegios, { totales = false } = {}) {
   return `<table class="table-custom compras-tabla"><thead><tr><th scope="col">Modelo</th><th scope="col">Cantidad</th></tr></thead>${colegios.map(c => `<tbody><tr class="compras-tabla-grupo"><th colspan="2" scope="rowgroup">${esc(c.nombre)}${totales ? `<span>${formatNumber(c.productos.reduce((s,p)=>s+p.cantidad,0))} unidades</span>` : ''}</th></tr>${c.productos.map(p => `<tr><td>${esc(p.modelo)}</td><td>${formatNumber(p.cantidad)}</td></tr>`).join('')}</tbody>`).join('')}</table>`;
@@ -9,7 +21,7 @@ export function tablaColegios(colegios, { totales = false } = {}) {
 
 export function tarjetas(ordenes, { detalles = false, baseUrl = '/api/compras-masivas/ordenes' } = {}) {
     return `<div class="ordenes-tarjetas">${ordenes.map((o) => `<article class="orden-tarjeta">
-      <div class="compra-totals"><h3 class="panel-title">${esc(o.proveedor)}</h3><span class="badge badge-info">${esc(o.estado)}</span></div>
+      <div class="compra-totals"><h3 class="panel-title">${esc(o.proveedor)}</h3><span class="badge ${claseEstado(o.estado)}">${esc(o.estado)}</span></div>
       <p class="cell-code">${esc(o.codigo)}</p>
       ${o.fecha ? `<p class="text-sm text-muted">${esc(o.fecha)}</p>` : ''}
       <dl class="orden-metricas"><div><dt>Total de unidades</dt><dd>${formatNumber(o.total)}</dd></div><div><dt>Modelos diferentes</dt><dd>${formatNumber(o.modelos)}</dd></div></dl>

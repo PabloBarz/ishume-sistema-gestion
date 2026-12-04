@@ -121,6 +121,19 @@ test('órdenes guardadas ofrecen un PDF separado para cada orden interna', async
   assert.match(ui, /ordenes\/\$\{x\.id_orden\}\/pdf/);
 });
 
+test('preview del ojo usa la orden persistida y ya no muestra el PDF de solicitud', async () => {
+  const ui = await readFile(new URL('../public/js/module_compras/ordenes_guardadas.js', import.meta.url), 'utf8');
+  const service = await readFile(new URL('../src/services/compraMasivaService.js', import.meta.url), 'utf8');
+  const router = await readFile(new URL('../src/routes/compraMasivaRouter.js', import.meta.url), 'utf8');
+  const quoteService = await readFile(new URL('../src/services/solicitudCotizacionService.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(ui, /solicitudes\/\$\{o\.id_solicitud\}\/pdf/);
+  assert.match(ui, /data-ver-orden="\$\{x\.id_orden\}"/);
+  assert.match(ui, /\/api\/compras-masivas\/ordenes\/\$\{verOrden\.dataset\.verOrden\}/);
+  assert.match(service, /version_documento:\s*4/);
+  assert.doesNotMatch(router, /solicitudes\/:solicitudId\/pdf/);
+  assert.doesNotMatch(quoteService, /obtenerPdf\(/);
+});
+
 test('MySQL: descarga orden existente con cantidades y distribuciones reales, sin escrituras', { skip: process.env.TEST_MYSQL !== '1' }, async (t) => {
   const [[{ id }]] = await pool.query('SELECT MAX(id_orden) AS id FROM ordenes_compra');
   if (!id) { t.skip('No hay órdenes guardadas'); return; }

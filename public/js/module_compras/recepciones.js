@@ -1,5 +1,8 @@
-import { http, formatNumber, showToast } from '../utils.js';
+import { http, formatNumber, showToast, setError, clearErrors } from '../utils.js';
 import { receiptEligible } from './workflowRules.js';
+import { createInventoryModal } from '../components/inventoryModal.js';
+import { porcentajeCumplimiento } from '../shared/cumplimientoRecepcion.js';
+import { claseEstado } from './ordenesCompraUi.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const entero = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) <= 1000000;
@@ -55,9 +58,7 @@ export async function init() {
   let pendingKey = null;
   let activeListTab = submodule === 'recepciones/entradas' ? 'historial' : submodule === 'recepciones/incidencias' ? 'incidencias' : 'por-recibir';
   const incidentDrafts = new Map();
-  const editLineSnapshots = new Map();
   let reviewReady = false;
-  let draftEditId = null;
   let reposicionAbierta = false;
   let busy = false;
   let activeTab = submodule === 'recepciones/entradas' ? 'historial'
@@ -84,18 +85,18 @@ export async function init() {
     const rows = (activeListTab === 'historial' ? base.filter(o => o.cantidad_entradas > 0) : activeListTab === 'incidencias' ? issues : open)
       .filter(o => !search || [o.proveedor,o.codigo_orden,o.colegios].some(x => String(x||'').toLocaleLowerCase('es').includes(search)));
     get('[data-resumen-pedidos]').textContent = formatNumber(open.length);
-    get('[data-resumen-unidades]').textContent = formatNumber(total(open,'cantidad_pendiente'));
+    get('[data-resumen-unidades]').textContent = formatNumber(total(open,'cantidad_por_completar'));
     get('[data-resumen-incidencias]').textContent = formatNumber(issues.reduce((n,o)=>n+Number(o.cantidad_por_reponer||0),0));
     root.querySelectorAll('[data-list-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.listTab===activeListTab)));
     get('[data-listado-vacio]').hidden=rows.length>0;
     const groups=new Map(); for(const o of rows){if(!groups.has(o.proveedor))groups.set(o.proveedor,[]);groups.get(o.proveedor).push(o);}
     get('[data-lista-ordenes]').innerHTML=[...groups].map(([supplier,orders])=>`<section class="recepciones-proveedor-card"><header><div class="recepciones-proveedor-identidad"><span class="recepciones-proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><h2>${esc(supplier)}</h2></div><span>${orders.length} ${orders.length===1?'pedido':'pedidos'}</span></header><div class="recepciones-pedidos-lista">${orders.map(o=>{
-      const enabled=receiptEligible(o.estado_orden),complete=Number(o.cantidad_pendiente_entrega)===0,partial=Number(o.cantidad_recibida)>0;
+      const enabled=receiptEligible(o.estado_orden),complete=Number(o.cantidad_pendiente_entrega)===0&&Number(o.cantidad_por_reponer)===0,partial=Number(o.cantidad_recibida)>0;
       const pendienteEntrega=Number(o.cantidad_pendiente_entrega||0);
       const porReponer=Number(o.cantidad_por_reponer||0);
-      const status=complete?'Completa':partial?'Parcial':'Por recibir';
+      const status=complete?'Completa':porReponer>0?'Reposición pendiente':partial?'Parcial':'Por recibir';
       const schools=String(o.colegios||'').split(' / ').filter(Boolean);
-      const progreso=o.cantidad_pedida>0?Math.min(100,Math.round((Number(o.cantidad_conforme)/Number(o.cantidad_pedida))*100)):0;
+      const progreso=porcentajeCumplimiento(o.cantidad_cumplida,o.cantidad_pedida);
       const actionAttrs=`data-abrir-orden="${o.id_orden}" data-solicitud="${o.id_solicitud}"`;
       let actions='';
       if(activeListTab==='historial') actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="entradas">Ver entradas <span aria-hidden="true">→</span></button>`;
@@ -105,43 +106,72 @@ export async function init() {
         if(porReponer>0) actions+=`<button class="btn-secondary-action" type="button" ${actionAttrs} data-destino="incidencias">Registrar reposición</button>`;
       } else if(porReponer>0) actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="incidencias">Registrar reposición <span aria-hidden="true">→</span></button>`;
       else actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="entradas">Ver entradas <span aria-hidden="true">→</span></button>`;
-      const alertaReponer=porReponer>0?`<span class="recepciones-alerta-reposicion"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>${formatNumber(porReponer)} ${porReponer===1?'unidad':'unidades'} por reponer</span>`:'';
-      return `<article class="recepciones-pedido-card"><div class="recepciones-pedido-identidad"><div class="recepciones-pedido-codigo"><strong>${esc(o.codigo_orden)}</strong><span class="recepciones-estado-orden is-enabled">${esc(o.estado_orden)}</span></div><div class="recepciones-colegios">${schools.length?schools.map(school=>`<span>${esc(school)}</span>`).join(''):'<span>Colegio sin identificar</span>'}</div><span class="recepciones-fecha">Orden · ${esc(fechaCorta(o.fecha_emision))}</span></div><div class="recepciones-pedido-centro"><div class="recepciones-pedido-metricas"><div><span>Modelos</span><strong>${formatNumber(o.cantidad_modelos)}</strong></div><div><span>Solicitadas</span><strong>${formatNumber(o.cantidad_pedida)}</strong></div><div><span>Por completar</span><strong>${formatNumber(o.cantidad_pendiente_entrega)}</strong></div></div><div class="recepciones-progreso-resumen"><div class="recepciones-progress-info"><span>Recibidas conformes</span><strong>${formatNumber(o.cantidad_conforme)} de ${formatNumber(o.cantidad_pedida)}</strong></div><div class="recepciones-pedido-progreso" role="progressbar" aria-label="Unidades conformes recibidas" aria-valuemin="0" aria-valuemax="${formatNumber(o.cantidad_pedida)}" aria-valuenow="${formatNumber(o.cantidad_conforme)}"><span style="width:${progreso}%"></span></div></div></div><div class="recepciones-pedido-final"><span class="recepciones-estado ${complete?'recepciones-estado-completa':partial?'recepciones-estado-parcial':''}">${status}</span>${alertaReponer}<div class="recepciones-pedido-acciones">${actions}</div></div></article>`;
+      const alertaReponer=porReponer>0?`<span class="badge badge-warning recepciones-alerta-reposicion"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>${formatNumber(porReponer)} ${porReponer===1?'unidad':'unidades'} por reponer</span>`:'';
+      return `<article class="recepciones-pedido-card"><div class="recepciones-pedido-identidad"><div class="recepciones-pedido-codigo"><strong>${esc(o.codigo_orden)}</strong><span class="badge ${claseEstado(o.estado_orden)}">${esc(o.estado_orden)}</span></div><div class="recepciones-colegios">${schools.length?schools.map(school=>`<span>${esc(school)}</span>`).join(''):'<span>Colegio sin identificar</span>'}</div><span class="recepciones-fecha">Orden · ${esc(fechaCorta(o.fecha_emision))}</span></div><div class="recepciones-pedido-centro"><div class="recepciones-pedido-metricas"><div><span>Modelos</span><strong>${formatNumber(o.cantidad_modelos)}</strong></div><div><span>Solicitadas</span><strong>${formatNumber(o.cantidad_pedida)}</strong></div><div><span>Por completar</span><strong>${formatNumber(o.cantidad_por_completar)}</strong></div></div><div class="recepciones-progreso-resumen"><div class="recepciones-batch-summary"><span>Conformes originales: ${formatNumber(o.cantidad_conforme)}</span><span>Con incidencias originales: ${formatNumber(o.cantidad_problemas)}</span><span>Repuestas: ${formatNumber(o.cantidad_repuesta)}</span><span>Incidencias pendientes: ${formatNumber(o.cantidad_por_reponer)}</span></div><div class="recepciones-progress-info"><span>${Number(o.cantidad_conforme_reposicion)>0?'Cumplimiento (incluye reposiciones)':'Cumplimiento'}</span><strong>${formatNumber(o.cantidad_cumplida)} de ${formatNumber(o.cantidad_pedida)}</strong></div><div class="recepciones-pedido-progreso" role="progressbar" aria-label="Cumplimiento de la orden" aria-valuemin="0" aria-valuemax="${Number(o.cantidad_pedida)}" aria-valuenow="${Number(o.cantidad_cumplida)}" aria-valuetext="${Number(o.cantidad_cumplida)} de ${Number(o.cantidad_pedida)} unidades cumplidas"><span style="width:${progreso}%"></span></div></div></div><div class="recepciones-pedido-final"><span class="badge ${claseEstado(status)}">${status}</span>${alertaReponer}<div class="recepciones-pedido-acciones">${actions}</div></div></article>`;
     }).join('')}</div></section>`).join('');
     get('[data-listado]').hidden=false;get('[data-listado-contenido]').hidden=false;
   }  function renderResumen() {
     const pedidas = total(data.lineas, 'cantidad_pedida');
-    const recibidasAntes = total(data.recepciones.filter(receipt => receipt.estado === 'Confirmada' && !String(receipt.codigo_lote).startsWith('REP-')), 'cantidad_recibida');
+    const recibidasAntes = total(data.lineas, 'cantidad_recibida_acumulada');
     get('[data-order-title]').textContent = data.ordenes[0]?.codigo || '';
     get('[data-order-subtitle]').textContent = data.proveedor;
     get('[data-pedidas]').textContent = formatNumber(pedidas);
     get('[data-recibido-anterior]').textContent = formatNumber(recibidasAntes);
     get('[data-conformes]').textContent = formatNumber(total(data.lineas, 'cantidad_conforme_acumulada'));
-    get('[data-pendientes]').textContent = formatNumber(total(data.lineas, 'cantidad_pendiente'));
+    get('[data-cumplidas]').textContent = `${formatNumber(total(data.lineas, 'cantidad_cumplida'))} de ${formatNumber(pedidas)}`;
+    get('[data-incidencias-originales]').textContent = formatNumber(total(data.lineas, 'cantidad_problemas_acumulada'));
+    get('[data-reposiciones-recibidas]').textContent = formatNumber(total(data.lineas, 'cantidad_repuesta_acumulada'));
+    get('[data-incidencias-pendientes]').textContent = formatNumber(total(data.incidencias, 'por_reponer'));
+    get('[data-pendientes]').textContent = formatNumber(total(data.lineas, 'cantidad_pendiente_entrega'));
     get('[data-total-recepciones]').textContent = formatNumber(data.recepciones.length);
     get('[data-total-lotes]').textContent = formatNumber(data.recepciones.length);
-    get('[data-total-incidencias]').textContent = formatNumber(data.grupos_incidencias.filter(item => item.por_reponer > 0).length);
+    get('[data-total-incidencias]').textContent = formatNumber(total(data.incidencias, 'por_reponer'));
     get('[data-recepciones-contenido]').hidden = false;
+    // Sin unidades pendientes (o sin orden habilitada) no se muestra un formulario inactivo: se consulta el historial.
+    const puedeRegistrar = data.lineas.some(line => line.puede_recibir && Number(line.cantidad_pendiente_entrega) > 0);
+    const todoRecibido = data.lineas.every(line => Number(line.cantidad_pendiente_entrega) === 0);
+    get('[data-tab="registrar"]').hidden = !puedeRegistrar;
+    const cerrado = get('[data-registro-cerrado]');
+    cerrado.hidden = puedeRegistrar;
+    cerrado.textContent = puedeRegistrar ? '' : todoRecibido
+      ? 'Esta orden ya recibió todas las unidades solicitadas. Consulta aquí los lotes registrados.'
+      : 'Esta orden no está habilitada para registrar recepciones. Consulta aquí los lotes registrados.';
+    if (!puedeRegistrar && activeTab === 'registrar') {
+      activeTab = 'historial';
+      window.history.replaceState(null, '', detailHash('recepciones/entradas'));
+    }
     renderLineas(); renderHistorial(); renderIncidencias(); setTab(activeTab);
   }
   function renderLineas() {
     const groups=new Map();
     for(const line of data.lineas){if(!groups.has(line.id_orden))groups.set(line.id_orden,{codigo:line.codigo_orden,lineas:[]});groups.get(line.id_orden).lineas.push(line);}
     const enabled=data.lineas.some(line=>line.puede_recibir);
-    get('[data-order-disabled]').hidden=enabled;
     if(get('[data-recibir-todo]'))get('[data-recibir-todo]').disabled=!enabled;
     if(get('[data-llegada-parcial]'))get('[data-llegada-parcial]').disabled=!enabled;
-    get('[data-lineas-recepcion]').innerHTML=[...groups].map(([id,group])=>`<section class="recepciones-orden-card"><header class="recepciones-orden-card-header"><h3>Productos de esta recepción</h3><span>${formatNumber(total(group.lineas,'cantidad_pendiente'))} por completar</span></header><div class="recepciones-table-scroll"><table class="recepciones-tabla recepciones-table-new"><thead><tr><th>Modelo</th><th>Pendiente antes del lote</th><th>Llegaron</th><th>Con problemas</th><th>Conformes</th></tr></thead><tbody>${group.lineas.map(line=>{const puedeRecibir=Boolean(line.puede_recibir)&&Number(line.cantidad_pendiente_entrega)>0;const porReponer=data.incidencias.filter(issue=>Number(issue.id_modelo)===Number(line.id_modelo)).reduce((sum,issue)=>sum+Number(issue.por_reponer||0),0);const detallePendiente=Number(line.cantidad_pendiente_entrega)>0?`${formatNumber(line.cantidad_pendiente_entrega)} por llegar`:porReponer>0?`0 por llegar · ${formatNumber(porReponer)} por reponer`:'0 por llegar';return `<tr data-linea="${line.id_orden_detalle}" data-receivable="${puedeRecibir}" data-pendiente="${line.cantidad_pendiente_entrega}" data-original-pendiente="${line.cantidad_pendiente_entrega}" data-pedida="${line.cantidad_pedida}" data-conforme-acumulado="${line.cantidad_conforme_acumulada}"><td data-label="Modelo"><strong>${esc(line.modelo)}</strong>${line.presentacion?`<small>${esc(line.presentacion)}</small>`:''}</td><td data-label="Pendiente antes del lote"><small class="recepciones-modelo-pendiente">${detallePendiente}</small></td><td data-label="Llegaron"><button type="button" class="recepciones-issue-toggle" data-issue-toggle hidden>Agregar incidencia</button><div class="recepciones-issue-editor" data-issue-editor hidden><p data-issue-quantity></p><div data-issue-list></div><button type="button" data-add-issue>Agregar otro motivo</button><button type="button" data-save-issue>Guardar incidencias</button></div><small class="recepciones-issue-summary" data-issue-summary></small><div class="recepciones-cantidad-control"><button type="button" data-step="menos" data-campo="recibidas" aria-label="Restar unidades recibidas" ${puedeRecibir?'':'disabled'}>−</button><input type="number" min="0" max="${line.cantidad_pendiente_entrega}" step="1" value="0" data-recibidas aria-label="Unidades que llegaron" ${puedeRecibir?'':'disabled'}><button type="button" data-step="mas" data-campo="recibidas" aria-label="Sumar unidades recibidas" ${puedeRecibir?'':'disabled'}>+</button></div></td><td data-label="Con problemas"><input type="number" min="0" max="0" step="1" value="0" data-danadas aria-label="Unidades con problemas" readonly ${puedeRecibir?'':'disabled'}></td><td data-label="Conformes"><strong class="recepciones-bien" data-bien>0</strong></td></tr>`;}).join('')}</tbody></table></div></section>`).join('');
+    get('[data-lineas-recepcion]').innerHTML=[...groups].map(([id,group])=>`<section class="recepciones-orden-card"><header class="recepciones-orden-card-header"><h3>Productos de esta recepción</h3><span>${formatNumber(total(group.lineas,'cantidad_por_completar'))} por completar</span></header><div class="recepciones-table-scroll"><table class="recepciones-tabla recepciones-table-new"><thead><tr><th>Modelo</th><th>Pendiente antes del lote</th><th>Llegaron</th><th>Con problemas</th><th>Conformes</th></tr></thead><tbody>${group.lineas.map(line=>{const puedeRecibir=Boolean(line.puede_recibir)&&Number(line.cantidad_pendiente_entrega)>0;const porReponer=data.incidencias.filter(issue=>Number(issue.id_modelo)===Number(line.id_modelo)).reduce((sum,issue)=>sum+Number(issue.por_reponer||0),0);const detallePendiente=Number(line.cantidad_pendiente_entrega)>0?`${formatNumber(line.cantidad_pendiente_entrega)} por llegar`:porReponer>0?`0 por llegar · ${formatNumber(porReponer)} por reponer`:'0 por llegar';return `<tr data-linea="${line.id_orden_detalle}" data-receivable="${puedeRecibir}" data-pendiente="${line.cantidad_pendiente_entrega}" data-original-pendiente="${line.cantidad_pendiente_entrega}" data-pedida="${line.cantidad_pedida}" data-conforme-acumulado="${line.cantidad_conforme_acumulada}"><td data-label="Modelo"><strong>${esc(line.modelo)}</strong>${line.presentacion?`<small>${esc(line.presentacion)}</small>`:''}</td><td data-label="Pendiente antes del lote"><small class="recepciones-modelo-pendiente">${detallePendiente}</small></td><td data-label="Llegaron"><div class="recepciones-cantidad-control"><button type="button" data-step="menos" data-campo="recibidas" aria-label="Restar unidades recibidas" ${puedeRecibir?'':'disabled'}>−</button><input type="number" min="0" max="${line.cantidad_pendiente_entrega}" step="1" value="0" data-recibidas aria-label="Unidades que llegaron" ${puedeRecibir?'':'disabled'}><button type="button" data-step="mas" data-campo="recibidas" aria-label="Sumar unidades recibidas" ${puedeRecibir?'':'disabled'}>+</button></div><button type="button" class="recepciones-issue-toggle" data-issue-toggle hidden>Agregar incidencia</button><small class="recepciones-issue-summary" data-issue-summary></small></td><td data-label="Con problemas"><input type="number" min="0" max="0" step="1" value="0" data-danadas aria-label="Unidades con problemas" readonly ${puedeRecibir?'':'disabled'}></td><td data-label="Conformes"><strong class="recepciones-bien" data-bien>0</strong></td></tr>`;}).join('')}</tbody></table></div></section>`).join('');
     get('[data-receipt-preview]').hidden=false;
     actualizaPreview();
-  }  function renderIssueEntries(row, entries = []) {
-    const list = row.querySelector('[data-issue-list]');
+  }
+  function renderIssueEntries(form, linea, entries = []) {
+    const list = form.querySelector('[data-issue-list]');
     const values = entries.length ? entries : [{}];
-    list.innerHTML = values.map((issue, index) => `<div class="recepciones-issue-entry" data-issue-entry>
-      <label>Motivo<select data-issue-type><option value="Daño" ${issue.tipo === 'Daño' ? 'selected' : ''}>Dañado</option><option value="Modelo incorrecto" ${issue.tipo === 'Modelo incorrecto' ? 'selected' : ''}>Modelo incorrecto</option></select></label>
-      <label>Cantidad<input type="number" min="1" max="1000000" step="1" value="${issue.cantidad_afectada ?? ''}" data-issue-count aria-label="Cantidad afectada"></label>
-      <label>Observación (opcional)<input type="text" maxlength="1000" value="${esc(issue.descripcion || '')}" data-issue-description></label>
-      <button type="button" data-remove-issue aria-label="Quitar motivo ${index + 1}">Quitar</button></div>`).join('');
+    list.innerHTML = values.map((issue, index) => `<div class="form-stack recepciones-issue-entry" data-issue-entry>
+      <div><label class="form-label-custom" for="issue-type-${linea}-${index}">Motivo</label><select class="input-custom" id="issue-type-${linea}-${index}" data-issue-type><option value="Daño" ${issue.tipo === 'Daño' ? 'selected' : ''}>Dañado</option><option value="Modelo incorrecto" ${issue.tipo === 'Modelo incorrecto' ? 'selected' : ''}>Modelo incorrecto</option></select></div>
+      <div><label class="form-label-custom" for="issue-count-${linea}-${index}">Cantidad</label><input class="input-custom" id="issue-count-${linea}-${index}" type="number" min="1" max="1000000" step="1" value="${issue.cantidad_afectada ?? ''}" data-issue-count><small id="err-issue-count-${linea}-${index}" class="field-error" role="alert"></small></div>
+      <div><label class="form-label-custom" for="issue-description-${linea}-${index}">Observación (opcional)</label><input class="input-custom" id="issue-description-${linea}-${index}" type="text" maxlength="1000" value="${esc(issue.descripcion || '')}" data-issue-description></div>
+      <button class="btn-cancel" type="button" data-remove-issue aria-label="Quitar motivo ${index + 1}">Quitar motivo</button></div>`).join('');
+  }
+  const leerIncidencias = form => [...form.querySelectorAll('[data-issue-entry]')].map(entry => ({ tipo: entry.querySelector('[data-issue-type]').value,
+    cantidad_afectada: entry.querySelector('[data-issue-count]').value, descripcion: entry.querySelector('[data-issue-description]').value }));
+  function validarCantidadIncidencia(form, arrived, input, force = false) {
+    const siblings=[...form.querySelectorAll('[data-issue-count]')];
+    const otherTotal=siblings.filter(item=>item!==input).reduce((sum,item)=>sum+(entero(item.value)?Number(item.value):0),0);
+    const available=Math.max(0,Number(arrived)-otherTotal);
+    input.max=String(available);
+    if(input.value===''&&!force&&input.getAttribute('aria-invalid')!=='true')return true;
+    if(!entero(input.value)||Number(input.value)<1){setError(input.id,`err-${input.id}`,'Ingresa una cantidad entera mayor que cero.');return false;}
+    if(Number(input.value)>available){setError(input.id,`err-${input.id}`,`No puede superar las ${formatNumber(available)} unidades disponibles de las que llegaron.`);return false;}
+    clearErrors([input.id]);return true;
   }
   function actualizarFila(row) {
     const arrived = row.querySelector('[data-recibidas]');
@@ -149,21 +179,22 @@ export async function init() {
     const a = entero(arrived.value) ? Number(arrived.value) : 0;
     arrived.max = String(Number(row.dataset.pendiente));
     const p = entero(problems.value) ? Number(problems.value) : 0;
-    const id = Number(row.dataset.linea), snapshot = editLineSnapshots.get(id), saved = incidentDrafts.get(id);
-    const unchanged = snapshot && draftEditId && snapshot.recibida === a && snapshot.problemas === p;
+    const id = Number(row.dataset.linea), saved = incidentDrafts.get(id);
     const savedTotal = saved?.incidencias?.reduce((sum, issue) => sum + Number(issue.cantidad_afectada || 0), 0) || 0;
-    const conforme = unchanged ? snapshot.conforme : Math.max(0, a - p);
+    const conforme = Math.max(0, a - p);
     row.querySelector('[data-bien]').textContent = formatNumber(conforme);
     const toggle = row.querySelector('[data-issue-toggle]');
     toggle.hidden = a === 0 || row.dataset.receivable !== 'true';
-    row.querySelector('[data-issue-quantity]').textContent = p ? `Registra el motivo y la cantidad para ${formatNumber(p)} ${p === 1 ? 'unidad' : 'unidades'}` : '';
+    toggle.textContent = saved ? 'Editar incidencias' : 'Agregar incidencia';
     if (p === 0) {
       incidentDrafts.delete(id);
-      row.querySelector('[data-issue-summary]').textContent = unchanged && snapshot.recibida - snapshot.conforme - snapshot.danada - snapshot.incorrecta > 0 ? `${snapshot.recibida-snapshot.conforme-snapshot.danada-snapshot.incorrecta} sin inspeccionar` : '';
-      row.querySelector('[data-issue-editor]').hidden = true;
+      row.querySelector('[data-issue-summary]').textContent = '';
+      toggle.textContent = 'Agregar incidencia';
+    } else if (saved && savedTotal > a) {
+      row.querySelector('[data-issue-summary]').textContent = 'Las incidencias registradas superan las unidades que llegaron. Edítalas.';
     } else if (saved && savedTotal === p) {
       const summary = saved.incidencias.map(issue => `${issue.tipo}: ${issue.cantidad_afectada}`).join(' · ');
-      row.querySelector('[data-issue-summary]').textContent = `${unchanged && snapshot.recibida-snapshot.conforme-snapshot.danada-snapshot.incorrecta > 0 ? 'Unidades sin inspeccionar · ' : ''}${summary}`;
+      row.querySelector('[data-issue-summary]').textContent = summary;
     } else if (saved) {
       row.querySelector('[data-issue-summary]').textContent = 'La suma de incidencias debe coincidir con las unidades con problemas.';
     }
@@ -176,7 +207,7 @@ export async function init() {
       const id = Number(row.dataset.linea), issues = incidentDrafts.get(id)?.incidencias || [];
       arrived += a; problems += p; good += Math.max(0, a-p);
       undelivered += Math.max(0, Number(row.dataset.originalPendiente)-a);
-      pending += Math.max(0, Number(row.dataset.pedida)-Number(row.dataset.conformeAcumulado)-Math.max(0,a-p));
+      pending += Math.max(0, Number(row.dataset.originalPendiente)-a);
       if (a > 0) {
         try { const normalized = normalizarIncidenciasUi(issues, a); if (normalized.reduce((sum, issue) => sum+issue.cantidad_afectada, 0) !== p) valid = false; }
         catch { valid = false; }
@@ -192,23 +223,107 @@ export async function init() {
     get('[data-preview-pending]').textContent = formatNumber(pending);
     get('[data-review-receipt]').disabled = arrived === 0 || !valid || !data.lineas.some(line => line.puede_recibir);
   }
+  function tarjetaRecepcion(receipt){
+    const esReposicion=receipt.tipo_lote==='REP',arrived=total(receipt.detalles,'cantidad_recibida'),good=total(receipt.detalles,'cantidad_conforme'),bad=arrived-good;
+    const resumen=esReposicion?`<span><strong>${formatNumber(arrived)}</strong> repuestas</span><span><strong>${formatNumber(good)}</strong> conformes</span>`:`<span><strong>${formatNumber(arrived)}</strong> llegaron</span><span><strong>${formatNumber(good)}</strong> conformes</span><span><strong>${formatNumber(bad)}</strong> con incidencias</span>`;
+    const acciones=`<button class="btn-secondary-action" type="button" ${esReposicion?'data-ver-reposicion':'data-ver-entrada'}="${receipt.id_recepcion}">Ver detalle</button>${receipt.estado==='Borrador'?`<button class="btn-primary-action" type="button" data-confirmar-lote="${receipt.id_recepcion}">Confirmar lote</button><button class="btn-cancel" type="button" data-cancelar-lote="${receipt.id_recepcion}">Cancelar borrador</button>`:''}`;
+    return `<article class="recepcion-card"><header><div><strong>${esReposicion?'Reposición':'Lote'} · ${esc(receipt.codigo_lote)}</strong><small>${esc(receipt.proveedor)} · Orden ${esc(receipt.codigo_orden)}</small></div><span class="recepcion-card-meta">${esc(fechaHora(receipt.fecha_recepcion))}<span class="badge ${claseEstado(receipt.estado)}">${esc(receipt.estado)}</span></span></header><div class="recepciones-batch-summary">${resumen}</div>${receipt.observacion?`<p class="recepcion-nota">${esc(receipt.observacion)}</p>`:''}<div class="recepciones-acciones">${acciones}</div></article>`;
+  }
   function renderHistorial(){
-    const history=get('[data-historial]');get('[data-vacio-historial]').hidden=data.recepciones.length>0;
-    history.innerHTML=data.recepciones.map(receipt=>{const arrived=total(receipt.detalles,'cantidad_recibida'),good=total(receipt.detalles,'cantidad_conforme'),bad=arrived-good;return `<article class="recepcion-card"><header><strong>Lote · ${esc(receipt.codigo_lote)}</strong><span>${esc(fechaHora(receipt.fecha_recepcion))} · ${esc(receipt.responsable||'')} · ${esc(receipt.estado)}</span></header><div class="recepciones-batch-summary"><span>${formatNumber(arrived)} llegaron</span><span>${formatNumber(good)} conformes</span><span>${formatNumber(bad)} con problemas</span></div>${receipt.observacion?`<p class="recepcion-nota">${esc(receipt.observacion)}</p>`:''}<details><summary>Ver detalle</summary><div class="recepciones-historial-lineas">${receipt.detalles.map(line=>`<div class="recepciones-historial-linea"><div><strong>${esc(line.modelo)}</strong></div><span>Llegaron <strong>${formatNumber(line.cantidad_recibida)}</strong></span><span>Conformes <strong>${formatNumber(line.cantidad_conforme)}</strong></span><span>Con problemas <strong>${formatNumber(Number(line.cantidad_danada)+Number(line.cantidad_incorrecta))}</strong></span></div>`).join('')}</div></details>${receipt.estado==='Borrador'?`<div class="recepciones-pedido-acciones"><button class="btn-secondary-action" type="button" data-editar-lote="${receipt.id_recepcion}">Editar inspección</button><button class="btn-primary-action" type="button" data-confirmar-lote="${receipt.id_recepcion}">Confirmar lote</button><button class="btn-cancel" type="button" data-cancelar-lote="${receipt.id_recepcion}">Cancelar borrador</button></div>`:''}</article>`;}).join('');
+    const cards=data.recepciones.map(tarjetaRecepcion).join('');
+    get('[data-vacio-historial]').hidden=data.recepciones.length>0;
+    get('[data-historial]').innerHTML=cards;
+    // En «Nueva recepción» también se consultan los lotes anteriores de una orden parcial.
+    get('[data-historial-previo]').hidden=data.recepciones.length===0;
+    get('[data-historial-registrar]').innerHTML=cards;
   }
   function renderIncidencias() {
     const groups = data.grupos_incidencias;
     const open = groups.filter(group => group.por_reponer > 0);
-    get('[data-vacio-incidencias]').hidden = groups.length > 0;
+    const resueltas = data.incidencias.filter(issue => Number(issue.por_reponer) === 0);
+    const reposiciones = data.recepciones.filter(receipt => receipt.tipo_lote === 'REP');
+    if (!open.length) reposicionAbierta = false;
+    get('[data-vacio-incidencias]').hidden = groups.length > 0 || reposiciones.length > 0;
+    get('[data-seccion-pendientes]').hidden = open.length === 0;
+    get('[data-seccion-historial-incidencias]').hidden = resueltas.length === 0 && reposiciones.length === 0;
+    get('[data-form-reposicion]').hidden = !reposicionAbierta;
     get('[data-abrir-reposicion]').hidden = open.length === 0 || reposicionAbierta;
-    get('[data-incidencias]').innerHTML = groups.map(group => `<article class="recepciones-incidencia-card">
-      <div class="recepciones-incidencia-cabecera"><div><strong>${esc(group.modelo)}</strong>${group.presentacion ? `<span>${esc(group.presentacion)}</span>` : ''}</div><span class="recepciones-estado ${group.por_reponer ? 'recepciones-estado-cancelada' : 'recepciones-estado-completa'}">${group.por_reponer ? 'Pendiente' : 'Resuelta'}</span></div>
-      <div class="recepciones-incidencia-cifras"><div><span>Con problemas</span><strong>${formatNumber(group.cantidad_danada)}</strong></div><div><span>Repuestas</span><strong>${formatNumber(group.cantidad_repuesta)}</strong></div><div><span>Por reponer</span><strong>${formatNumber(group.por_reponer)}</strong></div></div>
+    get('[data-incidencias-historial]').innerHTML = resueltas.map(issue => `<article class="recepciones-incidencia-card">
+      <div class="recepciones-incidencia-cabecera"><div><strong>${esc(issue.modelo)}</strong><span>${esc(issue.tipo)} · Recepción original ${esc(issue.codigo_lote)}</span></div><span class="badge ${claseEstado(issue.estado)}">${esc(issue.estado)}</span></div>
+      <div class="recepciones-incidencia-cifras"><div><span>Afectadas</span><strong>${formatNumber(issue.cantidad_afectada)}</strong></div><div><span>Repuestas</span><strong>${formatNumber(issue.cantidad_repuesta)}</strong></div><div><span>Registrada</span><strong>${esc(fechaCorta(issue.fecha_registro))}</strong></div></div>
+      <div class="recepciones-acciones"><button class="btn-secondary-action" type="button" data-ver-incidencia="${issue.id_modelo}">Ver detalle</button>${(issue.reposiciones || []).map(rep => `<button class="btn-secondary-action" type="button" data-ver-reposicion="${rep.id_recepcion}">Ver ${esc(rep.codigo_lote)}</button>`).join('')}</div>
     </article>`).join('');
-    get('[data-casos-originales]').innerHTML = groups.flatMap(group => group.casos.map(issue => `<article class="recepciones-caso">
-      <strong>${esc(group.modelo)} · ${esc(issue.codigo_orden)}</strong><p>${esc(fechaHora(issue.fecha_recepcion))} · ${formatNumber(issue.cantidad_afectada)} ${esc(issue.tipo)} · ${formatNumber(issue.cantidad_repuesta)} repuestas</p>
-      ${issue.descripcion ? `<p>${esc(issue.descripcion)}</p>` : ''}</article>`)).join('');
+    get('[data-reposiciones-historial]').innerHTML = reposiciones.map(tarjetaRecepcion).join('');
+    get('[data-incidencias]').innerHTML = open.map(group => `<article class="recepciones-incidencia-card">
+      <div class="recepciones-incidencia-cabecera"><div><strong>${esc(group.modelo)}</strong>${group.presentacion ? `<span>${esc(group.presentacion)}</span>` : ''}</div><span class="badge ${group.por_reponer ? 'badge-warning' : 'badge-success'}">${group.por_reponer ? 'Pendiente' : 'Resuelta'}</span></div>
+      <div class="recepciones-incidencia-cifras"><div><span>Con problemas</span><strong>${formatNumber(group.cantidad_danada)}</strong></div><div><span>Repuestas</span><strong>${formatNumber(group.cantidad_repuesta)}</strong></div><div><span>Por reponer</span><strong>${formatNumber(group.por_reponer)}</strong></div></div>
+      <div class="recepciones-acciones"><button class="btn-secondary-action" type="button" data-ver-incidencia="${group.id_modelo}">Ver detalle (${formatNumber(group.casos.length)} ${group.casos.length === 1 ? 'caso' : 'casos'})</button></div>
+    </article>`).join('');
     if (reposicionAbierta) renderFormularioReposicion();
+  }
+
+  // Detalles en el modal compartido (mismo componente que Catálogo → Categorías).
+  const modal = createInventoryModal(root);
+  const cuerpoModal = html => { const body = document.createElement('div'); body.className = 'recepciones-modal-detalle'; body.innerHTML = html; return body; };
+  // Al pasar de un detalle a otro el contenido se reemplaza: el foco vuelve al botón de cierre.
+  const abrirModal = (titulo, subtitulo, html) => {
+    modal.open(titulo, subtitulo, cuerpoModal(html), [modal.createButton('Cerrar', 'btn-cancel', () => modal.close())]);
+    root.querySelector('#inventoryModalBody')?.scrollTo?.(0, 0);
+    root.querySelector('#inventoryModalClose')?.focus();
+  };
+  const datosModal = items => `<dl class="recepciones-modal-datos">${items.filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
+  const noDisponible = () => showToast('El registro ya no está disponible. Actualiza la vista.', 'warning');
+  const incidenciasDeDetalle = idDetalle => data.incidencias.filter(issue => Number(issue.id_recepcion_detalle) === Number(idDetalle));
+  const botonReposicion = rep => `<button class="btn-secondary-action" type="button" data-ver-reposicion="${rep.id_recepcion}">Ver ${esc(rep.codigo_lote)}</button>`;
+  const casoHtml = (issue, { conModelo = false } = {}) => `<article class="recepciones-caso">
+    <strong>${conModelo ? `${esc(issue.modelo)} · ` : ''}${esc(issue.tipo)} · ${formatNumber(issue.cantidad_afectada)} ${Number(issue.cantidad_afectada) === 1 ? 'unidad' : 'unidades'}</strong>
+    <p>Recepción original ${esc(issue.codigo_lote)} · Orden ${esc(issue.codigo_orden)} · ${esc(issue.proveedor)}</p>
+    <p>Registrada ${esc(fechaHora(issue.fecha_registro))} · ${esc(issue.estado)} · ${formatNumber(issue.cantidad_repuesta)} repuestas · ${formatNumber(issue.por_reponer)} por reponer</p>
+    ${issue.descripcion ? `<p>Observación: ${esc(issue.descripcion)}</p>` : ''}${issue.resolucion ? `<p>Resolución: ${esc(issue.resolucion)}</p>` : ''}
+    ${(issue.reposiciones || []).length ? `<div class="recepciones-acciones">${issue.reposiciones.map(botonReposicion).join('')}</div>` : ''}</article>`;
+
+  function abrirDetalleEntrada(idRecepcion) {
+    const receipt = data.recepciones.find(item => Number(item.id_recepcion) === Number(idRecepcion));
+    if (!receipt) { noDisponible(); return; }
+    const arrived = total(receipt.detalles, 'cantidad_recibida'), good = total(receipt.detalles, 'cantidad_conforme');
+    const lineas = receipt.detalles.map(line => { const issues = incidenciasDeDetalle(line.id_recepcion_detalle);
+      return `<div class="recepciones-historial-linea"><div><strong>${esc(line.modelo)}</strong>${line.presentacion ? `<span>${esc(line.presentacion)}</span>` : ''}</div><span>Llegaron <strong>${formatNumber(line.cantidad_recibida)}</strong></span><span>Conformes <strong>${formatNumber(line.cantidad_conforme)}</strong></span><span>Con incidencias <strong>${formatNumber(Number(line.cantidad_danada) + Number(line.cantidad_incorrecta))}</strong></span></div>${issues.map(issue => casoHtml(issue)).join('')}`; }).join('');
+    abrirModal(`Recepción ${receipt.codigo_lote}`, `${receipt.proveedor} · Orden ${receipt.codigo_orden}`, `${datosModal([
+      ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
+      ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', receipt.estado], ['Responsable', receipt.responsable],
+      ['Llegaron', formatNumber(arrived)], ['Conformes', formatNumber(good)], ['Con incidencias', formatNumber(arrived - good)],
+      ['Observación', receipt.observacion]])}<h3>Modelos recibidos</h3><div class="recepciones-historial-lineas">${lineas || '<p class="recepciones-vacio">Sin modelos registrados.</p>'}</div>`);
+  }
+
+  function abrirDetalleReposicion(idRecepcion) {
+    const receipt = data.recepciones.find(item => Number(item.id_recepcion) === Number(idRecepcion) && item.tipo_lote === 'REP');
+    if (!receipt) { noDisponible(); return; }
+    const atendidas = data.incidencias.flatMap(issue => (issue.reposiciones || [])
+      .filter(rep => Number(rep.id_recepcion) === Number(receipt.id_recepcion)).map(rep => ({ issue, cantidad: rep.cantidad_repuesta })));
+    const originales = [...new Set(atendidas.map(item => item.issue.codigo_lote))];
+    const lineas = receipt.detalles.map(line => `<div class="recepciones-historial-linea"><div><strong>${esc(line.modelo)}</strong>${line.presentacion ? `<span>${esc(line.presentacion)}</span>` : ''}</div><span>Repuestas <strong>${formatNumber(line.cantidad_recibida)}</strong></span><span>Conformes <strong>${formatNumber(line.cantidad_conforme)}</strong></span><span>Con incidencias <strong>${formatNumber(Number(line.cantidad_danada) + Number(line.cantidad_incorrecta))}</strong></span></div>`).join('');
+    const casos = atendidas.map(({ issue, cantidad }) => `<article class="recepciones-caso"><strong>${esc(issue.modelo)} · ${esc(issue.tipo)}</strong>
+      <p>${formatNumber(cantidad)} ${Number(cantidad) === 1 ? 'unidad aplicada' : 'unidades aplicadas'} a la incidencia de la recepción ${esc(issue.codigo_lote)} (${esc(fechaHora(issue.fecha_recepcion))})</p>
+      <p>Estado actual de la incidencia: ${esc(issue.estado)}${issue.descripcion ? ` · Observación: ${esc(issue.descripcion)}` : ''}</p>
+      <div class="recepciones-acciones"><button class="btn-secondary-action" type="button" data-ver-entrada="${issue.id_recepcion}">Ver ${esc(issue.codigo_lote)}</button></div></article>`).join('');
+    abrirModal(`Reposición ${receipt.codigo_lote}`, `${receipt.proveedor} · Orden ${receipt.codigo_orden}`, `${datosModal([
+      ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
+      ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', receipt.estado], ['Responsable', receipt.responsable],
+      ['Recepción original', originales.join(', ')], ['Unidades repuestas', formatNumber(total(receipt.detalles, 'cantidad_recibida'))],
+      ['Conformes', formatNumber(total(receipt.detalles, 'cantidad_conforme'))], ['Observación', receipt.observacion]])}
+      <h3>Modelos repuestos</h3><div class="recepciones-historial-lineas">${lineas}</div>
+      <h3>Incidencias atendidas</h3>${casos || '<p class="recepciones-vacio">No hay incidencias vinculadas a esta reposición.</p>'}`);
+  }
+
+  function abrirDetalleIncidencias(idModelo) {
+    const group = data.grupos_incidencias.find(item => Number(item.id_modelo) === Number(idModelo));
+    if (!group) { noDisponible(); return; }
+    abrirModal(`Incidencias · ${group.modelo}`, `${data.proveedor} · Orden ${data.ordenes[0]?.codigo || ''}`, `${datosModal([
+      ['Modelo', group.presentacion ? `${group.modelo} · ${group.presentacion}` : group.modelo], ['Proveedor', data.proveedor],
+      ['Orden de compra', data.ordenes[0]?.codigo], ['Con problemas', formatNumber(group.cantidad_danada)],
+      ['Repuestas', formatNumber(group.cantidad_repuesta)], ['Por reponer', formatNumber(group.por_reponer)],
+      ['Estado', group.por_reponer ? 'Pendiente' : 'Resuelta']])}<h3>Casos registrados</h3>${group.casos.map(issue => casoHtml(issue)).join('')}`);
   }
 
   function renderFormularioReposicion() {
@@ -217,7 +332,7 @@ export async function init() {
     get('[data-abrir-reposicion]').hidden = groups.length === 0 || reposicionAbierta;
     get('[data-lineas-reposicion]').innerHTML = groups.map(group => `<article class="recepciones-reposicion-modelo" data-repo-modelo="${group.id_modelo}" data-max-reposicion="${group.por_reponer}">
       <div><strong>${esc(group.modelo)}</strong>${group.presentacion ? `<span>${esc(group.presentacion)}</span>` : ''}<small>${formatNumber(group.por_reponer)} pendientes</small></div>
-      <div class="recepciones-cantidad"><button type="button" data-repo-step="menos" aria-label="Restar reposición">−</button><input type="number" min="0" max="${group.por_reponer}" step="1" value="0" data-cantidad-reposicion aria-label="Cantidad de reposición"><button type="button" data-repo-step="mas" aria-label="Sumar reposición">+</button></div>
+      <div class="recepciones-cantidad-control"><button type="button" data-repo-step="menos" aria-label="Restar reposición">−</button><input type="number" min="0" max="${group.por_reponer}" step="1" value="0" data-cantidad-reposicion aria-label="Cantidad de reposición"><button type="button" data-repo-step="mas" aria-label="Sumar reposición">+</button></div>
       <span>Quedarían <strong data-reposicion-quedara>${formatNumber(group.por_reponer)}</strong></span></article>`).join('');
     actualizarReparto();
   }
@@ -275,33 +390,6 @@ export async function init() {
   }
 
   root.addEventListener('click', event => {
-    const editarLote=event.target.closest('[data-editar-lote]');
-    if(editarLote){
-      const receipt=data.recepciones.find(item=>Number(item.id_recepcion)===Number(editarLote.dataset.editarLote));
-      if(!receipt||receipt.estado!=='Borrador')return;
-      draftEditId=Number(receipt.id_recepcion);incidentDrafts.clear();editLineSnapshots.clear();
-      for(const detail of receipt.detalles){
-        const row=get(`[data-linea="${detail.id_orden_detalle}"]`);if(!row)continue;
-        const problem=Number(detail.cantidad_danada)+Number(detail.cantidad_incorrecta);
-        editLineSnapshots.set(Number(detail.id_orden_detalle),{recibida:Number(detail.cantidad_recibida),conforme:Number(detail.cantidad_conforme),danada:Number(detail.cantidad_danada),incorrecta:Number(detail.cantidad_incorrecta),problemas:problem});
-        row.querySelector('[data-recibidas]').value=String(detail.cantidad_recibida);
-        row.querySelector('[data-danadas]').value=String(problem);
-        if(problem){
-          const prior=data.incidencias.filter(issue=>Number(issue.id_recepcion)===draftEditId&&Number(issue.id_recepcion_detalle)===Number(detail.id_recepcion_detalle));
-          const savedIssues=prior.length?prior.map(issue=>({tipo:issue.tipo,cantidad_afectada:Number(issue.cantidad_afectada),descripcion:issue.descripcion||null})):
-            [Number(detail.cantidad_danada)>0?{tipo:'Daño',cantidad_afectada:Number(detail.cantidad_danada),descripcion:null}:null,
-             Number(detail.cantidad_incorrecta)>0?{tipo:'Modelo incorrecto',cantidad_afectada:Number(detail.cantidad_incorrecta),descripcion:null}:null].filter(Boolean);
-          incidentDrafts.set(Number(detail.id_orden_detalle),{incidencias:savedIssues,originalCantidad:problem,
-            cantidad_danada:Number(detail.cantidad_danada),cantidad_incorrecta:Number(detail.cantidad_incorrecta)});
-          renderIssueEntries(row,savedIssues);
-        }
-        actualizarFila(row);
-      }
-      get('[data-observacion]').value=receipt.observacion||'';
-      get('[data-error-recepcion]').hidden=true;setTab('registrar');
-      get('[data-receipt-preview]').scrollIntoView({behavior:'smooth',block:'start'});
-      return;
-    }
     const confirmarLote=event.target.closest('[data-confirmar-lote]');
     const cancelarLote=event.target.closest('[data-cancelar-lote]');
     if(confirmarLote||cancelarLote){
@@ -312,6 +400,10 @@ export async function init() {
         .catch(error=>{showToast(error.message,'error');});
       return;
     }
+    const verEntrada=event.target.closest('[data-ver-entrada]'),verReposicion=event.target.closest('[data-ver-reposicion]'),verIncidencia=event.target.closest('[data-ver-incidencia]');
+    if(verEntrada){abrirDetalleEntrada(verEntrada.dataset.verEntrada);return;}
+    if(verReposicion){abrirDetalleReposicion(verReposicion.dataset.verReposicion);return;}
+    if(verIncidencia){abrirDetalleIncidencias(verIncidencia.dataset.verIncidencia);return;}
     const listTab=event.target.closest('[data-list-tab]'); if(listTab){activeListTab=listTab.dataset.listTab;if(window._recepcionesRows)renderListaOrdenes(window._recepcionesRows);}
     const tab = event.target.closest('[data-tab]');
     if (tab) {
@@ -379,7 +471,6 @@ export async function init() {
     if (lines.some(item => item.a>Number(item.row.dataset.pendiente)||item.p>item.a)) {
       get('[data-error-recepcion]').textContent='Revisa las cantidades: no pueden superar lo pendiente ni las unidades que llegaron.';get('[data-error-recepcion]').hidden=false;return false;
     }
-    if (lines.some(item=>!item.row.querySelector('[data-issue-editor]').hidden)) { get('[data-error-recepcion]').textContent='Guarda o cierra las incidencias antes de revisar.';get('[data-error-recepcion]').hidden=false;return false; }
     for (const item of lines) {
       const saved=incidentDrafts.get(item.id)?.incidencias||[];
       try { if(normalizarIncidenciasUi(saved,item.a).reduce((sum,issue)=>sum+issue.cantidad_afectada,0)!==item.p) throw new Error(); }
@@ -387,26 +478,25 @@ export async function init() {
     }
     const arrived=lines.reduce((n,item)=>n+item.a,0),problems=lines.reduce((n,item)=>n+item.p,0),good=arrived-problems;
     const undelivered=rows.reduce((n,row)=>n+Math.max(0,Number(row.dataset.originalPendiente)-Number(row.querySelector('[data-recibidas]').value||0)),0);
-    const pending=rows.reduce((n,row)=>n+Math.max(0,Number(row.dataset.pedida)-Number(row.dataset.conformeAcumulado)-Math.max(0,Number(row.querySelector('[data-recibidas]').value||0)-Number(row.querySelector('[data-danadas]').value||0))),0);
+    const pending=rows.reduce((n,row)=>n+Math.max(0,Number(row.dataset.originalPendiente)-Number(row.querySelector('[data-recibidas]').value||0)),0);
+    const pendingIssues=total(data.incidencias,'por_reponer')+problems;
     const issues=lines.flatMap(item=>(incidentDrafts.get(item.id)?.incidencias||[]).map(issue=>`<p>${esc(item.row.querySelector('td strong').textContent)} · ${formatNumber(issue.cantidad_afectada)} · ${esc(issue.tipo)} · ${esc(issue.descripcion||'Sin detalle')}</p>`));
-    get('[data-review-content]').innerHTML=`<p><strong>${esc(data.proveedor)} · ${esc(data.ordenes[0]?.codigo||'')}</strong></p><ul><li>${formatNumber(arrived)} llegaron</li><li>${formatNumber(good)} conformes</li><li>${formatNumber(problems)} con problemas</li><li>${formatNumber(undelivered)} aún no llegaron</li><li>${formatNumber(pending)} por completar</li></ul>${issues.join('')}`;
+    get('[data-review-content]').innerHTML=`<p><strong>${esc(data.proveedor)} · ${esc(data.ordenes[0]?.codigo||'')}</strong></p><ul><li>${formatNumber(arrived)} llegaron en el lote</li><li>${formatNumber(good)} conformes</li><li>${formatNumber(problems)} con incidencias en este lote</li><li>${formatNumber(undelivered)} de este lote aún no llegaron</li><li>${formatNumber(pending)} unidades originales aún por recibir</li><li>${formatNumber(pendingIssues)} incidencias pendientes de reposición, incluyendo este lote</li></ul>${issues.join('')}`;
     get('[data-review-dialog]').showModal();return true;
   }
   async function guardarRecepcion() {
     if(busy)return;
     const lineas=[...get('[data-lineas-recepcion]').querySelectorAll('[data-linea]')].map(row=>{
-      const id=Number(row.dataset.linea),arrived=Number(row.querySelector('[data-recibidas]').value||0),amount=Number(row.querySelector('[data-danadas]').value||0),saved=incidentDrafts.get(id),snapshot=editLineSnapshots.get(id);
-      const sameDraft=snapshot&&snapshot.recibida===arrived&&snapshot.problemas===amount;
+      const id=Number(row.dataset.linea),arrived=Number(row.querySelector('[data-recibidas]').value||0),amount=Number(row.querySelector('[data-danadas]').value||0),saved=incidentDrafts.get(id);
       const incidencias=amount&&saved?normalizarIncidenciasUi(saved.incidencias,arrived):[];
-      const cantidad_danada=sameDraft?snapshot.danada:incidencias.filter(issue=>issue.tipo==='Daño').reduce((sum,issue)=>sum+issue.cantidad_afectada,0);
-      const cantidad_incorrecta=sameDraft?snapshot.incorrecta:incidencias.filter(issue=>issue.tipo==='Modelo incorrecto').reduce((sum,issue)=>sum+issue.cantidad_afectada,0);
-      return {id_orden_detalle:id,cantidad_recibida:arrived,cantidad_conforme:sameDraft?snapshot.conforme:arrived-amount,cantidad_danada,cantidad_incorrecta,incidencias};
+      const cantidad_danada=incidencias.filter(issue=>issue.tipo==='Daño').reduce((sum,issue)=>sum+issue.cantidad_afectada,0);
+      const cantidad_incorrecta=incidencias.filter(issue=>issue.tipo==='Modelo incorrecto').reduce((sum,issue)=>sum+issue.cantidad_afectada,0);
+      return {id_orden_detalle:id,cantidad_recibida:arrived,cantidad_conforme:arrived-amount,cantidad_danada,cantidad_incorrecta,incidencias};
     }).filter(line=>line.cantidad_recibida>0);
     const key=pendingKey||uuid();pendingKey=key;busy=true;get('[data-confirm-recepcion]').disabled=true;
-    try{const result=draftEditId
-      ?await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}/recepciones/${draftEditId}`,'PATCH',{observacion:get('[data-observacion]').value,lineas})
-      :await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`,'POST',{tipo:'recepcion',clave_operacion:key,observacion:get('[data-observacion]').value,lineas});
-      draftEditId=null;pendingKey=null;get('[data-review-dialog]').close();location.hash=detailHash('recepciones/entradas');showToast(result.data.confirmacion||'Recepción guardada.','success');}
+    try{const result=await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`,'POST',{tipo:'recepcion',confirmar:true,clave_operacion:key,observacion:get('[data-observacion]').value,lineas});
+      pendingKey=null;get('[data-review-dialog]').close();incidentDrafts.clear();get('[data-observacion]').value='';get('[data-error-recepcion]').hidden=true;
+      showToast(result.data.confirmacion||'Recepción confirmada.','success');await cargar();}
     catch(error){get('[data-error-recepcion]').textContent=error.message;get('[data-error-recepcion]').hidden=false;showToast(error.message,'error');}
     finally{busy=false;get('[data-confirm-recepcion]').disabled=false;}
   }
@@ -416,26 +506,65 @@ export async function init() {
   get('[data-review-back]').addEventListener('click',()=>get('[data-review-dialog]').close());
   get('[data-confirm-recepcion]').addEventListener('click',guardarRecepcion);
   get('[data-form-recepcion]').addEventListener('submit',event=>event.preventDefault());
+  // Registro de incidencias en el modal compartido. El formulario se crea en cada apertura,
+  // así sus eventos no se acumulan; Cancelar no modifica la fila.
+  function abrirModalIncidencias(row) {
+    const id = Number(row.dataset.linea);
+    const arrived = Number(row.querySelector('[data-recibidas]').value || 0);
+    const modelo = row.querySelector('td strong')?.textContent || 'Modelo';
+    const form = document.createElement('form');
+    form.id = 'recepcionIncidenciasForm';
+    form.className = 'form-stack';
+    form.noValidate = true;
+    form.innerHTML = `<p class="category-confirm-message">Llegaron <strong>${formatNumber(arrived)}</strong> ${arrived === 1 ? 'unidad' : 'unidades'} de este modelo. Registra el motivo y la cantidad de las que tienen problemas; deja la cantidad vacía para no registrar incidencias.</p>
+      <div class="form-stack" data-issue-list></div><button class="btn-secondary-action" type="button" data-add-issue>Agregar otro motivo</button>
+      <p class="field-error" data-issue-form-error role="alert"></p>`;
+    renderIssueEntries(form, id, incidentDrafts.get(id)?.incidencias || []);
+    const formError = form.querySelector('[data-issue-form-error]');
+    form.addEventListener('click', event => {
+      if (event.target.closest('[data-add-issue]')) { renderIssueEntries(form, id, [...leerIncidencias(form), {}]); form.querySelector('[data-issue-entry]:last-child [data-issue-count]')?.focus(); }
+      const remove = event.target.closest('[data-remove-issue]');
+      if (remove) { remove.closest('[data-issue-entry]').remove(); const restantes = leerIncidencias(form); renderIssueEntries(form, id, restantes); }
+    });
+    form.addEventListener('input', event => {
+      if (!event.target.matches('[data-issue-count]')) return;
+      formError.textContent = '';
+      form.querySelectorAll('[data-issue-count]').forEach(input => validarCantidadIncidencia(form, arrived, input, input === event.target));
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      formError.textContent = '';
+      const entries = leerIncidencias(form);
+      if (entries.every(entry => String(entry.cantidad_afectada).trim() === '')) {
+        incidentDrafts.delete(id);
+        row.querySelector('[data-danadas]').value = '0';
+        modal.close(); actualizarFila(row);
+        return;
+      }
+      if (![...form.querySelectorAll('[data-issue-count]')].map(input => validarCantidadIncidencia(form, arrived, input, true)).every(Boolean)) return;
+      try {
+        const issues = normalizarIncidenciasUi(entries, arrived);
+        const sum = issues.reduce((totalIssues, issue) => totalIssues + issue.cantidad_afectada, 0);
+        incidentDrafts.set(id, { incidencias: issues, originalCantidad: sum,
+          cantidad_danada: issues.filter(issue => issue.tipo === 'Daño').reduce((n, issue) => n + issue.cantidad_afectada, 0),
+          cantidad_incorrecta: issues.filter(issue => issue.tipo === 'Modelo incorrecto').reduce((n, issue) => n + issue.cantidad_afectada, 0) });
+        row.querySelector('[data-danadas]').value = String(sum);
+        modal.close(); actualizarFila(row);
+        get('[data-error-recepcion]').hidden = true;
+        showToast('Incidencias registradas en el lote. Se guardarán al confirmar la recepción.', 'success');
+      } catch (error) { formError.textContent = error.message; }
+    });
+    const submit = document.createElement('button');
+    submit.type = 'submit';
+    submit.className = 'btn-primary-action';
+    submit.setAttribute('form', form.id);
+    submit.textContent = 'Guardar incidencias';
+    modal.open(`Incidencias · ${modelo}`, 'Unidades con problemas en este lote', form, [modal.createButton('Cancelar', 'btn-cancel', () => modal.close()), submit]);
+    form.querySelector('[data-issue-type]')?.focus();
+  }
   root.addEventListener('click', event => {
-    const toggle=event.target.closest('[data-issue-toggle]');
-    if(toggle){const row=toggle.closest('[data-linea]'),editor=row.querySelector('[data-issue-editor]'),saved=incidentDrafts.get(Number(row.dataset.linea));if(editor.hidden)renderIssueEntries(row,saved?.incidencias||[]);editor.hidden=!editor.hidden;}
-    const add=event.target.closest('[data-add-issue]');
-    if(add){const row=add.closest('[data-linea]'),list=row.querySelector('[data-issue-list]'),entries=[...list.querySelectorAll('[data-issue-entry]')].map(entry=>({tipo:entry.querySelector('[data-issue-type]').value,cantidad_afectada:entry.querySelector('[data-issue-count]').value,descripcion:entry.querySelector('[data-issue-description]').value}));entries.push({});renderIssueEntries(row,entries);}
-    const remove=event.target.closest('[data-remove-issue]');
-    if(remove){const row=remove.closest('[data-linea]'),entry=remove.closest('[data-issue-entry]');entry.remove();if(!row.querySelector('[data-issue-entry]'))renderIssueEntries(row,[{}]);const sum=[...row.querySelectorAll('[data-issue-count]')].reduce((n,input)=>n+(entero(input.value)?Number(input.value):0),0);row.querySelector('[data-danadas]').value=String(sum);incidentDrafts.delete(Number(row.dataset.linea));actualizarFila(row);}
-    const save=event.target.closest('[data-save-issue]');
-    if(save){const row=save.closest('[data-linea]'),id=Number(row.dataset.linea),arrived=Number(row.querySelector('[data-recibidas]').value||0),problemInput=row.querySelector('[data-danadas]');
-      try{const issues=normalizarIncidenciasUi([...row.querySelectorAll('[data-issue-entry]')].map(entry=>({tipo:entry.querySelector('[data-issue-type]').value,cantidad_afectada:entry.querySelector('[data-issue-count]').value,descripcion:entry.querySelector('[data-issue-description]').value})),arrived);
-        const sum=issues.reduce((total,issue)=>total+issue.cantidad_afectada,0);if(!issues.length||sum!==Number(problemInput.value)){throw new Error('La suma de motivos debe coincidir con las unidades con problemas.');}
-        incidentDrafts.set(id,{incidencias:issues,originalCantidad:sum,cantidad_danada:issues.filter(issue=>issue.tipo==='Daño').reduce((n,issue)=>n+issue.cantidad_afectada,0),cantidad_incorrecta:issues.filter(issue=>issue.tipo==='Modelo incorrecto').reduce((n,issue)=>n+issue.cantidad_afectada,0)});
-        row.querySelector('[data-issue-summary]').textContent=issues.map(issue=>`${issue.tipo}: ${issue.cantidad_afectada}`).join(' · ');row.querySelector('[data-issue-editor]').hidden=true;get('[data-error-recepcion]').hidden=true;actualizaPreview();
-      }catch(error){showToast(error.message,'error');}}
-  });
-  root.addEventListener('input', event => {
-    if(!event.target.matches('[data-issue-count]'))return;
-    const row=event.target.closest('[data-linea]');
-    const sum=[...row.querySelectorAll('[data-issue-count]')].reduce((total,input)=>total+(entero(input.value)?Number(input.value):0),0);
-    row.querySelector('[data-danadas]').value=String(sum);actualizarFila(row);
+    const toggle = event.target.closest('[data-issue-toggle]');
+    if (toggle) abrirModalIncidencias(toggle.closest('[data-linea]'));
   });
   get('[data-form-reposicion]').addEventListener('submit', async event => {
     event.preventDefault();
@@ -448,8 +577,9 @@ export async function init() {
     get('[data-error-reposicion]').hidden = true; get('[data-guardar-reposicion]').disabled = true;
     try {
       const result = await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`, 'POST', { tipo: 'reposicion', clave_operacion: key, observacion: get('[data-observacion-reposicion]').value, modelos });
-      pendingKey = null; reposicionAbierta = false; location.hash = detailHash('recepciones/entradas');
+      pendingKey = null; reposicionAbierta = false; get('[data-observacion-reposicion]').value = '';
       showToast(result.data.confirmacion || 'Reposición guardada.', 'success');
+      await cargar();
     } catch (error) { get('[data-error-reposicion]').textContent = error.message; get('[data-error-reposicion]').hidden = false; showToast(error.message, 'error'); }
     finally { busy = false; get('[data-guardar-reposicion]').disabled = false; }
   });

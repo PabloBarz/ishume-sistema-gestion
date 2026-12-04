@@ -125,13 +125,16 @@ test('MySQL: consolidación, selección parcial, PDF, historial y restricciones 
     const totalProveedor=await fetch(`${base}/pendientes/proveedor/${proveedor}/detalle?q=ignorado`);
     assert.equal((await totalProveedor.json()).data.total,4);
     assert.equal((await fetch(`${base}/pendientes/0/detalle`)).status,400);
-    for(const vista of ['', '?vista=1']){
-      const pdf=await fetch(`${base}/solicitudes/${creada.id_solicitud}/pdf${vista}`);
-      assert.equal(pdf.status,200);assert.match(pdf.headers.get('content-disposition'),vista?/^inline/:/^attachment/);
-      assert.ok(pdf.headers.get('content-disposition').includes(`${creada.codigo}_`));
-      assert.ok(pdf.headers.get('content-disposition').includes(`${creada.codigo}_${elegido.razon_social.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_')}.pdf`));
-      assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
-    }
+    const orderId=creada.ordenes[0].id_orden;
+    const preview=await fetch(`${base}/ordenes/${orderId}`);
+    assert.equal(preview.status,200);
+    const orderData=(await preview.json()).data;
+    assert.equal(orderData.id_orden,orderId);assert.equal(orderData.proveedor,elegido.razon_social);
+    const pdf=await fetch(`${base}/ordenes/${orderId}/pdf`);
+    assert.equal(pdf.status,200);assert.match(pdf.headers.get('content-disposition'),/^attachment/);
+    assert.ok(pdf.headers.get('content-disposition').includes(`${orderData.codigo}_`));
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
+    assert.equal((await fetch(`${base}/solicitudes/${creada.id_solicitud}/pdf`)).status,404);
     assert.equal((await service.obtener(creada.id_solicitud)).estado,'Generada','PDF no marca enviada');
     const [[fk]]=await conn.query("SELECT COUNT(*) n FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('solicitudes_cotizacion','solicitud_ordenes') AND REFERENCED_TABLE_NAME IS NOT NULL");
     assert.equal(fk.n,3);

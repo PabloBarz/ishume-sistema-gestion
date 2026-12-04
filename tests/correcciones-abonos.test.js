@@ -96,7 +96,7 @@ test('MariaDB/MySQL aislado: edición, auditoría, concurrencia, idempotencia, r
     await assert.rejects(pagosService.corregirAbono(id,pago.id_abono,entrada()),/cancelada/);
     await pool.query("UPDATE solicitudes_cotizacion SET estado='Generada' WHERE id_solicitud=?",[id]);
     await admin.query('DROP TABLE correcciones_pago_proveedor');
-    await assert.rejects(pagosService.corregirAbono(id,pago.id_abono,entrada()),/007 y 008/);
+    await assert.rejects(pagosService.corregirAbono(id,pago.id_abono,entrada()),/corrección de abonos no está disponible/);
   }finally{
     if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
     if(pool)await pool.end();

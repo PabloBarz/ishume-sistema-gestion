@@ -40,7 +40,8 @@
   font-size: 20px;
 }
 
-.stat-value {
+.stat-value,
+.stat-card-inline > strong {
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -1px;
@@ -191,7 +192,8 @@
 #ordenEditor .colegio-card > .table-scroll { margin: 0 20px 10px; }
 #ordenEditor .colegio-card > .table-footer { align-items: center; justify-content: flex-end; padding: 8px 24px; background: #fafbfc; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 #ordenEditor .colegio-card > .table-footer span { font-size: 13px; color: var(--text-muted); }
-#ordenesGuardadas .pendientes-proveedor-total { display: flex; gap: 12px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+#ordenesGuardadas .pendientes-proveedor-total { display: flex; gap: 10px; align-items: center; color: var(--text-muted); font-size: 13px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .pendientes-proveedor-total strong { color: var(--text); }
 #ordenesPaginacion[hidden], #compraValidacion[hidden] { display: none; }
 #ordenesEstado:empty, #ordenesGuardadas #solicitudEstado:empty { display: none; }
 #ordenEditor .colegio-card > .table-footer strong { font-size: 18px; color: var(--primary-dark); }
@@ -286,27 +288,32 @@ section:has(> #compraRevision:not([hidden])) #ordenPaso { margin-top: 8px; max-w
 #ordenesGuardadas .ordenes-generadas-grupos { display: grid; gap: 18px; }
 #ordenesGuardadas .ordenes-generadas-proveedor { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: white; overflow: hidden; }
 #ordenesGuardadas .ordenes-generadas-encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 14px 16px; border-bottom: 1px solid var(--border); background: #faf9fc; }
-#ordenesGuardadas .ordenes-generadas-encabezado h3 { margin: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
-#ordenesGuardadas .ordenes-generadas-encabezado p { margin: 0; color: var(--text-muted); font-size: 12px; }
+#ordenesGuardadas .ordenes-generadas-encabezado h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+#ordenesGuardadas .ordenes-generadas-encabezado p { margin: 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 #ordenesGuardadas .ordenes-generadas-encabezado strong { color: var(--text); }
 #ordenesGuardadas .ordenes-generadas-lista { list-style: none; margin: 0; padding: 0; }
-#ordenesGuardadas .orden-generada-fila { display: grid; grid-template-columns: minmax(140px,1fr) auto auto; align-items: center; gap: 12px 16px; padding: 12px 16px; }
+#ordenesGuardadas .orden-generada-fila { display: grid; grid-template-columns: minmax(180px,1fr) auto minmax(0,auto); align-items: center; gap: 12px 24px; padding: 16px 18px; }
+#ordenesGuardadas .orden-generada-fila:hover { background: #fcfcfe; }
 #ordenesGuardadas .orden-generada-fila + .orden-generada-fila { border-top: 1px solid var(--border); }
-#ordenesGuardadas .orden-generada-identidad { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-#ordenesGuardadas .orden-generada-identidad strong { white-space: normal; overflow-wrap: anywhere; }
-#ordenesGuardadas .orden-generada-identidad span { color: var(--text-muted); font-size: 12px; }
-#ordenesGuardadas .orden-generada-unidades { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
-#ordenesGuardadas .orden-generada-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-#ordenesGuardadas .orden-generada-acciones a { display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; height: 32px; font-size: 12px; text-decoration: none; }
-#ordenesGuardadas .orden-generada-acciones button.btn-icon-outline { width: 32px; height: 32px; padding: 0; flex: 0 0 32px; }
-#ordenesGuardadas .orden-generada-acciones button.btn-primary-action { width: auto; height: 32px; padding: 0 10px; white-space: nowrap; }
+#ordenesGuardadas .orden-generada-identidad { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+#ordenesGuardadas .orden-generada-identidad strong { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+/* Estados de la solicitud y sus órdenes en una sola fila, debajo del código. */
+#ordenesGuardadas .orden-generada-estados { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#ordenesGuardadas .orden-generada-identidad > span { color: var(--text-muted); font-size: 12px; }
+#ordenesGuardadas .orden-generada-unidades { font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .orden-generada-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+/* Todas las acciones de la fila comparten altura y tamaño de texto. */
+#ordenesGuardadas .orden-generada-acciones > :is(a,button) { display: inline-flex; align-items: center; justify-content: center; width: auto; height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; text-decoration: none; }
+#ordenesGuardadas .orden-generada-acciones > .btn-icon-outline { width: 34px; padding: 0; flex: 0 0 34px; }
+#ordenesGuardadas .orden-cotizacion-respuesta { grid-column: 1 / -1; margin: 0; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .orden-cotizacion-respuesta + .orden-cotizacion-respuesta { margin-top: -6px; }
 @media (max-width: 1100px) {
-  #ordenesGuardadas .orden-generada-fila { grid-template-columns: minmax(140px,1fr) auto; gap: 8px 12px; }
-  #ordenesGuardadas .orden-generada-acciones { justify-content: flex-end; }
+  #ordenesGuardadas .orden-generada-fila { grid-template-columns: minmax(140px,1fr) auto; gap: 10px 16px; }
+  #ordenesGuardadas .orden-generada-acciones { grid-column: 1 / -1; justify-content: flex-start; }
 }
 @media (max-width: 480px) {
-  #ordenesGuardadas .orden-generada-fila { padding: 12px; }
-  #ordenesGuardadas .orden-generada-acciones { grid-column: 1 / -1; justify-content: flex-start; }
+  #ordenesGuardadas .orden-generada-fila { padding: 14px 12px; }
+  #ordenesGuardadas .orden-generada-acciones > :is(a,button):not(.btn-icon-outline) { flex: 1 1 auto; }
 }
 /* Las vistas heredan el ancho del contenedor global .page-wrapper. */
 .preparar-pedidos #ordenEditor .colegio-buscador-campo { max-width: none; }
@@ -336,7 +343,9 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 #ordenesGuardadas #ordenesBuscador > div { flex: 1; min-width: 0; }
 #ordenesGuardadas #ordenesBuscador > button { flex-shrink: 0; }
 #ordenesGuardadas #ordenConsultada { padding-top: 8px; }
-#ordenesGuardadas .orden-tarjeta[data-grupo] { padding: 16px; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] { padding: 16px 18px; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] > .compra-totals { align-items: center; margin-bottom: 12px; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] .panel-title { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 #ordenesGuardadas .solicitud-pedido { padding: 10px 12px; }
 @media (max-width: 600px) {
   .orden-confirmacion { padding: 10px; }
@@ -355,7 +364,7 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 .orden-detalles-boton { margin-top: 12px; }
 .orden-detalle { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 12px; }
 .orden-detalle h4 { margin: 16px 0 8px; }
-.solicitud-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.solicitud-tabs { display: flex; gap: 28px; margin-bottom: 20px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
 /* Revisión de solicitudes: estilos aislados del historial y de Nueva orden. */
 #solicitudRevision { border-color: #e1dbea; }
 #solicitudRevision > .panel-header { padding: 18px 22px; }
@@ -389,7 +398,6 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
   #solicitudRevision > .compra-totals button { height: auto; min-height: 40px; padding: 10px 12px; white-space: normal; }
   #solicitudRevision #solicitudConfirmar { margin-left: auto; }
 }
-.solicitud-tabs [aria-selected="true"] { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
 .solicitud-pedidos { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .solicitud-pedido { display: flex; align-items: center; gap: 12px; padding: 12px; cursor: pointer; font-size: 13px; }
 .solicitud-pedido + .solicitud-pedido { border-top: 1px solid var(--border); }
@@ -405,7 +413,7 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 #ordenesGuardadas .pedido-eleccion { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
 #ordenesGuardadas .pedido-eleccion > span { min-width: 0; overflow-wrap: anywhere; }
 #ordenesGuardadas .pedido-ver { flex-shrink: 0; width: 32px; height: 32px; }
-#ordenesGuardadas .pedido-ver-todos { border: 0; background: transparent; font: inherit; font-size: 13px; }
+#ordenesGuardadas .pedido-ver-todos { flex-shrink: 0; width: 32px; height: 32px; }
 #ordenesGuardadas .solicitud-pedido { gap: 10px; }
 #pedidoVista .pedido-vista-contenido { overflow-y: auto; min-height: 0; padding: 16px 20px; }
 #pedidoVista .solicitud-revision-resumen { border: 1px solid var(--border); background: #f8f6fc; border-radius: var(--radius-sm); padding: 14px 16px; }
@@ -489,22 +497,43 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
   scrollbar-width: thin;
 }
 
-.inventory-tab {
+/* Pestañas subrayadas compartidas: Catálogo, Órdenes guardadas y Recepciones. */
+.inventory-tab,
+.solicitud-tabs > [role="tab"],
+.recepciones-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex: 0 0 auto;
+  height: auto;
   padding: 16px 2px 13px;
   border: 0;
   border-bottom: 2px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  transition: color .15s, border-color .15s;
 }
 
-.inventory-tab:hover { color: var(--text); }
-.inventory-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
-.inventory-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.inventory-tab:hover,
+.solicitud-tabs > [role="tab"]:hover:not(:disabled),
+.recepciones-tabs > button:hover { color: var(--text); background: transparent; }
+.inventory-tab.active,
+.inventory-tab[aria-selected="true"],
+.solicitud-tabs > [role="tab"][aria-selected="true"],
+.recepciones-tabs > button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+.inventory-tab:focus-visible,
+.solicitud-tabs > [role="tab"]:focus-visible,
+.recepciones-tabs > button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.solicitud-tabs > [role="tab"]:disabled { cursor: not-allowed; opacity: .6; }
+/* Contador dentro de una pestaña (p. ej. «Entradas registradas 2»). */
+.recepciones-tabs > button > span { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.recepciones-tabs > button[aria-selected="true"] > span { background: var(--primary-light); color: var(--primary-dark); }
 
 .inventory-toolbar {
   display: flex;
@@ -583,7 +612,8 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 .inventory-table td { padding: 15px 16px; }
 .inventory-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .inventory-sku { font-family: 'DM Mono', ui-monospace, monospace; font-size: 12px !important; font-weight: 600; }
-.inventory-price { font-weight: 600; }.inventory-related-badge { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.inventory-price { font-weight: 600; }
+.inventory-related-badge { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .inventory-relation-id { margin-top: 4px; }
 .inventory-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 40%, transparent); }
 .inventory-table tbody tr:hover { background: var(--primary-light); }
@@ -692,6 +722,46 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 
 .btn-danger-action:hover { background: #dc2626; }
 
+/* Acción secundaria con contorno (Ver detalle, PDF, Registrar reposición): misma altura que .btn-cancel. */
+.btn-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s;
+}
+
+.btn-secondary-action:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+.btn-secondary-action:disabled { opacity: .55; cursor: not-allowed; }
+.btn-secondary-action:focus-visible, .btn-primary-action:focus-visible, .btn-cancel:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Indicador horizontal: icono a la izquierda, etiqueta y valor a la derecha. Para filas con muchos KPI. */
+.stat-card.stat-card-inline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  min-width: 0;
+  padding: 16px 18px;
+}
+.stat-card-inline .stat-icon { grid-row: 1 / 3; width: 40px; height: 40px; font-size: 18px; }
+.stat-card-inline .stat-label { grid-column: 2; grid-row: 1; line-height: 1.35; }
+.stat-card-inline .stat-value, .stat-card-inline > strong { grid-column: 2; grid-row: 2; font-size: 22px; letter-spacing: -.5px; line-height: 1.15; overflow-wrap: anywhere; }
+
 
 /* Barras compactas de distribución, adaptadas del dashboard original. */
 .chart-bar-item { padding: 8px 20px; }
@@ -785,6 +855,8 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 .badge-danger { background: var(--danger-light); color: #b91c1c; }
 .badge-warning { background: rgba(245,158,11,.15); color: #92400e; }
 .badge-info { background: var(--primary-light); color: var(--primary-dark); }
+/* Estados sin acción pendiente (Borrador, Generada). */
+.badge-neutral { background: var(--surface-2); color: #4b5563; }
 
 /* Flujo compacto de preparación, revisión y éxito: solo pedidos nuevos. */
 #compraResumen .resumen-pedido-proveedores { padding: 14px 18px 0; }

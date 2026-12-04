@@ -1,4 +1,4 @@
--- 30 tablas: 23 operativas y 7 de autenticacion/autorizacion.
+-- 31 tablas: 24 operativas y 7 de autenticacion/autorizacion.
 -- Esquema completo propuesto; las funcionalidades futuras aun requieren backend.
 -- Ejecutar solo en base vacia. Fuente unica del esquema de desarrollo.
 -- DB_NAME debe apuntar a bd_ishume al utilizar esta instalacion.
@@ -216,7 +216,6 @@ CREATE TABLE solicitudes_cotizacion (
   fecha_entrega_ofrecida DATE NULL,
   plazo_entrega_dias INT UNSIGNED NULL,
   observaciones_cotizacion TEXT NULL,
-  motivo_rechazo TEXT NULL COMMENT 'Motivo por el que se rechazó esta oferta; no cancela el contrato de origen',
   importe_acordado DECIMAL(12,2) NULL COMMENT 'Importe acordado al aceptar la cotización; base de pagos',
   fecha_limite_pago DATE NULL COMMENT 'Fecha límite de pago acordada al configurar la compra',
   fecha_primer_lote DATE NULL,
@@ -300,22 +299,37 @@ CREATE TABLE correcciones_pago_proveedor (
   )
 ) ENGINE=InnoDB;
 
--- 14. Recepciones: lote real mezclado, ligado a orden interna por proveedor.
+-- 14. Contadores independientes de codigos de lote: REC-0001 (recepcion) y
+-- REP-0001 (reposicion). El backend bloquea la fila del tipo y la incrementa
+-- dentro de la misma transaccion que registra el lote.
+CREATE TABLE secuencias_codigo_recepcion (
+  tipo ENUM('REC','REP') NOT NULL PRIMARY KEY,
+  ultimo_numero BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  CONSTRAINT ck_secuencia_recepcion_no_negativa CHECK (ultimo_numero >= 0)
+) ENGINE=InnoDB;
+
+-- 15. Recepciones: lote real mezclado, ligado a orden interna por proveedor.
 -- No obliga a asignar fisicamente cajas a colegios al momento de recibir.
+-- tipo_lote distingue recepcion original (REC) de reposicion (REP);
+-- clave_operacion (UUID v4 enviado por el cliente) evita registrar dos veces
+-- la misma operacion sobre una orden.
 CREATE TABLE recepciones (
   id_recepcion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_orden INT UNSIGNED NOT NULL,
+  tipo_lote ENUM('REC','REP') NOT NULL,
+  clave_operacion CHAR(36) NOT NULL,
   codigo_lote VARCHAR(50) NOT NULL,
   fecha_recepcion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   responsable VARCHAR(120) NULL,
   estado ENUM('Borrador','Confirmada','Cancelada') NOT NULL DEFAULT 'Borrador',
   observaciones TEXT NULL,
   CONSTRAINT uq_recepcion_lote UNIQUE (codigo_lote),
+  CONSTRAINT uq_recepcion_operacion UNIQUE (id_orden,tipo_lote,clave_operacion),
   CONSTRAINT fk_recepcion_orden FOREIGN KEY (id_orden)
     REFERENCES ordenes_compra(id_orden) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 15. Cantidades por producto dentro de cada lote, incluidas incidencias.
+-- 16. Cantidades por producto dentro de cada lote, incluidas incidencias.
 CREATE TABLE recepcion_detalles (
   id_recepcion_detalle INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_recepcion INT UNSIGNED NOT NULL,
@@ -335,7 +349,7 @@ CREATE TABLE recepcion_detalles (
     REFERENCES orden_detalles(id_orden_detalle) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 16. Clasificacion FISICA posterior: cuantas unidades conformes de un lote
+-- 17. Clasificacion FISICA posterior: cuantas unidades conformes de un lote
 -- se separaron para un contrato concreto. Puede hacerse por etapas.
 CREATE TABLE recepcion_asignaciones (
   id_asignacion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -352,7 +366,7 @@ CREATE TABLE recepcion_asignaciones (
   INDEX idx_ra_distribucion (id_distribucion)
 ) ENGINE=InnoDB;
 
--- 17. Incidencias al recibir: faltantes, danos o producto incorrecto.
+-- 18. Incidencias al recibir: faltantes, danos o producto incorrecto.
 CREATE TABLE incidencias (
   id_incidencia INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_recepcion_detalle INT UNSIGNED NOT NULL,
@@ -368,7 +382,7 @@ CREATE TABLE incidencias (
     REFERENCES recepcion_detalles(id_recepcion_detalle) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 18. Reposiciones de proveedor: historico; ingreso fisico debe registrarse
+-- 19. Reposiciones de proveedor: historico; ingreso fisico debe registrarse
 -- como nueva recepcion vinculada al pedido.
 CREATE TABLE incidencia_reposiciones (
   id_reposicion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -383,7 +397,7 @@ CREATE TABLE incidencia_reposiciones (
     REFERENCES recepcion_detalles(id_recepcion_detalle) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 19. Cabecera de preparacion por contrato (armado tras editar fotos).
+-- 20. Cabecera de preparacion por contrato (armado tras editar fotos).
 CREATE TABLE preparaciones (
   id_preparacion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_contrato INT UNSIGNED NOT NULL,
@@ -395,7 +409,7 @@ CREATE TABLE preparaciones (
     REFERENCES contratos_referencia(id_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 20. Avances parciales de armado por detalle del contrato.
+-- 21. Avances parciales de armado por detalle del contrato.
 CREATE TABLE preparacion_detalles (
   id_preparacion_detalle INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_preparacion INT UNSIGNED NOT NULL,
@@ -412,7 +426,7 @@ CREATE TABLE preparacion_detalles (
   INDEX idx_pd_contrato_detalle (id_detalle_contrato)
 ) ENGINE=InnoDB;
 
--- 21. Despacho completo por contrato; se confirma una sola vez.
+-- 22. Despacho completo por contrato; se confirma una sola vez.
 CREATE TABLE despachos (
   id_despacho INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   codigo VARCHAR(50) NOT NULL,
@@ -428,7 +442,7 @@ CREATE TABLE despachos (
     REFERENCES contratos_referencia(id_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 22. Cantidades confirmadas por linea contractual, sin despacho parcial.
+-- 23. Cantidades confirmadas por linea contractual, sin despacho parcial.
 CREATE TABLE despacho_detalles (
   id_despacho_detalle INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_despacho INT UNSIGNED NOT NULL,
@@ -442,7 +456,7 @@ CREATE TABLE despacho_detalles (
     REFERENCES contrato_detalles(id_detalle_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 23. Kardex: movimientos fisicos vinculados a su detalle de origen.
+-- 24. Kardex: movimientos fisicos vinculados a su detalle de origen.
 CREATE TABLE movimientos_inventario (
   id_movimiento INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   tipo ENUM('Entrada','Salida') NOT NULL,
@@ -467,7 +481,7 @@ CREATE TABLE movimientos_inventario (
   INDEX idx_mi_fecha (fecha_movimiento, id_movimiento)
 ) ENGINE=InnoDB;
 
--- 26. Catalogo granular por modulo y operacion.
+-- 27. Catalogo granular por modulo y operacion.
 CREATE TABLE permisos (
   id_permiso INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   codigo VARCHAR(100) NOT NULL,
@@ -478,7 +492,7 @@ CREATE TABLE permisos (
   CONSTRAINT uq_permisos_modulo_accion UNIQUE (modulo, accion)
 ) ENGINE=InnoDB;
 
--- 28. Permisos heredados desde el rol base.
+-- 29. Permisos heredados desde el rol base.
 CREATE TABLE rol_permisos (
   id_rol INT UNSIGNED NOT NULL,
   id_permiso INT UNSIGNED NOT NULL,
@@ -491,7 +505,7 @@ CREATE TABLE rol_permisos (
   INDEX idx_rol_permisos_permiso (id_permiso)
 ) ENGINE=InnoDB;
 
--- 29. Excepciones individuales: permitido=1 concede, permitido=0 deniega.
+-- 30. Excepciones individuales: permitido=1 concede, permitido=0 deniega.
 CREATE TABLE usuario_permisos (
   id_usuario INT UNSIGNED NOT NULL,
   id_permiso INT UNSIGNED NOT NULL,
@@ -508,7 +522,7 @@ CREATE TABLE usuario_permisos (
   INDEX idx_usuario_permisos_permiso (id_permiso)
 ) ENGINE=InnoDB;
 
--- 30. Registro revocable de sesiones JWT; se almacena el hash del jti, no el token.
+-- 31. Registro revocable de sesiones JWT; se almacena el hash del jti, no el token.
 CREATE TABLE sesiones_usuario (
   id_sesion BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_usuario INT UNSIGNED NOT NULL,
@@ -524,6 +538,12 @@ CREATE TABLE sesiones_usuario (
 
 -- Datos iniciales. El primer usuario Administrador se crea posteriormente
 -- mediante el proceso seguro de bootstrap en Node.js.
+
+-- Contadores de codigos de lote; deben existir antes de registrar recepciones.
+INSERT INTO secuencias_codigo_recepcion (tipo, ultimo_numero) VALUES
+  ('REC', 0),
+  ('REP', 0);
+
 INSERT INTO roles (codigo, nombre, descripcion) VALUES
   ('administrador', 'Administrador',
    'Acceso completo y administracion del sistema.'),

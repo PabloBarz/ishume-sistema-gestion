@@ -23,10 +23,10 @@ test('pagos: céntimos exactos, adelanto cero y límites de archivo',()=>{
 test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin escrituras',{skip:!process.env.TEST_CHROME,timeout:45000},async()=>{
   const proveedores=[{id_proveedor:1,razon_social:'LALO'},{id_proveedor:2,razon_social:'Joselito'},{id_proveedor:3,razon_social:'LíderBook'}];
   const ordenes=[
-    {id_solicitud:72,id_proveedor:2,proveedor:'Joselito',codigo:'OC-MAS-000072',colegios:3,total:48,estado:'Generada'},
-    {id_solicitud:73,id_proveedor:2,proveedor:'Joselito',codigo:'SC-000073',colegios:1,total:20,estado:'Generada'},
-    {id_solicitud:74,id_proveedor:1,proveedor:'LALO',codigo:'OC-MAS-000074',colegios:2,total:30,estado:'Generada'},
-    {id_solicitud:75,id_proveedor:2,proveedor:'Joselito',codigo:'OC-JOS-0075',colegios:1,total:5,estado:'Generada'},
+    {id_solicitud:72,id_orden:72,id_proveedor:2,proveedor:'Joselito',codigo:'OC-MAS-000072',colegios:3,total:48,estado:'Generada',ordenes:[{id_orden:72,codigo:'OC-MAS-000072',estado:'Aprobada'}]},
+    {id_solicitud:73,id_orden:73,id_proveedor:2,proveedor:'Joselito',codigo:'SC-000073',colegios:1,total:20,estado:'Generada',ordenes:[{id_orden:73,codigo:'SC-000073',estado:'Aprobada'}]},
+    {id_solicitud:74,id_orden:74,id_proveedor:1,proveedor:'LALO',codigo:'OC-MAS-000074',colegios:2,total:30,estado:'Generada',ordenes:[{id_orden:74,codigo:'OC-MAS-000074',estado:'Aprobada'}]},
+    {id_solicitud:75,id_orden:75,id_proveedor:2,proveedor:'Joselito',codigo:'OC-JOS-0075',colegios:1,total:5,estado:'Generada',ordenes:[{id_orden:75,codigo:'OC-JOS-0075',estado:'Aprobada'}]},
   ];
   const antes=JSON.stringify(ordenes),peticiones=[];
   let edicionHabilitada=false,agruparPrueba=false;
@@ -107,9 +107,9 @@ test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin es
     res.json({data:{proveedores:resumenes,ordenes:(agruparPrueba?filas:filas.slice(pagina-1,pagina)).map(o=>({...o,...(economias.has(o.id_solicitud)?economia(o.id_solicitud):{})})),pagina,hayMas:!agruparPrueba&&pagina<filas.length,economia_disponible:habilitado,permisos:{editar_cotizacion:edicionHabilitada}}});
   });
   let detalleFalla=false;
-  app.get('/api/compras-masivas/solicitudes/:id',(req,res)=>{
+  app.get('/api/compras-masivas/ordenes/:id',(req,res)=>{
     if(detalleFalla){detalleFalla=false;return res.status(503).json({message:'No se pudo consultar el detalle. Reintenta.'});}
-    const orden=ordenes.find(o=>o.id_solicitud===Number(req.params.id));
+    const orden=ordenes.find(o=>o.id_orden===Number(req.params.id));
     if(!orden)return res.status(404).json({message:'Orden de compra no encontrada.'});
     res.json({data:{...orden,distribuciones:[{id_contrato:1,id_modelo:1,colegio:'Colegio completo de prueba',modelo:'Modelo real de la orden',cantidad:orden.total}]}});
   });
@@ -177,10 +177,10 @@ test('navegador: pagos rediseñados, órdenes reales y guardado pendiente sin es
       el('tabRealizados').click();await wait(()=>document.querySelector('a[href="#/pagos?localizar=72"]'));
       let accionesOrden=document.querySelector('[data-ver-orden="72"]').parentElement;
       check(accionesOrden.children.length===3&&!accionesOrden.querySelector('a[target="_blank"]')&&!document.querySelector('.orden-generada-estado'),'Solo ojo, Pagos y descarga sin estado repetido');
-      check(accionesOrden.querySelector('a[href="#/pagos?localizar=72"]').textContent==='Pagos'&&accionesOrden.querySelector('a[download]').getAttribute('href')==='/api/compras-masivas/solicitudes/72/pdf','Acciones conservan rutas de la orden');
+      check(accionesOrden.querySelector('a[href="#/pagos?localizar=72"]').textContent==='Pagos'&&accionesOrden.querySelector('a[download]').getAttribute('href')==='/api/compras-masivas/ordenes/72/pdf','Acciones conservan rutas de la orden');
       accionesOrden=document.querySelector('[data-ver-orden="72"]').parentElement;
       accionesOrden.querySelector('[data-ver-orden]').click();await wait(()=>!el('pedidoVista').hidden&&el('pedidoVistaContenido').textContent.includes('Modelo real de la orden'));
-      check(!el('pedidoVistaPdf').hidden&&el('pedidoVistaPdf').getAttribute('href')==='/api/compras-masivas/solicitudes/72/pdf?vista=1'&&el('pedidoVistaPdf').target==='_blank','PDF existente disponible dentro del detalle');
+      check(!el('pedidoVistaPdf').hidden&&el('pedidoVistaPdf').getAttribute('href')==='/api/compras-masivas/ordenes/72/pdf?vista=1'&&el('pedidoVistaPdf').target==='_blank','PDF individual disponible desde la previsualización');
       el('pedidoVistaCerrar').click();
       document.querySelector('a[href="#/pagos?localizar=72"]').click();
       await wait(()=>document.querySelector('[data-pago-orden="72"].pago-localizado'));
