@@ -1,29 +1,89 @@
-<section aria-labelledby="dashboard-title">
+<section class="dashboard-page" id="dashboardModulo" aria-labelledby="dashboard-title">
   <div class="page-header">
     <div>
-      <h1 class="page-title" id="dashboard-title">Resumen general</h1>
-      <p class="page-subtitle">Referencia visual para los futuros módulos de ISHUME</p>
+      <h1 class="page-title" id="dashboard-title">Dashboard</h1>
+      <p class="page-subtitle">Estado actual de compras, recepciones, incidencias e inventario de ISHUME.</p>
+      <p class="dashboard-fecha text-sm text-muted"><i class="bi bi-calendar3" aria-hidden="true"></i> <span id="dashboardFecha"></span><span id="dashboardActualizado"></span></p>
     </div>
-    <span class="badge badge-info">Datos de demostración</span>
+    <div class="dashboard-controles">
+      <label class="dashboard-periodo">
+        <span class="text-sm text-muted">Actividad de</span>
+        <select class="filter-select" id="dashboardPeriodo" aria-describedby="dashboardPeriodoNota">
+          <option value="hoy">Hoy</option>
+          <option value="7d" selected>Últimos 7 días</option>
+          <option value="30d">Últimos 30 días</option>
+        </select>
+      </label>
+      <button class="btn-secondary-action" type="button" id="dashboardActualizar">
+        <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> <span>Actualizar</span>
+      </button>
+    </div>
+    <p class="dashboard-periodo-nota text-sm text-muted" id="dashboardPeriodoNota">El periodo filtra solo el historial; los pendientes siempre se muestran completos.</p>
   </div>
 
-  <div class="stats-grid" id="dashboardStats" aria-label="Indicadores de ejemplo"></div>
+  <div id="dashboardEstado" role="status" aria-live="polite">
+    <div class="empty-state"><span class="spinner-custom" aria-hidden="true"></span><p>Cargando información del sistema…</p></div>
+  </div>
 
-  <div class="dashboard-grid">
-    <section class="card-panel" aria-labelledby="recent-title">
-      <div class="panel-header">
-        <h2 class="panel-title" id="recent-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Actividad de muestra</h2>
-        <span class="panel-caption">Registros ficticios</span>
+  <div id="dashboardContenido" hidden>
+    <p class="dashboard-aviso text-sm text-muted" id="dashboardSinCompras" hidden><i class="bi bi-lock" aria-hidden="true"></i> Tu usuario no tiene permiso para consultar Compras; no se muestran órdenes, recepciones ni incidencias.</p>
+
+    <div data-seccion="compras">
+      <section class="stats-grid dashboard-kpis" id="dashboardKpis" aria-label="Pendientes actuales"></section>
+
+      <div class="dashboard-grid dashboard-fila">
+        <section class="card-panel" aria-labelledby="dashboard-compras-title">
+          <div class="panel-header">
+            <h2 class="panel-title" id="dashboard-compras-title"><i class="bi bi-cart-check" aria-hidden="true"></i> Estado de compras</h2>
+            <span class="panel-caption" id="dashboardOrdenesTotal"></span>
+          </div>
+          <div class="dashboard-barras" id="dashboardEstadosOrdenes"></div>
+        </section>
+
+        <section class="card-panel" aria-labelledby="dashboard-recepciones-title">
+          <div class="panel-header">
+            <h2 class="panel-title" id="dashboard-recepciones-title"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Recepciones e incidencias</h2>
+            <span class="panel-caption" data-periodo-texto></span>
+          </div>
+          <div class="panel-body" id="dashboardRecepciones"></div>
+        </section>
       </div>
-      <div class="table-scroll" id="dashboardTable"></div>
+
+      <section class="card-panel dashboard-fila" aria-labelledby="dashboard-pendientes-title">
+        <div class="panel-header">
+          <h2 class="panel-title" id="dashboard-pendientes-title"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Órdenes con unidades por recibir</h2>
+          <a class="panel-caption dashboard-enlace" href="#/recepciones">Ver recepciones</a>
+        </div>
+        <div class="table-scroll" id="dashboardPendientes"></div>
+      </section>
+
+      <div class="dashboard-grid dashboard-grid-par dashboard-fila">
+        <section class="card-panel" aria-labelledby="dashboard-historial-title">
+          <div class="panel-header">
+            <h2 class="panel-title" id="dashboard-historial-title"><i class="bi bi-clock-history" aria-hidden="true"></i> Recepciones recientes</h2>
+            <span class="panel-caption" data-periodo-texto></span>
+          </div>
+          <div class="table-scroll" id="dashboardRecepcionesRecientes"></div>
+        </section>
+
+        <section class="card-panel" aria-labelledby="dashboard-actividad-title">
+          <div class="panel-header">
+            <h2 class="panel-title" id="dashboard-actividad-title"><i class="bi bi-activity" aria-hidden="true"></i> Actividad reciente</h2>
+            <span class="panel-caption" data-periodo-texto></span>
+          </div>
+          <div id="dashboardActividad"></div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card-panel dashboard-fila" data-seccion="inventario" aria-labelledby="dashboard-inventario-title">
+      <div class="panel-header">
+        <h2 class="panel-title" id="dashboard-inventario-title"><i class="bi bi-boxes" aria-hidden="true"></i> Inventario</h2>
+        <a class="panel-caption dashboard-enlace" href="#/kardex">Ver Kardex</a>
+      </div>
+      <div class="panel-body" id="dashboardInventario"></div>
     </section>
 
-    <section class="card-panel" aria-labelledby="distribution-title">
-      <div class="panel-header">
-        <h2 class="panel-title" id="distribution-title"><i class="bi bi-bar-chart-fill" aria-hidden="true"></i> Distribución de muestra</h2>
-      </div>
-      <div id="dashboardDistribution"></div>
-      <p class="panel-note">Porcentajes ilustrativos; no proceden de una base de datos.</p>
-    </section>
+    <p class="dashboard-aviso text-sm text-muted" id="dashboardSinSecciones" hidden><i class="bi bi-info-circle" aria-hidden="true"></i> No tienes permisos para consultar los módulos que resume el Dashboard (Compras o Kardex).</p>
   </div>
 </section>

@@ -15,6 +15,7 @@ import recepcionesRouter from './routes/recepcionesRouter.js';
 import colegioComprasRouter from './routes/colegioComprasRouter.js';
 import catalogoIntegracionRouter from './routes/catalogoIntegracionRouter.js';
 import kardexRouter from './routes/kardexRouter.js';
+import dashboardRouter from './routes/dashboardRouter.js';
 import { createModelImageStaticMiddleware } from './services/modelImageService.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +43,7 @@ app.use('/api/recepciones', recepcionesRouter);
 app.use('/api/colegios-compras', colegioComprasRouter);
 app.use('/api/integracion/catalogo', catalogoIntegracionRouter);
 app.use('/api/kardex', kardexRouter);
+app.use('/api/dashboard', dashboardRouter);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Ruta de API no encontrada.' });
