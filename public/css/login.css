@@ -102,6 +102,12 @@
 .auth-retry-button { max-width: 200px; margin: 24px auto 0; }
 .auth-user-actions { gap: 14px; }
 .auth-logout-button { display: inline-flex; align-items: center; gap: 8px; }
+/* Cerrar sesión: mismo tamaño que .btn-cancel, con la paleta del login (gris, negro y acento naranja). */
+.btn-cancel.auth-logout-button { color: #2b2b2b; border-color: #d9d9d9; }
+.btn-cancel.auth-logout-button > i { color: var(--brand-accent); transition: color .2s; }
+.btn-cancel.auth-logout-button:hover:not(:disabled) { background: #111; border-color: #111; color: #fff; }
+.btn-cancel.auth-logout-button:active:not(:disabled) { background: #000; }
+.btn-cancel.auth-logout-button:disabled { opacity: .6; cursor: wait; }
 
 @media (max-width: 850px) {
   .login-layout { grid-template-columns: minmax(0, 1fr) minmax(360px, .95fr); }

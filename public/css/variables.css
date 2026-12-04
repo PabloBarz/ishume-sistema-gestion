@@ -1,6 +1,6 @@
 /* ── Variables ─────────────────────────────── */
 :root {
-  --sidebar-w: 260px;
+  --sidebar-w: 280px;
   --topbar-h: 64px;
 
   /* Colores */
@@ -9,11 +9,20 @@
   --surface-2: #f0f1f6;
   --border: #e4e6ef;
 
-  --sidebar-bg: #111827;
-  --sidebar-text: #9ca3af;
+  /* Identidad corporativa (paleta del login): solo Sidebar y botón Cerrar sesión. */
+  --brand-accent: #f7931e;
+  --brand-accent-hover: #ffa437;
+  --brand-accent-soft: rgba(247,147,30,.13);
+  --brand-ink: #19130d;
+
+  --sidebar-bg: #111111;
+  --sidebar-text: #a6a6a6;
+  --sidebar-muted: #888888;
+  --sidebar-border: rgba(255,255,255,.07);
+  --sidebar-hover-bg: rgba(255,255,255,.05);
   --sidebar-active: #ffffff;
-  --sidebar-active-bg: rgba(99,102,241,.18);
-  --sidebar-active-border: #6366f1;
+  --sidebar-active-bg: var(--brand-accent-soft);
+  --sidebar-active-border: var(--brand-accent);
 
   --primary: #6366f1;
   --primary-dark: #4f46e5;

@@ -24,6 +24,7 @@ a { text-decoration: none; color: inherit; }
   width: var(--sidebar-w);
   height: 100vh;
   background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
   z-index: 100;
 }
 
@@ -42,15 +43,15 @@ a { text-decoration: none; color: inherit; }
   align-items: center;
   gap: 12px;
   padding: 24px 20px;
-  border-bottom: 1px solid rgba(255,255,255,.06);
+  border-bottom: 1px solid var(--sidebar-border);
 }
 
 .brand-icon {
   width: 40px; height: 40px;
-  background: var(--primary);
+  background: var(--brand-accent);
   border-radius: var(--radius-sm);
   display: flex; align-items: center; justify-content: center;
-  color: white;
+  color: var(--brand-ink);
   font-size: 18px;
   flex-shrink: 0;
 }
@@ -59,12 +60,12 @@ a { text-decoration: none; color: inherit; }
   font-size: 17px;
   font-weight: 700;
   color: white;
-  letter-spacing: -.3px;
+  letter-spacing: .16em;
 }
 
 .brand-sub {
   font-size: 11px;
-  color: var(--sidebar-text);
+  color: var(--sidebar-muted);
   margin-top: 1px;
 }
 
@@ -94,7 +95,7 @@ a { text-decoration: none; color: inherit; }
 }
 
 .btn-toggle-sidebar:hover { color: var(--text); }
-.btn-close-sidebar:hover { color: #a5b4fc; }
+.btn-close-sidebar:hover { color: var(--brand-accent); }
 .btn-close-sidebar:focus-visible,
 .btn-toggle-sidebar:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
@@ -109,10 +110,9 @@ a { text-decoration: none; color: inherit; }
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 1px;
-  opacity: .6;
   text-transform: uppercase;
   margin: 22px 0 10px;
-  color: rgba(156,163,175,.5);
+  color: var(--sidebar-muted);
   padding: 0 12px;
 }
 
@@ -136,28 +136,38 @@ a { text-decoration: none; color: inherit; }
 .nav-item[href] { cursor: pointer; }
 .nav-group > summary { cursor: pointer; list-style: none; }
 .nav-group > summary::-webkit-details-marker { display: none; }
-.nav-submenu { padding-left: 18px; }
+.nav-submenu { margin-left: 10px; padding-left: 7px; border-left: 1px solid var(--sidebar-border); }
 .nav-submenu .nav-item { font-size: 13px; }
+.nav-item .nav-chevron { font-size: 12px; color: var(--sidebar-muted); transition: transform .2s, color .2s; }
 .nav-group[open] .nav-chevron { transform: rotate(180deg); }
-.nav-group > summary:hover { background: rgba(255,255,255,.06); color: white; }
-.nav-group > summary:focus-visible { outline: 2px solid var(--sidebar-active); outline-offset: -2px; }
+.nav-group > summary:hover { background: var(--sidebar-hover-bg); color: white; }
+.nav-group > summary:hover .nav-chevron { color: var(--sidebar-text); }
+.sidebar-nav .nav-item:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
 
 .nav-item[href]:hover {
-  background: rgba(255,255,255,.06);
+  background: var(--sidebar-hover-bg);
   color: white;
 }
 
+/* Opción activa: tinte y borde naranja, texto blanco e icono de acento. */
 .nav-item.active {
   background: var(--sidebar-active-bg);
   color: var(--sidebar-active);
   border-left-color: var(--sidebar-active-border);
 }
+.nav-item.active > i:first-child { color: var(--brand-accent); }
+
+/* El grupo que contiene la opción activa solo se resalta con texto claro: el acento queda en el hijo. */
+.nav-group > summary.active { background: transparent; border-left-color: transparent; color: white; }
+.nav-group > summary.active > i:first-child { color: inherit; }
+.nav-group > summary.active .nav-chevron { color: var(--brand-accent); }
+.nav-group > summary.active:hover { background: var(--sidebar-hover-bg); }
 
 .nav-item-disabled { opacity: .75; }
 
 .nav-badge {
-  background: rgba(99,102,241,.3);
-  color: #a5b4fc;
+  background: var(--brand-accent-soft);
+  color: var(--brand-accent);
   font-size: 10px;
   font-weight: 600;
   padding: 2px 7px;
@@ -172,7 +182,7 @@ a { text-decoration: none; color: inherit; }
   gap: 10px;
   margin-top: auto;
   padding: 16px 20px;
-  border-top: 1px solid rgba(255,255,255,.06);
+  border-top: 1px solid var(--sidebar-border);
 }
 
 .sidebar-footer strong {
@@ -183,16 +193,16 @@ a { text-decoration: none; color: inherit; }
 
 .sidebar-footer small {
   display: block;
-  color: var(--sidebar-text);
+  color: var(--sidebar-muted);
   font-size: 11px;
 }
 
 .footer-icon {
   width: 32px; height: 32px;
-  background: rgba(99,102,241,.25);
+  background: var(--brand-accent-soft);
   border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  color: #a5b4fc;
+  color: var(--brand-accent);
   font-size: 14px;
   flex-shrink: 0;
 }
@@ -286,4 +296,4 @@ a { text-decoration: none; color: inherit; }
 
 .nav-inventario-pendiente { cursor: default; }
 .nav-inventario-pendiente small { display: block; margin-top: 3px; font-size: 10px; font-weight: 400; line-height: 1.4; }
-.nav-inventario-pendiente:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.nav-inventario-pendiente:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: -2px; }
