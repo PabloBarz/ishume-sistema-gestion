@@ -134,6 +134,37 @@ export const compraMasivaService = {
     } catch (error) { await conn.rollback(); throw error; }
     finally { conn.release(); }
   },
+  // «Aprobar orden» desde Órdenes generadas: aprueba en una transacción las órdenes internas de
+  // la orden consolidada que están pendientes de aprobación, con las mismas reglas que
+  // aprobarOrden. No registra recepciones ni pagos; un segundo intento no vuelve a aprobar.
+  async aprobarSolicitud(idSolicitud) {
+    if (!entero(Number(idSolicitud))) throw fail('ID de orden consolidada inválido.');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[solicitud]] = await conn.query(`SELECT estado,importe_acordado,fecha_primer_lote,cantidad_primer_lote
+        FROM solicitudes_cotizacion WHERE id_solicitud=? FOR UPDATE`, [Number(idSolicitud)]);
+      if (!solicitud) throw fail('Orden consolidada no encontrada.', 404);
+      const [ordenes] = await conn.query(`SELECT o.id_orden,o.codigo,o.estado FROM solicitud_ordenes so
+        JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`, [Number(idSolicitud)]);
+      if (!ordenes.length) throw fail('La orden consolidada no tiene pedidos internos.', 409);
+      if (solicitud.estado !== 'Cerrada' || solicitud.importe_acordado == null || solicitud.fecha_primer_lote == null || Number(solicitud.cantidad_primer_lote) <= 0)
+        throw fail('La orden no tiene una cotización registrada.', 409);
+      const pendientes = ordenes.filter(o => o.estado === 'Pendiente de aprobación');
+      if (!pendientes.length) {
+        if (ordenes.every(o => ['Aprobada', 'Parcialmente recibida', 'Recibida'].includes(o.estado))) {
+          await conn.commit();
+          return { id_solicitud: Number(idSolicitud), aprobadas: [], repetida: true };
+        }
+        throw fail('No hay órdenes pendientes de aprobación en esta compra.', 409);
+      }
+      for (const orden of pendientes) validarAprobacionOrden(orden.estado);
+      await conn.query("UPDATE ordenes_compra SET estado='Aprobada' WHERE id_orden IN (?) AND estado='Pendiente de aprobación'", [pendientes.map(o => o.id_orden)]);
+      await conn.commit();
+      return { id_solicitud: Number(idSolicitud), aprobadas: pendientes.map(o => o.codigo), repetida: false };
+    } catch (error) { await conn.rollback(); throw error; }
+    finally { conn.release(); }
+  },
   async buscarOrdenes(texto = '', pagina = 1) {
     if (typeof texto !== 'string' || texto.length > 200 || !Number.isInteger(pagina) || pagina < 1 || pagina > 1000000) throw fail('Búsqueda de órdenes inválida.');
     const patron = `%${texto.trim().replace(/[=%_]/g, (c) => `=${c}`)}%`;

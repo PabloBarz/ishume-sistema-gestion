@@ -56,6 +56,14 @@ a { text-decoration: none; color: inherit; }
   flex-shrink: 0;
 }
 
+/* Logo de ISHUME (PNG cuadrado con fondo transparente): sin el recuadro naranja del icono,
+   un poco más grande porque la imagen trae margen propio; se escala sin recortar ni deformar. */
+.brand-icon.brand-logo {
+  width: 48px; height: 48px;
+  background: transparent;
+}
+.brand-logo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
 .brand-name {
   font-size: 17px;
   font-weight: 700;

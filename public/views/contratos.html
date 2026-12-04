@@ -24,9 +24,9 @@
     </form>
   </section>
   <section class="card-panel orden-accion" id="compraResumen" aria-label="Preparar órdenes" hidden>
-    <div class="panel-body resumen-pedido-proveedores"><h2 class="panel-title">Resumen del pedido</h2><dl id="compraPedidosProveedor" class="pedidos-proveedor"></dl></div>
     <div class="panel-body resumen-footer">
-      <div class="orden-accion-texto"><p id="compraAccionResumen"></p><p class="resumen-validacion" id="compraValidacion" role="status" aria-live="polite" hidden><i class="bi bi-check-circle-fill" id="compraValidacionIcono" aria-hidden="true" hidden></i><span id="compraValidacionTexto"></span></p></div>
+      <span class="resumen-total-icono" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+      <div class="orden-accion-texto"><p id="compraAccionResumen"></p><dl id="compraPedidosProveedor" class="pedidos-proveedor" aria-label="Unidades por proveedor"></dl><p class="resumen-validacion" id="compraValidacion" role="status" aria-live="polite" hidden><i class="bi bi-check-circle-fill" id="compraValidacionIcono" aria-hidden="true" hidden></i><span id="compraValidacionTexto"></span></p></div>
       <button class="btn-primary-action" id="compraPreparar" type="button" data-requires-permission="compras.revisar" disabled>Revisar pedido</button>
     </div>
   </section>

@@ -146,7 +146,7 @@ export async function init() {
     const invalidos = productos.filter((p) => (p.cantidad_pedir>0&&!p.id_proveedor) || !cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)).length;
     resumenValido = productos.length > 0 && unidades>0 && invalidos === 0 && asignadas === unidades;
     resumen.hidden = !resumenValido;
-    if (resumenValido) el('compraAccionResumen').textContent = `Total general: ${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}`;
+    if (resumenValido) el('compraAccionResumen').innerHTML = `Total a solicitar: <strong>${formatNumber(unidades)}</strong> ${unidades === 1 ? 'unidad' : 'unidades'}`;
     el('compraValidacionTexto').textContent = invalidos
       ? `${invalidos} ${invalidos === 1 ? 'modelo requiere' : 'modelos requieren'} proveedor o una cantidad válida. Las cantidades inválidas no se suman.`
       : resumenValido ? 'Pedido completo. Listo para preparar las órdenes.' : unidades===0 ? 'Indica las cantidades que deseas solicitar.' : 'Revisa la asignación de unidades antes de preparar las órdenes.';
@@ -156,7 +156,7 @@ export async function init() {
   }
 
   function actualizarTotal(c, card) {
-    card.querySelector('[data-total]').textContent = c.productos.every((p) => cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)) ? `Total a solicitar: ${formatNumber(c.productos.reduce((s, p) => s + p.cantidad_pedir, 0))} unidades` : 'Revisa las cantidades';
+    card.querySelector('[data-total]').textContent = c.productos.every((p) => cantidadValida(p.cantidad_pedir, p.cantidad_minima_pedir)) ? `Subtotal del colegio: ${formatNumber(c.productos.reduce((s, p) => s + p.cantidad_pedir, 0))} unidades` : 'Revisa las cantidades';
   }
 
   function actualizarBuscador() {
@@ -177,15 +177,30 @@ export async function init() {
     buscadorDesplegado=false;input.value='';cerrarBusqueda();actualizarBuscador();agregarColegio.focus();
   }
   cancelarColegio.addEventListener('click',cancelarBusqueda);
+  // Foto oficial del catálogo local: imagen_url llega del backend (completarModelos, por id_modelo
+  // = id_modelo_compras de Contratos). Sin foto, o si no carga, se muestra un recuadro neutro.
+  const fotoVacia = modelo => `<span class="compra-modelo-foto sin-foto" role="img" aria-label="Sin imagen de ${esc(modelo)}"><i class="bi bi-image" aria-hidden="true"></i></span>`;
+  const fotoModelo = p => p.imagen_url
+    ? `<span class="compra-modelo-foto"><img src="${esc(p.imagen_url)}" alt="${esc(p.modelo)}" loading="lazy" decoding="async" data-foto-modelo="${esc(p.modelo)}"></span>`
+    : fotoVacia(p.modelo);
+  const celdaModelo = p => `<div class="compra-modelo">${fotoModelo(p)}<div class="compra-modelo-texto"><strong>${esc(p.modelo)}</strong><span>ID: ${esc(p.id_modelo)}</span></div></div>`;
+  const celdaProveedor = proveedor => proveedor
+    ? `<span class="compra-proveedor"><span class="proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><span data-proveedor>${esc(proveedor.razon_social)}</span></span>`
+    : '<span class="cell-secondary">Sin proveedor activo asignado al diseño</span>';
+  // Una foto que no carga se reemplaza por el recuadro neutro (el evento error no burbujea: captura).
+  colegios.addEventListener('error', event => {
+    const foto = event.target;
+    if (foto.tagName === 'IMG' && foto.dataset.fotoModelo !== undefined) foto.parentElement.outerHTML = fotoVacia(foto.dataset.fotoModelo);
+  }, true);
   function renderColegio(c) {
     const card = document.createElement('section');
     card.className = 'card-panel colegio-card';
     card.id = `colegio-${c.id_contrato}`;
     card.dataset.contrato = c.id_contrato;
-    card.innerHTML = `<div class="panel-header colegio-header"><div><h2 class="panel-title">${esc(c.colegio)}</h2><p>${c.productos.length} ${c.productos.length===1?'modelo':'modelos'} · ${formatNumber(c.productos.reduce((s,p)=>s+p.cantidad_actual,0))} unidades actuales del contrato${c.orden_adicional ? ' · Nueva orden adicional' : ''}</p></div>
-      <button type="button" class="btn-action btn-action-delete" data-quitar aria-label="Quitar ${esc(c.colegio)}"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button></div>
+    card.innerHTML = `<div class="panel-header colegio-header"><span class="colegio-icono" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span><div><h2 class="panel-title">${esc(c.colegio)}</h2><p>${c.productos.length} ${c.productos.length===1?'modelo':'modelos'} · ${formatNumber(c.productos.reduce((s,p)=>s+p.cantidad_actual,0))} unidades actuales del contrato${c.orden_adicional ? ' · Nueva orden adicional' : ''}</p></div>
+      <button type="button" class="btn-action btn-action-delete" data-quitar aria-label="Quitar ${esc(c.colegio)}"><i class="bi bi-trash" aria-hidden="true"></i> Quitar colegio</button></div>
       <div class="table-scroll"><table class="table-custom compra-table"><thead><tr><th scope="col">Modelo</th><th scope="col">Cantidad</th><th scope="col">Proveedor</th></tr></thead><tbody>
-      ${c.productos.map((producto,index) => {const p={...producto,index};const proveedor=proveedorPara(p);return `<tr><td>${esc(p.modelo)}</td><td><div class="compra-cantidad-control"><button type="button" data-cantidad-step="-1" data-index="${p.index}" aria-label="Reducir cantidad: ${esc(p.modelo)}">−</button><input type="number" class="input-custom" data-cantidad="${p.index}" value="${p.cantidad_pedir}" min="${p.cantidad_minima_pedir}" max="2147483647" step="1" aria-label="Cantidad: ${esc(p.modelo)}" aria-describedby="extra-${c.id_contrato}-${p.index}"><button type="button" data-cantidad-step="1" data-index="${p.index}" aria-label="Aumentar cantidad: ${esc(p.modelo)}">+</button></div><span class="cell-secondary compra-extra" id="extra-${c.id_contrato}-${p.index}" data-extra="${p.index}">${textoExtra(p)}</span></td><td>${proveedor ? `<span data-proveedor>${esc(proveedor.razon_social)}</span>` : '<span class="cell-secondary">Sin proveedor activo asignado al diseño</span>'}</td></tr>`;}).join('')}
+      ${c.productos.map((producto,index) => {const p={...producto,index};const proveedor=proveedorPara(p);return `<tr><td>${celdaModelo(p)}</td><td><div class="compra-cantidad-control"><button type="button" data-cantidad-step="-1" data-index="${p.index}" aria-label="Reducir cantidad: ${esc(p.modelo)}">−</button><input type="number" class="input-custom" data-cantidad="${p.index}" value="${p.cantidad_pedir}" min="${p.cantidad_minima_pedir}" max="2147483647" step="1" aria-label="Cantidad: ${esc(p.modelo)}" aria-describedby="extra-${c.id_contrato}-${p.index}"><button type="button" data-cantidad-step="1" data-index="${p.index}" aria-label="Aumentar cantidad: ${esc(p.modelo)}">+</button></div><span class="cell-secondary compra-extra" id="extra-${c.id_contrato}-${p.index}" data-extra="${p.index}">${textoExtra(p)}</span></td><td>${celdaProveedor(proveedor)}</td></tr>`;}).join('')}
       </tbody></table></div>
       <div class="table-footer compra-totals"><span data-total></span></div>`;
     colegios.append(card);

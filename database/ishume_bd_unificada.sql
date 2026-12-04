@@ -1,4 +1,4 @@
--- 31 tablas: 24 operativas y 7 de autenticacion/autorizacion.
+-- 32 tablas: 25 operativas y 7 de autenticacion/autorizacion.
 -- Esquema completo propuesto; las funcionalidades futuras aun requieren backend.
 -- Ejecutar solo en base vacia. Fuente unica del esquema de desarrollo.
 -- DB_NAME debe apuntar a bd_ishume al utilizar esta instalacion.
@@ -398,6 +398,7 @@ CREATE TABLE incidencia_reposiciones (
 ) ENGINE=InnoDB;
 
 -- 20. Cabecera de preparacion por contrato (armado tras editar fotos).
+--     estado es solo informativo: el avance y el estado se calculan desde los detalles.
 CREATE TABLE preparaciones (
   id_preparacion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_contrato INT UNSIGNED NOT NULL,
@@ -409,18 +410,37 @@ CREATE TABLE preparaciones (
     REFERENCES contratos_referencia(id_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 21. Avances parciales de armado por detalle del contrato.
+-- 20.1 Operaciones de preparacion: cada avance registrado agrupa sus lineas.
+--      Historial inmutable (solo INSERT). clave_operacion la genera el cliente y evita
+--      duplicar un reintento; reutilizarla con otro contenido se rechaza.
+CREATE TABLE preparacion_avances (
+  id_avance INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id_preparacion INT UNSIGNED NOT NULL,
+  clave_operacion CHAR(36) NOT NULL,
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  observaciones VARCHAR(255) NULL,
+  CONSTRAINT uq_pa_clave_operacion UNIQUE (clave_operacion),
+  CONSTRAINT fk_pa_preparacion FOREIGN KEY (id_preparacion)
+    REFERENCES preparaciones(id_preparacion) ON UPDATE CASCADE ON DELETE RESTRICT,
+  INDEX idx_pa_preparacion_fecha (id_preparacion, fecha_registro)
+) ENGINE=InnoDB;
+
+-- 21. Avances parciales de armado por detalle del contrato (una fila por linea y avance).
 CREATE TABLE preparacion_detalles (
   id_preparacion_detalle INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   id_preparacion INT UNSIGNED NOT NULL,
+  id_avance INT UNSIGNED NOT NULL,
   id_detalle_contrato INT UNSIGNED NOT NULL,
   cantidad_preparada INT UNSIGNED NOT NULL,
   fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   codigo_caja VARCHAR(50) NULL,
   observaciones TEXT NULL,
   CONSTRAINT ck_pd_cantidad CHECK (cantidad_preparada > 0),
+  CONSTRAINT uq_pd_avance_linea UNIQUE (id_avance, id_detalle_contrato),
   CONSTRAINT fk_pd_preparacion FOREIGN KEY (id_preparacion)
     REFERENCES preparaciones(id_preparacion) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_pd_avance FOREIGN KEY (id_avance)
+    REFERENCES preparacion_avances(id_avance) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT fk_pd_contrato_detalle FOREIGN KEY (id_detalle_contrato)
     REFERENCES contrato_detalles(id_detalle_contrato) ON UPDATE CASCADE ON DELETE RESTRICT,
   INDEX idx_pd_contrato_detalle (id_detalle_contrato)
@@ -639,7 +659,8 @@ WHERE r.codigo IN ('consulta', 'operador_confianza');
 --    suma clasificada <= cantidad conforme del lote y <= cantidad asignada.
 -- E. Faltantes se calculan contra cantidad_pedida y recepciones acumuladas;
 --    no se registran como entrada fisica.
--- F. Suma de avances preparados <= cantidad_requerida del contrato.
+-- F. Suma de avances preparados por linea contractual <= cantidad distribuida
+--    a esa linea (extras incluidas). Preparar no genera movimientos de Kardex.
 -- G. Confirmar despacho completo exige todas las lineas preparadas,
 --    sin duplicar confirmacion; registrar cantidades por pedido.
 -- H. movimientos_inventario ya existe; falta integrar su generacion

@@ -410,7 +410,7 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
       check(!document.querySelector('[data-contrato="38"] .colegio-consulta-link'),'Sin enlace Ver colegio en el encabezado');
       location.hash='#/compras/colegios?contrato=38';
       await wait(()=>el('colegiosConsultaDetalle')&&!el('colegiosConsultaDetalle').hidden);
-      check(location.hash.includes('contrato=38')&&el('colegiosConsultaDetalle').textContent.includes('Colegio 38'),'Ver colegio consulta el ID real');
+      check(location.hash.includes('contrato=38')&&el('colegiosConsultaModalTitulo').textContent.includes('Colegio 38'),'Ver colegio consulta el ID real');
       check(!document.querySelector('.colegio-preparar-link'),'Consulta sin enlaces para preparar');location.hash='#/ordenes/nueva?contrato='+el('colegiosConsultaDetalle').dataset.contrato;
       await wait(()=>el('colegioBusqueda')&&!el('colegioBusqueda').disabled&&document.querySelector('[data-contrato="38"]'));
       check(document.querySelector('[data-cantidad="0"]').value==='33'&&document.querySelector('[data-proveedor="0"]').value==='2','Conserva cantidades y proveedores al consultar y volver');
@@ -421,7 +421,7 @@ test('navegador: nueva orden, revisión, guardado y navegación a órdenes guard
       await wait(()=>el('colegiosConsultaDetalle')&&!el('colegiosConsultaDetalle').hidden);
       check(!document.querySelector('.colegio-preparar-link'),'Consulta bloqueada no ofrece pedidos complementarios');
       location.hash='#/compras/colegios?contrato=39';
-      await wait(()=>el('colegiosConsultaDetalle')&&!el('colegiosConsultaDetalle').hidden&&el('colegiosConsultaDetalle').textContent.includes('Colegio 39'));
+      await wait(()=>el('colegiosConsultaDetalle')&&!el('colegiosConsultaDetalle').hidden&&el('colegiosConsultaModalTitulo').textContent.includes('Colegio 39'));
       check(!document.querySelector('.colegio-preparar-link'),'Consulta sin enlaces para preparar');location.hash='#/ordenes/nueva?contrato='+el('colegiosConsultaDetalle').dataset.contrato;
       await wait(()=>document.querySelector('[data-contrato="39"]')&&el('contratoForm')?.getAttribute('aria-busy')==='false');
       check(document.querySelectorAll('[data-contrato]').length===2&&document.querySelector('[data-contrato="38"] [data-cantidad="0"]').value==='33','Carga contrato nuevo exacto sin sustituir el borrador');

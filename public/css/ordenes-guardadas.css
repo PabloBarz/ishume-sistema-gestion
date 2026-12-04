@@ -1,0 +1,97 @@
+/* Compras › Órdenes guardadas (vista ordenes_guardadas.html, módulo ordenes_guardadas.js).
+   Capa visual de las pestañas «Pedidos pendientes» y «Órdenes generadas»: se importa al último en
+   style.css. Solo bordes, fondos, alineación y espaciado; no cambia familias, tamaños ni grosores
+   de letra, y no afecta a los modales de la pantalla. */
+
+/* El panel deja de ser una caja: buscador y tarjetas se muestran como tarjetas independientes. */
+#ordenesGuardadas #pedidosPanel { overflow: visible; border: 0; border-radius: 0; background: transparent; }
+#ordenesGuardadas #ordenesBuscador {
+  padding: 14px 18px; border: 1px solid #ebe8f3; border-radius: 12px; background: #fff;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 4%);
+}
+#ordenesGuardadas #ordenesBuscador .input-custom { border-color: #e3dff0; background: #fff; }
+#ordenesGuardadas #ordenesBuscador .input-custom:hover { border-color: #d4cdea; }
+#ordenesGuardadas #ordenesBuscador .input-custom:focus { border-color: var(--primary); }
+#ordenesGuardadas #ordenesBuscador .ordenes-buscador-campo > i { color: #9a95b3; }
+#ordenesGuardadas .ordenes-limpiar-filtros { border-color: #e3dff0; background: #fff; }
+#ordenesGuardadas .ordenes-limpiar-filtros:hover { border-color: #d4cdea; background: #f8f6fd; }
+#ordenesGuardadas #pedidosPanel > .panel-note { margin: 12px 2px 0; }
+#ordenesGuardadas #ordenConsultada { padding: 16px 0 0; }
+#ordenesGuardadas #ordenConsultada:empty { padding: 0; }
+#ordenesGuardadas #ordenesPaginacion { align-items: center; justify-content: center; gap: 12px; padding: 16px 0 0; }
+#ordenesGuardadas #ordenesPaginacion .btn-cancel { border-color: #e3dff0; background: #fff; }
+#ordenesGuardadas #ordenesPaginacion .btn-cancel:hover:not(:disabled) { border-color: #d4cdea; background: #f8f6fd; }
+
+/* Códigos de pedidos y órdenes: tipografía de código del sistema sin negrita. */
+#ordenesGuardadas #ordenConsultada .cell-code { font-weight: normal; color: var(--text); }
+
+/* Icono de tienda compartido por ambas pestañas. */
+#ordenesGuardadas #ordenConsultada .proveedor-icono { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; background: #f1edfd; }
+
+/* ── Pedidos pendientes ─────────────────────────────── */
+#ordenesGuardadas .orden-tarjeta[data-grupo] {
+  padding: 0; overflow: hidden; border: 1px solid #ebe8f3; border-radius: 14px; background: #fff;
+  box-shadow: 0 1px 3px rgb(16 24 40 / 4%);
+}
+#ordenesGuardadas .orden-tarjeta[data-grupo] > .pendientes-proveedor-encabezado {
+  align-items: center; gap: 10px 16px; margin: 0; padding: 14px 18px;
+  border-bottom: 1px solid #efedf5; background: #fbfaff;
+}
+#ordenesGuardadas .pendientes-proveedor-identidad { display: flex; align-items: center; gap: 12px; flex: 1 1 240px; min-width: 0; }
+#ordenesGuardadas .pendientes-proveedor-identidad > div { min-width: 0; }
+#ordenesGuardadas .pendientes-proveedor-identidad p { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .pendientes-proveedor-total { gap: 12px; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] :is(.pedido-ver, .pedido-ver-todos) { border-color: #e3dff0; background: #fff; color: #7a7591; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] :is(.pedido-ver, .pedido-ver-todos):hover { border-color: #c9bff0; background: #f4f1fe; color: var(--primary); }
+
+#ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedidos { border: 0; border-radius: 0; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido { gap: 14px; padding: 10px 18px; transition: background-color .15s; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido + .solicitud-pedido { border-top-color: #f0eef6; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido:hover { background: #f8f6ff; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido input { width: 16px; height: 16px; margin: 0; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido > strong { min-width: 96px; font-variant-numeric: tabular-nums; }
+
+#ordenesGuardadas .orden-tarjeta[data-grupo] > .solicitud-seleccion {
+  margin: 0; padding: 12px 18px; border-top: 1px solid #efedf5; background: #fbfaff;
+}
+#ordenesGuardadas .orden-tarjeta[data-grupo] > .solicitud-seleccion p { font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .orden-tarjeta[data-grupo] > .solicitud-seleccion .btn-primary-action:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ── Órdenes generadas ─────────────────────────────── */
+#ordenesGuardadas .ordenes-generadas-proveedor {
+  border-color: #ebe8f3; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgb(16 24 40 / 4%);
+}
+#ordenesGuardadas .ordenes-generadas-encabezado { gap: 6px 16px; padding: 14px 18px; border-bottom-color: #efedf5; background: #fbfaff; }
+#ordenesGuardadas .ordenes-generadas-identidad { gap: 12px; }
+
+#ordenesGuardadas .orden-generada-fila { gap: 10px 20px; padding: 12px 18px; transition: background-color .15s; }
+#ordenesGuardadas .orden-generada-fila + .orden-generada-fila { border-top-color: #f0eef6; }
+#ordenesGuardadas .orden-generada-fila:hover { background: #fbfaff; }
+#ordenesGuardadas .orden-generada-identidad { gap: 4px; }
+#ordenesGuardadas .orden-generada-codigo { gap: 4px 10px; }
+/* Etiqueta de estado discreta: mismo color por estado, con un borde suave. */
+#ordenesGuardadas .orden-generada-codigo .badge { border: 1px solid rgb(0 0 0 / 5%); }
+#ordenesGuardadas .orden-generada-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+#ordenesGuardadas .orden-generada-meta :is(.orden-generada-fecha, .orden-generada-unidades) { display: inline-flex; align-items: center; gap: 6px; }
+#ordenesGuardadas .orden-generada-meta i { color: #a29dba; }
+#ordenesGuardadas .orden-generada-unidades { color: var(--text); }
+
+#ordenesGuardadas .orden-generada-acciones { gap: 8px; }
+#ordenesGuardadas .orden-generada-acciones > .btn-cancel { border-color: #e3dff0; background: #fff; color: var(--text); }
+#ordenesGuardadas .orden-generada-acciones > .btn-cancel:hover { border-color: #d4cdea; background: #f8f6fd; }
+
+@media (max-width: 640px) {
+  #ordenesGuardadas #ordenesBuscador { padding: 12px 14px; }
+  #ordenesGuardadas .orden-tarjeta[data-grupo] > .pendientes-proveedor-encabezado,
+  #ordenesGuardadas .orden-tarjeta[data-grupo] > .solicitud-seleccion,
+  #ordenesGuardadas .ordenes-generadas-encabezado { padding: 12px 14px; }
+  #ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido { padding: 10px 14px; }
+  #ordenesGuardadas .orden-tarjeta[data-grupo] .solicitud-pedido > strong { min-width: 0; }
+  #ordenesGuardadas .orden-generada-fila { padding: 12px 14px; }
+  #ordenesGuardadas .orden-generada-lado { flex: 1 1 100%; justify-content: flex-start; }
+  #ordenesGuardadas .orden-tarjeta[data-grupo] > .solicitud-seleccion .btn-primary-action { flex: 1 1 100%; justify-content: center; }
+}
+@media (max-width: 480px) {
+  /* Código, unidades y ojo en una sola línea mientras quepan; solo pasan abajo si no hay espacio. */
+  #ordenesGuardadas .orden-tarjeta[data-grupo] .pedido-eleccion { flex: 1 1 auto; }
+}

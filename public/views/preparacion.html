@@ -1,0 +1,24 @@
+<section class="distribucion-page preparacion-page" id="preparacionModulo" aria-labelledby="preparacionTitulo">
+<header class="page-header"><div><h1 class="page-title" id="preparacionTitulo">Preparaci&oacute;n</h1><p class="distribucion-subtitulo">Registra el armado progresivo de las unidades ya distribuidas a cada contrato, extras incluidas.</p></div></header>
+
+<section class="distribucion-vista" data-vista="contratos" hidden aria-label="Contratos en preparación">
+<p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando contratos...</p>
+<div class="distribucion-bloque" data-contenido-contratos hidden>
+<div class="distribucion-filtros" role="search" aria-label="Filtrar contratos"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-contrato maxlength="200" placeholder="Buscar colegio o contrato" aria-label="Buscar contratos" autocomplete="off"></label><select class="filter-select" data-filtro-estado aria-label="Filtrar por estado de preparación"><option value="">Todos los estados</option></select></div>
+<div class="table-scroll card-panel" data-tabla-contratos></div>
+<p class="distribucion-vacio" data-vacio-contratos hidden>No hay contratos registrados.</p>
+</div></section>
+
+<section class="distribucion-vista" data-vista="contrato" hidden aria-labelledby="preparacionContratoTitulo">
+<button class="btn-cancel distribucion-volver" type="button" data-volver><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a contratos</button>
+<header class="distribucion-encabezado"><div><h2 id="preparacionContratoTitulo"><span data-contrato-colegio>Contrato</span> <span class="badge" data-contrato-estado hidden></span></h2><p data-contrato-subtitulo></p></div></header>
+<p class="distribucion-mensaje" data-estado-contrato role="status" aria-live="polite">Cargando contrato...</p>
+<div class="distribucion-bloque" data-contenido-contrato hidden>
+<div class="distribucion-alertas" data-alertas-contrato role="alert" hidden></div>
+<section class="distribucion-resumen" aria-label="Resumen de la preparación" data-resumen-contrato></section>
+<p class="distribucion-nota" data-nota-contrato></p>
+<section class="card-panel" aria-labelledby="preparacionModelosTitulo"><div class="panel-header"><h3 class="panel-title" id="preparacionModelosTitulo">Modelos del contrato</h3><span class="cell-secondary" data-modelos-conteo></span></div><div class="table-scroll" data-tabla-modelos></div></section>
+<section class="card-panel" aria-labelledby="preparacionRegistrarTitulo"><div class="panel-header"><h3 class="panel-title" id="preparacionRegistrarTitulo">Registrar avance</h3><button class="btn-primary-action" type="button" data-registrar-avance data-requires-permission="compras.confirmar"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar avance</button></div><p class="distribucion-nota distribucion-vacio-panel" data-registrar-nota></p></section>
+<section class="card-panel" aria-labelledby="preparacionHistorialTitulo"><div class="panel-header"><h3 class="panel-title" id="preparacionHistorialTitulo">Historial de avances</h3><span class="cell-secondary" data-historial-conteo></span></div><div class="table-scroll" data-tabla-historial></div><p class="distribucion-vacio distribucion-vacio-panel" data-vacio-historial hidden>Aún no se registraron avances de preparación.</p><p class="distribucion-nota distribucion-vacio-panel" data-historial-limitacion>Los avances registrados no se pueden editar ni eliminar por ahora. Si detectas un error, informa al responsable; el historial no se corrige desde esta pantalla.</p></section>
+</div></section>
+</section>

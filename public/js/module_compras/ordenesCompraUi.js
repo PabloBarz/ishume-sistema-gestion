@@ -4,8 +4,8 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 
 // Solo presentación: color de la etiqueta (.badge-*) según el estado mostrado. No interviene en el flujo.
 const COLOR_ESTADO = {
-  'badge-neutral': ['Generada', 'Borrador', 'Sin estado'],
-  'badge-warning': ['Enviada', 'Respondida', 'Pendiente de aprobación', 'Parcialmente recibida', 'Parcial', 'Pendiente', 'En seguimiento', 'Reposición pendiente'],
+  'badge-neutral': ['Generada', 'Borrador', 'Sin estado', 'Por enviar al proveedor'],
+  'badge-warning': ['Enviada', 'Respondida', 'Esperando cotización', 'Cotización por completar', 'Por enviar a aprobación', 'Pendiente de aprobación', 'Parcialmente recibida', 'Parcial', 'Pendiente', 'En seguimiento', 'Reposición pendiente'],
   'badge-success': ['Cerrada', 'Recibida', 'Completa', 'Completada', 'Resuelta', 'Confirmada'],
   'badge-danger': ['Cancelada', 'Cancelado', 'Anulada', 'Rechazada'],
 };

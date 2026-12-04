@@ -1,20 +1,42 @@
-import {http,formatNumber} from '../utils.js';
+import {http,formatNumber,openOverlay,closeOverlay} from '../utils.js';
 import {esc} from './ordenesCompraUi.js';
 
 export async function init(){
   const root=document.getElementById('consultarColegios'),el=id=>root.querySelector('#'+id);
   const input=el('colegiosConsultaBusqueda'),resultados=el('colegiosConsultaResultados'),estado=el('colegiosConsultaEstado');
   let consulta=0,seleccion=0,timer,pagina=1,filtro='todos',paginas=1,totalResultados=0;
-  const detalle=document.createElement('section');
-  detalle.id='colegiosConsultaDetalle';detalle.className='colegios-consulta-detalle';detalle.hidden=true;
-  const estadoDetalle=document.createElement('p');estadoDetalle.id='colegiosConsultaDetalleEstado';estadoDetalle.setAttribute('role','status');
+  // El detalle se muestra en un modal centrado (patrón .modal-overlay + openOverlay/closeOverlay de utils.js).
+  const modal=el('colegiosConsultaModal'),detalle=el('colegiosConsultaDetalle'),estadoDetalle=el('colegiosConsultaDetalleEstado');
+  const tituloModal=el('colegiosConsultaModalTitulo'),contratoModal=el('colegiosConsultaModalContrato');
   const consultasDetalle=new Map();
-  let expandido=null;
-  function cerrarDetalle(){
+  let botonActivo=null;
+  function limpiarDetalle(){
     ++seleccion;
-    resultados.querySelectorAll('[data-colegio-consulta]').forEach(b=>{b.setAttribute('aria-expanded','false');b.textContent='Ver detalle';});
-    expandido?.remove();expandido=null;detalle.hidden=true;delete detalle.dataset.contrato;
+    botonActivo?.setAttribute('aria-expanded','false');botonActivo=null;
+    detalle.hidden=true;detalle.replaceChildren();delete detalle.dataset.contrato;estadoDetalle.textContent='';
   }
+  function cerrarDetalle(){
+    if(modal.classList.contains('open'))closeOverlay('colegiosConsultaModal');else limpiarDetalle();
+  }
+  // Cualquier cierre (Cerrar, X, clic fuera o Escape del router) deja el estado limpio.
+  new MutationObserver(()=>{if(!modal.classList.contains('open')&&botonActivo)limpiarDetalle();})
+    .observe(modal,{attributes:true,attributeFilter:['class']});
+  el('colegiosConsultaModalCerrar').addEventListener('click',cerrarDetalle);
+  el('colegiosConsultaModalCerrarIcono').addEventListener('click',cerrarDetalle);
+  modal.addEventListener('click',event=>{if(event.target===modal)cerrarDetalle();});
+  // El foco permanece dentro del modal mientras está abierto.
+  modal.addEventListener('keydown',event=>{
+    if(event.key!=='Tab')return;
+    const foco=[...modal.querySelectorAll('button:not(:disabled),a[href]')],primero=foco[0],ultimo=foco.at(-1);
+    if(event.shiftKey&&document.activeElement===primero){event.preventDefault();ultimo?.focus();}
+    else if(!event.shiftKey&&document.activeElement===ultimo){event.preventDefault();primero?.focus();}
+  });
+  // Foto del catálogo local (imagen_url del backend); si falta o no carga, un marcador neutro.
+  const fotoVacia='<span class="colegio-modelo-foto sin-foto"><i class="bi bi-image" aria-hidden="true"></i></span>';
+  const fotoModelo=p=>p.imagen_url?`<span class="colegio-modelo-foto"><img src="${esc(p.imagen_url)}" alt="" decoding="async" data-foto-modelo></span>`:fotoVacia;
+  detalle.addEventListener('error',event=>{if(event.target.matches?.('img[data-foto-modelo]'))event.target.closest('.colegio-modelo-foto').outerHTML=fotoVacia;},true);
+  const claseSituacion=t=>t==='Generada'||t==='Orden generada'?'es-generada':t==='Pedido pendiente'?'es-pendiente':'';
+  const dato=(icono,etiqueta,valor,clase='')=>`<div class="colegio-resumen-dato ${clase}"><span class="colegio-resumen-icono" aria-hidden="true"><i class="bi ${icono}"></i></span><dl><dt>${etiqueta}</dt><dd>${valor}</dd></dl></div>`;
   const claveListado='ishume.colegios.listado';
   let anterior={};
   try{anterior=JSON.parse(sessionStorage.getItem(claveListado)||'{}')||{};}catch{}
@@ -37,7 +59,7 @@ export async function init(){
       if(!vigente(turno))return;
       if(!Array.isArray(data.colegios))throw Error('No se pudo leer el listado de colegios.');
       pagina=data.pagina??1;paginas=data.paginas??1;
-      resultados.innerHTML=data.colegios.map(c=>`<tr><td><strong>${esc(c.colegio)}</strong><span class="colegio-lista-contrato">Contrato ${esc(c.id_contrato_api??c.id_contrato)}</span></td><td>${formatNumber(c.modelos??0)}</td><td><span class="colegio-modelo-estado" title="${esc((c.situaciones||[]).join(' / '))}">${esc(c.situaciones?.length>1?'Situación mixta':c.situaciones?.[0]||'Sin pedido')}</span></td><td><button type="button" class="colegio-lista-seleccion" data-colegio-consulta="${esc(c.id_contrato_api)}" aria-expanded="false" aria-controls="colegiosConsultaDetalle" aria-label="Ver detalle de ${esc(c.colegio)}, contrato ${esc(c.id_contrato_api)}">Ver detalle</button></td></tr>`).join('');
+      resultados.innerHTML=data.colegios.map(c=>`<tr><td><strong>${esc(c.colegio)}</strong><span class="colegio-lista-contrato">Contrato ${esc(c.id_contrato_api??c.id_contrato)}</span></td><td>${formatNumber(c.modelos??0)}</td><td><span class="colegio-modelo-estado" title="${esc((c.situaciones||[]).join(' / '))}">${esc(c.situaciones?.length>1?'Situación mixta':c.situaciones?.[0]||'Sin pedido')}</span></td><td><button type="button" class="colegio-lista-seleccion" data-colegio-consulta="${esc(c.id_contrato_api)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="colegiosConsultaModal" aria-label="Ver detalle de ${esc(c.colegio)}, contrato ${esc(c.id_contrato_api)}">Ver detalle</button></td></tr>`).join('');
       totalResultados=data.total;estado.textContent=formatNumber(totalResultados)+' resultados';
       el('colegiosConsultaPagina').textContent='Página '+pagina+' de '+paginas;
       el('colegiosConsultaAnterior').disabled=pagina<=1;
@@ -57,37 +79,51 @@ export async function init(){
   el('colegiosConsultaAnterior').addEventListener('click',()=>{if(pagina>1){pagina--;void buscar();}});
   el('colegiosConsultaSiguiente').addEventListener('click',()=>{if(pagina<paginas){pagina++;void buscar();}});
   async function consultar(id,boton){
-    if(boton.getAttribute('aria-expanded')==='true'){cerrarDetalle();return;}
-    cerrarDetalle();guardarListado();
+    if(modal.classList.contains('open'))return;
+    limpiarDetalle();guardarListado();
     const turno=++seleccion;
-    boton.setAttribute('aria-expanded','true');boton.textContent='Cerrar detalle';
-    expandido=document.createElement('tr');expandido.className='colegio-detalle-expandido';
-    const celda=document.createElement('td');celda.colSpan=4;expandido.append(celda);
-    celda.append(estadoDetalle,detalle);boton.closest('tr').after(expandido);
-    estadoDetalle.textContent='Consultando pedidos…';detalle.hidden=true;
+    botonActivo=boton;boton.setAttribute('aria-expanded','true');
+    // Mientras llega el detalle, el encabezado usa los datos ya visibles en la fila del listado.
+    const fila=boton.closest('tr');
+    const situacionGeneral=fila?.querySelector('.colegio-modelo-estado')?.textContent.trim()||'';
+    tituloModal.textContent=fila?.querySelector('strong')?.textContent||'Detalle del colegio';
+    contratoModal.textContent=fila?.querySelector('.colegio-lista-contrato')?.textContent||'';
+    estadoDetalle.textContent='Consultando pedidos…';
+    // Al cerrar, closeOverlay devuelve el foco a «Ver detalle» (también al abrir con ?contrato=).
+    boton.focus({preventScroll:true});
+    openOverlay('colegiosConsultaModal');
     try{
       if(!consultasDetalle.has(id))consultasDetalle.set(id,http('/api/colegios-compras/'+encodeURIComponent(id)).catch(error=>{consultasDetalle.delete(id);throw error;}));
       const {data}=await consultasDetalle.get(id);
       if(!root.isConnected||turno!==seleccion)return;
       detalle.dataset.contrato=String(data.id_contrato_api);estadoDetalle.textContent='';
+      tituloModal.textContent=data.colegio;contratoModal.textContent='Contrato '+data.id_contrato_api;
       const contratadas=data.productos.reduce((s,p)=>s+(p.cantidad_contratada??0),0);
       const desconocidas=data.productos.some(p=>p.cantidad_contratada==null);
       const pendientes=data.productos.some(p=>p.cantidad_por_solicitar==null)?null:data.productos.reduce((s,p)=>s+p.cantidad_por_solicitar,0);
-      const resumen=`${formatNumber(data.modelos)} ${data.modelos===1?'modelo':'modelos'} · ${desconocidas?'Cantidad contratada no disponible':formatNumber(contratadas)+' unidades contratadas'}${pendientes==null?'':' · '+formatNumber(pendientes)+' pendientes'}`;
-      const fila=p=>{
+      const resumen=`<div class="colegio-consulta-cabecera colegio-detalle-resumen">`
+        +dato('bi-grid',data.modelos===1?'Modelo':'Modelos',formatNumber(data.modelos))
+        +dato('bi-file-earmark-text','Unidades contratadas',desconocidas?'No disponible':formatNumber(contratadas))
+        +(pendientes==null?'':dato('bi-hourglass-split','Pendientes',formatNumber(pendientes),pendientes>0?'con-pendiente':''))
+        +(situacionGeneral?dato('bi-flag','Situación',`<span class="colegio-modelo-estado ${claseSituacion(situacionGeneral)}">${esc(situacionGeneral)}</span>`):'')
+        +'</div>';
+      const tarjeta=p=>{
         const refs=[...new Map((p.referencias||[]).map(r=>[(r.id_solicitud!=null?'s'+r.id_solicitud:'o'+r.id_orden),r])).values()];
         const proveedores=(p.proveedores||[]).map(pr=>pr.nombre);
         const nombres=proveedores.length?proveedores.join(' / '):p.cantidad>0?p.proveedor:'';
         const enlaces=refs.map(r=>`<a class="colegio-orden-link" href="#/ordenes/guardadas?vista=${r.id_solicitud!=null?'generadas':'pendientes'}&localizar=${r.id_solicitud??r.id_orden}&codigo=${encodeURIComponent(r.codigo)}">${esc(r.codigo)}</a>`);
-        const referencias=enlaces.length?`<div class="colegio-modelo-referencias">${nombres?'<span>'+esc(nombres)+'</span>':''}<span>· ${formatNumber(p.cantidad)} solicitadas</span>${enlaces.map(e=>'<span>· '+e+'</span>').join('')}</div>`:'';
+        const referencias=enlaces.length?`<div class="colegio-modelo-referencias">${nombres?`<span class="colegio-modelo-dato"><i class="bi bi-shop" aria-hidden="true"></i>${esc(nombres)}</span>`:''}<span class="colegio-modelo-dato"><i class="bi bi-box-seam" aria-hidden="true"></i>${formatNumber(p.cantidad)} solicitadas</span><span class="colegio-modelo-dato"><i class="bi bi-receipt" aria-hidden="true"></i><span class="colegio-modelo-codigos">${enlaces.join(', ')}</span></span></div>`:'';
         const extra=p.cantidad_contratada==null?0:Math.max(0,p.cantidad-p.cantidad_contratada);
         const situaciones=refs.length?[...new Set(refs.map(r=>r.id_solicitud!=null?'Generada':'Pedido pendiente'))]:[p.situacion];
-        const badges=situaciones.map(t=>`<span class="colegio-modelo-estado ${t==='Generada'?'es-generada':t==='Pedido pendiente'?'es-pendiente':''}">${esc(t)}</span>`).join('');
-        return `<tr class="colegio-modelo-fila"><td><div class="colegio-modelo-info"><h4>${esc(p.modelo)}</h4>${referencias}${extra>0?`<span class="colegio-modelo-extra">+${formatNumber(extra)} extra</span>`:''}</div></td><td>${p.cantidad_contratada==null?'—':formatNumber(p.cantidad_contratada)}</td><td>${p.cantidad_por_solicitar==null?'—':formatNumber(p.cantidad_por_solicitar)}</td><td><div class="colegio-modelo-estados">${badges}</div></td></tr>`;
+        const badges=situaciones.map(t=>`<span class="colegio-modelo-estado ${claseSituacion(t)}">${esc(t)}</span>`).join('');
+        const pendiente=p.cantidad_por_solicitar;
+        return `<li class="colegio-modelo-fila">${fotoModelo(p)}<div class="colegio-modelo-info"><h4>${esc(p.modelo)}</h4>${referencias}${extra>0?`<span class="colegio-modelo-extra">+${formatNumber(extra)} extra</span>`:''}</div>`
+          +`<dl class="colegio-modelo-cifras"><div><dt>Contrato</dt><dd>${p.cantidad_contratada==null?'—':formatNumber(p.cantidad_contratada)}</dd></div><div class="${pendiente>0?'con-pendiente':''}"><dt>Pendiente</dt><dd data-pendiente>${pendiente==null?'—':formatNumber(pendiente)}</dd></div></dl>`
+          +`<div class="colegio-modelo-estados">${badges}</div></li>`;
       };
-      const secciones=data.productos.map(fila).join('');
-      detalle.innerHTML=`<div class="colegio-consulta-cabecera"><div class="colegio-consulta-identidad"><h2 class="panel-title">${esc(data.colegio)}</h2><p class="text-sm text-muted">${resumen}</p></div></div>`+
-        (data.productos.length?`<div class="table-scroll"><table class="table-custom colegio-categoria-tabla"><thead><tr><th scope="col">Modelo</th><th scope="col">Contrato</th><th scope="col">Pendiente</th><th scope="col">Situación</th></tr></thead><tbody>${secciones}</tbody></table></div>`:'<p class="colegio-consulta-vacio">El contrato no tiene modelos registrados.</p>');
+      detalle.innerHTML=resumen+(data.productos.length
+        ?`<h3 class="colegio-modelos-titulo">Modelos del contrato</h3><ul class="colegio-modelos-lista">${data.productos.map(tarjeta).join('')}</ul>`
+        :'<p class="colegio-consulta-vacio">El contrato no tiene modelos registrados.</p>');
       detalle.hidden=false;
     }catch(e){if(root.isConnected&&turno===seleccion)estadoDetalle.textContent=e.message;}
   }

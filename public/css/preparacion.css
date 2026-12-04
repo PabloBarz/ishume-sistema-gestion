@@ -1,0 +1,7 @@
+/* ══════════════════════════════════════════
+   PREPARACIÓN
+   La vista reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom,
+   .stat-card-inline, .chart-bar-* y el modal compartido #inventoryModal. Aquí solo va lo propio.
+══════════════════════════════════════════ */
+/* La revisión usa modal.confirm(); su mensaje conserva los saltos de línea del resumen. */
+#preparacionModulo .category-confirm-message { white-space: pre-line; }

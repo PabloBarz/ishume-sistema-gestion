@@ -4,9 +4,8 @@
   <section id="pagosGeneral" hidden>
     <form class="pagos-general-busqueda" id="pagosBuscador" role="search">
       <label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" id="pagosBusqueda" type="search" maxlength="200" placeholder="Buscar proveedor o código..." aria-label="Buscar proveedor o código" autocomplete="off"></label>
-      <select class="filter-select" id="pagosEstadoFiltro" aria-label="Filtrar por estado del pago"><option value="todos">Todos los estados</option><option value="Pendiente">Pendiente</option><option value="Parcial">Parcial</option><option value="Pagado">Pagado</option></select>
-      <label class="pagos-filtro-vencidas"><input type="checkbox" id="pagosVencidasFiltro"> Solo vencidas</label>
-      <button class="btn-cancel" id="pagosLimpiarFiltros" type="button"><i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros</button>
+      <select class="filter-select" id="pagosEstadoFiltro" aria-label="Filtrar por estado del pago"><option value="todos">Todos los estados</option><option value="Pendiente">Pendientes</option><option value="Parcial">Con abonos parciales</option><option value="Pagado">Pagadas</option><option value="vencidas">Vencidas</option></select>
+      <button class="btn-cancel" id="pagosLimpiarFiltros" type="button" hidden><i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros</button>
     </form>
     <div id="pagosResultados" aria-live="polite"></div>
     <div class="compra-totals pagos-paginacion" id="pagosPaginacion" hidden><button class="btn-cancel" id="pagosAnterior" type="button">Anterior</button><span class="text-sm" id="pagosPagina"></span><button class="btn-cancel" id="pagosSiguiente" type="button">Siguiente</button></div>
@@ -58,10 +57,10 @@
             <div><label class="form-label-custom" for="pagosCorreccionMotivo">Motivo de la corrección</label><textarea class="input-custom" id="pagosCorreccionMotivo" maxlength="500" rows="2" required></textarea></div>
             <p class="pagos-saldo-estimado">Saldo estimado: <strong id="pagosCorreccionSaldo">—</strong></p>
           </form>
-          <form id="pagosAbonoForm" class="pagos-form" hidden>
+          <form id="pagosAbonoForm" class="pagos-form" novalidate hidden>
             <dl class="pagos-importes pagos-resumen-formulario" id="pagosAbonoResumen"></dl>
             <div><label class="form-label-custom" for="pagosAbonoMonto">Importe (S/)</label><input class="input-custom" id="pagosAbonoMonto" inputmode="decimal" type="text" placeholder="0.00" required aria-describedby="err-pagosAbonoMonto"><p class="field-error" id="err-pagosAbonoMonto" aria-live="polite"></p></div>
-            <div class="pagos-form-fila"><div><label class="form-label-custom" for="pagosAbonoMetodo">Método</label><select class="input-custom" id="pagosAbonoMetodo" required><option value="">Seleccionar</option><option>Yape</option><option>Transferencia</option></select></div></div>
+            <div class="pagos-form-fila"><div><label class="form-label-custom" for="pagosAbonoMetodo">Método</label><select class="input-custom" id="pagosAbonoMetodo" required><option value="">Seleccionar</option><option>Yape</option><option>Transferencia</option></select><p class="field-error" id="err-pagosAbonoMetodo" aria-live="polite"></p></div><div><label class="form-label-custom" for="pagosAbonoOperacion">N.° de operación o referencia <span class="text-muted">(opcional)</span></label><input class="input-custom" id="pagosAbonoOperacion" type="text" maxlength="100" autocomplete="off"></div></div>
 
             <p class="pagos-saldo-estimado">Nuevo saldo estimado: <strong id="pagosAbonoEstimado">&#8212;</strong></p>
           </form>

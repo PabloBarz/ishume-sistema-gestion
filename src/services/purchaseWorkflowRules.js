@@ -1,3 +1,5 @@
+import { fechaManualAIso } from "../../public/js/shared/fechaManual.js";
+
 const payableOrderStates = new Set([
   "Aprobada",
   "Parcialmente recibida",
@@ -124,6 +126,42 @@ export function normalizeSupplierResponseDate(value, dispatchDate) {
       { status: 400 },
     );
   return response;
+}
+
+// Registro único de la cotización (Compras simplificado). En ISHUME el importe que envía el
+// proveedor ya es el acordado: se guarda una sola vez como importe cotizado y acordado.
+// Las fechas llegan escritas como DD/MM/AAAA y se guardan como AAAA-MM-DD. Los datos del
+// primer lote que exige la aprobación salen de la fecha límite de entrega y del total de unidades.
+// Reutiliza normalizePurchaseConfiguration para no duplicar las reglas de la compra.
+export function normalizeQuoteRegistration(input = {}, totalUnits) {
+  const error = (message) => Object.assign(new Error(message), { status: 400 });
+  const fecha = (valor, etiqueta, opcional = false) => {
+    if (valor == null || String(valor).trim() === "") {
+      if (opcional) return null;
+      throw error(`Indica la ${etiqueta}.`);
+    }
+    const iso = fechaManualAIso(valor);
+    if (!iso) throw error(`La ${etiqueta} debe escribirse como DD/MM/AAAA y ser una fecha válida.`);
+    if (iso < todayLima()) throw error(`La ${etiqueta} no puede ser anterior a hoy.`);
+    return iso;
+  };
+  // La fecha límite de pago es opcional y nunca se deriva de la entrega: si no llega queda null
+  // y registrarCotizacion conserva el valor que ya tuviera la solicitud (o la deja sin definir).
+  const fecha_limite_pago = fecha(input.fecha_limite_pago, "fecha límite de pago", true);
+  const fecha_entrega = fecha(input.fecha_entrega, "fecha límite de entrega");
+  const documento = typeof input.numero_documento === "string" ? input.numero_documento.trim() : "";
+  if (input.numero_documento != null && typeof input.numero_documento !== "string") throw error("El número de documento no es válido.");
+  if (documento.length > 100 || /[\x00-\x1f]/.test(documento)) throw error("El número de documento admite hasta 100 caracteres.");
+  if (input.observaciones != null && typeof input.observaciones !== "string") throw error("Las observaciones no son válidas.");
+  const config = normalizePurchaseConfiguration({
+    importe_acordado: input.importe_acordado,
+    adelanto_acordado: "0",
+    cantidad_primer_lote: totalUnits,
+    fecha_primer_lote: fecha_entrega,
+    fecha_limite_pago,
+    observaciones_compra: input.observaciones,
+  }, totalUnits);
+  return { ...config, fecha_entrega, numero_documento: documento || null };
 }
 
 export function normalizePurchaseConfiguration(input = {}, totalUnits) {

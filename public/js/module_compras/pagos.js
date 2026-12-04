@@ -113,7 +113,13 @@ export async function init() {
       '<button class="btn-icon-outline" type="button" data-requires-permission="'+(accion==='abono'?'pagos.registrar_abono':'pagos.consultar')+'" data-pago-accion="'+accion+'" title="'+nombre+'" aria-label="'+nombre+'" '+(accion==='abono'&&(!cotizada||pagada)?'disabled':'')+'><i class="bi bi-'+icono+'" aria-hidden="true"></i></button>'
     ).join('');
   }
-  const filtrosPagoActivos = () => ({ estado: el('pagosEstadoFiltro').value, vencidas: el('pagosVencidasFiltro').checked });
+  // Un solo selector: «Vencidas» equivale a vencidas=1 (solo compras con fecha límite de pago guardada y saldo).
+  const filtrosPagoActivos = () => {
+    const valor = el('pagosEstadoFiltro').value;
+    return valor === 'vencidas' ? { estado: 'todos', vencidas: true } : { estado: valor, vencidas: false };
+  };
+  // «Limpiar filtros» solo aparece cuando hay búsqueda o un estado elegido.
+  const actualizarLimpiarPagos = () => { el('pagosLimpiarFiltros').hidden = !el('pagosBusqueda').value.trim() && el('pagosEstadoFiltro').value === 'todos'; };
   async function cargarGeneral(pagina = 1) {
     const turno = ++versionGeneral;
     el('pagosReintentar').hidden = true;
@@ -130,7 +136,7 @@ export async function init() {
       if (!activo || !root.isConnected || turno !== versionGeneral) return;
       // El servidor ajusta a la última página existente si la pedida quedó fuera del resultado filtrado.
       if (!Array.isArray(data.ordenes) || !Number.isInteger(data.pagina) || data.pagina < 1 || data.pagina > pagina || typeof data.economia_disponible!=='boolean') throw new Error('No se pudo leer el listado de órdenes.');
-      el('pagosEstadoFiltro').disabled = el('pagosVencidasFiltro').disabled = !data.economia_disponible;
+      el('pagosEstadoFiltro').disabled = !data.economia_disponible;
       permitirEdicion=data.permisos?.editar_cotizacion===true;
       el('pagosAviso').hidden=data.economia_disponible;
       const filas = data.ordenes.filter(esMasiva);
@@ -147,7 +153,7 @@ export async function init() {
       }).join('');
       el('pagosResultados').querySelectorAll('[data-pago-proveedor]').forEach(grupo=>grupo.querySelector('summary').addEventListener('click',()=>{if(!el('pagosBusqueda').value.trim())gruposAbiertos.set(Number(grupo.dataset.pagoProveedor),!grupo.open);}));
       }else{
-        el('pagosResultados').innerHTML=filas.length?'<div class="card-panel table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Orden / Proveedor</th><th scope="col">Total</th><th scope="col">Fecha límite</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+filas.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><strong class="cell-primary">'+esc(o.codigo)+'</strong><span class="cell-secondary">'+esc(o.proveedor)+'</span>'+(o.importe==null?'<span class="cell-secondary">Sin cotización</span>':'')+'</td><td>'+moneda(o.importe)+'</td><td>'+fechaLimiteMostrar(o.fecha_limite_pago)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div>':'';
+        el('pagosResultados').innerHTML=filas.length?'<div class="card-panel table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Proveedor / Orden</th><th scope="col">Total</th><th scope="col">Fecha límite</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+filas.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><div class="pagos-proveedor-celda"><span class="proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><div><strong class="cell-primary">'+esc(o.proveedor)+'</strong><span class="cell-secondary">'+esc(o.codigo)+(o.importe==null?' · Sin cotización':'')+'</span></div></div></td><td>'+moneda(o.importe)+'</td><td>'+fechaLimiteMostrar(o.fecha_limite_pago)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div>':'';
       }
       paginaGeneral = data.pagina; hayMasGeneral = data.hayMas;
       el('pagosPaginacion').hidden = paginaGeneral === 1 && !hayMasGeneral;
@@ -273,11 +279,11 @@ export async function init() {
   el('pagosBuscador').addEventListener('submit', event => { event.preventDefault(); clearTimeout(temporizadorBusqueda); void cargarGeneral(); });
   // Cambiar o limpiar filtros vuelve a la página 1: la actual puede no existir en el nuevo resultado.
   const recargarFiltros = () => { clearTimeout(temporizadorBusqueda); void cargarGeneral(1); };
-  el('pagosEstadoFiltro').addEventListener('change', recargarFiltros);
-  el('pagosVencidasFiltro').addEventListener('change', recargarFiltros);
+  el('pagosEstadoFiltro').addEventListener('change', () => { actualizarLimpiarPagos(); recargarFiltros(); });
+  el('pagosBusqueda').addEventListener('input', actualizarLimpiarPagos);
   el('pagosLimpiarFiltros').addEventListener('click', () => {
-    el('pagosBusqueda').value = ''; el('pagosEstadoFiltro').value = 'todos'; el('pagosVencidasFiltro').checked = false;
-    recargarFiltros(); el('pagosBusqueda').focus();
+    el('pagosBusqueda').value = ''; el('pagosEstadoFiltro').value = 'todos';
+    actualizarLimpiarPagos(); recargarFiltros(); el('pagosBusqueda').focus();
   });
   el('pagosAnterior').addEventListener('click', () => { if (paginaGeneral > 1) void cargarGeneral(paginaGeneral-1); });
   el('pagosSiguiente').addEventListener('click', () => { if (hayMasGeneral) void cargarGeneral(paginaGeneral+1); });
@@ -409,7 +415,7 @@ export async function init() {
       else if(accion==='abono'){el('pagosProductosTitulo').textContent='Registrar abono';
         el('pagosProveedorNombre').textContent=data.codigo+' \u00b7 '+data.proveedor;
         el('pagosAbonoResumen').innerHTML='<div><dt>Total acordado</dt><dd>'+moneda(data.importe)+'</dd></div><div><dt>Abonado acumulado</dt><dd>'+moneda(data.abonado)+'</dd></div><div><dt>Saldo actual</dt><dd>'+moneda(data.saldo)+'</dd></div>';
-        claveAbono=crypto.randomUUID();el('pagosAbonoForm').reset();clearErrors(['pagosAbonoMonto']);vistaPago('abono');actualizarSaldoEstimado();}
+        claveAbono=crypto.randomUUID();el('pagosAbonoForm').reset();clearErrors(['pagosAbonoMonto','pagosAbonoMetodo']);vistaPago('abono');actualizarSaldoEstimado();}
       else if(accion==='editar')prepararDocumento();
       else if(accion==='historial')mostrarHistorial();
       else presentarEconomia(data);
@@ -424,15 +430,17 @@ export async function init() {
     el('pagosAbonoEstimado').textContent=moneda(monto===null||saldo===null||monto>saldo?null:(saldo-monto)/100);
   }
   el('pagosAbonoMonto').addEventListener('input',()=>{clearErrors(['pagosAbonoMonto']);actualizarSaldoEstimado();});
+  // Igual que el importe: al elegir un método válido se quita el error del campo.
+  el('pagosAbonoMetodo').addEventListener('change',()=>{if(metodosPago.includes(el('pagosAbonoMetodo').value))clearErrors(['pagosAbonoMetodo']);});
   el('pagosAbonoForm').addEventListener('submit',async event=>{
     event.preventDefault();if(guardando||!economiaActual?.documento)return;
-    clearErrors(['pagosAbonoMonto']);
+    clearErrors(['pagosAbonoMonto','pagosAbonoMetodo']);
     const monto=centimos(el('pagosAbonoMonto').value);
     if(monto===null||monto>centimos(String(economiaActual.saldo),true)){el('pagosModalEstado').textContent='Ingresa un abono positivo que no supere el saldo.';setError('pagosAbonoMonto','err-pagosAbonoMonto',el('pagosModalEstado').textContent);showToast(el('pagosModalEstado').textContent,'warning');return;}
-    if(!metodosPago.includes(el('pagosAbonoMetodo').value)){el('pagosModalEstado').textContent='Selecciona el m\u00e9todo del abono.';return;}
+    if(!metodosPago.includes(el('pagosAbonoMetodo').value)){el('pagosModalEstado').textContent='Selecciona el m\u00e9todo del abono.';setError('pagosAbonoMetodo','err-pagosAbonoMetodo',el('pagosModalEstado').textContent);el('pagosAbonoMetodo').focus();showToast(el('pagosModalEstado').textContent,'warning');return;}
     ocupacion(true);el('pagosModalEstado').textContent='Registrando abono…';
     try{
-      const {data}=await http('/api/pagos/ordenes/'+orden.id_solicitud+'/abonos','POST',{clave_operacion:claveAbono,monto:(monto/100).toFixed(2),metodo_pago:el('pagosAbonoMetodo').value});
+      const {data}=await http('/api/pagos/ordenes/'+orden.id_solicitud+'/abonos','POST',{clave_operacion:claveAbono,monto:(monto/100).toFixed(2),metodo_pago:el('pagosAbonoMetodo').value,numero_operacion:el('pagosAbonoOperacion').value.trim()});
       if(!activo||!root.isConnected)return;economiaActual=data;
       ocupacion(false);cerrarDetalle();await cargarGeneral(paginaGeneral);showToast('Abono registrado','success');
     }catch(e){if(activo){el('pagosModalEstado').textContent=e.message;showToast(e.message,'error');}}finally{if(activo)ocupacion(false);}
@@ -518,7 +526,7 @@ export async function init() {
     }
   });
   el('pagosBusqueda').addEventListener('input',()=>{localizacionActiva=false;});
-  for(const id of ['pagosEstadoFiltro','pagosVencidasFiltro','pagosLimpiarFiltros'])el(id).addEventListener(id==='pagosLimpiarFiltros'?'click':'change',()=>{localizacionActiva=false;});
+  for(const id of ['pagosEstadoFiltro','pagosLimpiarFiltros'])el(id).addEventListener(id==='pagosLimpiarFiltros'?'click':'change',()=>{localizacionActiva=false;});
   el('pagosAnterior').addEventListener('click',()=>{localizacionActiva=false;});
   el('pagosSiguiente').addEventListener('click',()=>{localizacionActiva=false;});
   el('pagosGeneral').hidden = !modoGeneral;
@@ -545,7 +553,7 @@ export async function init() {
       const grupo=fila.closest('details');if(grupo)grupo.open=true;
       fila.classList.add('pago-localizado');fila.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
       setTimeout(()=>fila.classList.remove('pago-localizado'),4000);
-    }catch(e){if(activo&&localizacionActiva)estado('Orden no encontrada.');}
+    }catch(e){if(activo&&localizacionActiva)estado(e.status===409?'Esta compra todavía no admite abonos. '+e.message+' Registra la cotización y aprueba la orden en Compras › Órdenes generadas.':'Orden no encontrada.');}
   }
 
 }

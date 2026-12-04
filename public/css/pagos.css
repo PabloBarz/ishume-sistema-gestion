@@ -29,31 +29,36 @@ body:has(#pagosProductos.open) { overflow: hidden; }
   #pagos .pagos-form > button { width: 100%; white-space: normal; height: auto; min-height: 42px; }
 }
 /* Búsqueda y filtros del listado general en una sola fila compacta. */
-#pagos .pagos-general-busqueda { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(170px, 210px) auto auto; align-items: center; gap: 10px; margin: 0 0 16px; }
-#pagos .pagos-general-busqueda .search-input-wrap, #pagos .pagos-general-busqueda .filter-select { width: 100%; min-width: 0; }
-#pagos .pagos-filtro-vencidas { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; color: var(--text); cursor: pointer; white-space: nowrap; }
-#pagos .pagos-filtro-vencidas input { margin: 0; accent-color: var(--primary); }
-#pagos .pagos-filtro-vencidas:has(input:checked) { border-color: var(--primary); background: var(--primary-light); }
-#pagos .pagos-filtro-vencidas:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
-#pagos .pagos-filtro-vencidas:has(input:disabled), #pagos .pagos-general-busqueda .filter-select:disabled { opacity: .6; cursor: not-allowed; }
+#pagos .pagos-general-busqueda { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; }
+#pagos .pagos-general-busqueda .search-input-wrap { flex: 999 1 260px; min-width: 0; }
+#pagos .pagos-general-busqueda .filter-select { flex: 1 1 200px; max-width: 240px; min-width: 0; }
+#pagos .pagos-general-busqueda .filter-select:disabled { opacity: .6; cursor: not-allowed; }
+#pagos .pagos-general-busqueda [hidden] { display: none; }
 #pagos .pagos-general-busqueda .btn-cancel { white-space: nowrap; }
-@media(max-width:900px) {
-  #pagos .pagos-general-busqueda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #pagos .pagos-general-busqueda .search-input-wrap { grid-column: 1 / -1; }
-}
+
 #pagos .pagos-limitacion { font-size: 12px; color: var(--text-muted); margin: 0 0 14px; }
 #pagos .pagos-grupo { margin-top: 18px; }
 #pagos .pagos-grupo .panel-header { gap: 12px; flex-wrap: wrap; }
 #pagos .pagos-grupo .panel-title { font-size: 15px; }
 #pagos .pagos-lista th, #pagos .pagos-lista td { padding: 11px 14px; font-size: 13px; }
+/* Proveedor con icono de tienda (fondo lila) y el código de la orden consolidada debajo. */
+#pagos .pagos-proveedor-celda { display: flex; align-items: center; gap: 10px; min-width: 180px; }
+#pagos .pagos-proveedor-celda > div { min-width: 0; }
+#pagos .pagos-proveedor-celda .cell-primary { display: block; font-weight: 700; overflow-wrap: anywhere; }
+#pagos .pagos-proveedor-celda .cell-secondary { display: block; margin-top: 2px; font-size: 12px; }
+#pagos .pagos-lista td { vertical-align: middle; }
+#pagos .pagos-lista td:nth-child(n+2):nth-child(-n+5) { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #pagos .pagos-lista th { text-transform: none; letter-spacing: normal; }
-#pagos .pagos-lista th:nth-child(n+2):nth-child(-n+4), #pagos .pagos-lista td:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+/* Importes a la derecha (Total, Abonado, Saldo); la fecha límite centrada. */
+#pagos .pagos-lista :is(th,td):is(:nth-child(2),:nth-child(4),:nth-child(5)) { text-align: right; }
+#pagos .pagos-lista :is(th,td):nth-child(3) { text-align: center; }
+#pagos .pagos-lista :is(th,td):first-child { text-align: left; }
 #pagos .pagos-volver { display: inline-block; margin: 0 0 16px; }
 #pagos .pagos-volver[hidden] { display: none; }
 #pagos .pagos-paginacion { margin-top: 16px; gap: 12px; }
 #pagos .pagos-adjuntar { display: inline-flex; align-items: center; cursor: pointer; margin-bottom: 6px; }
 #pagos #pagosArchivoAyuda { display: block; }
-@media(max-width:600px) { #pagos .pagos-general-busqueda { grid-template-columns: 1fr; } #pagos .pagos-general-busqueda .search-input-wrap { grid-column: auto; } }
+@media(max-width:600px) { #pagos .pagos-general-busqueda .filter-select { max-width: none; } }
 #pagos .pagos-lista th:last-child, #pagos .pagos-lista td:last-child { width: 128px; text-align: center; }
 #pagosProductos .pagos-detalle { margin: 0; }
 #pagosProductos .pagos-documento, #pagosProductos .pagos-economia { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }

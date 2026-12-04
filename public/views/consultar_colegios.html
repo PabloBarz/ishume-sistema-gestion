@@ -19,4 +19,18 @@
     <nav class="colegios-consulta-paginacion" aria-label="Páginas de contratos"><button class="btn-cancel" id="colegiosConsultaAnterior" type="button" disabled>Anterior</button><span id="colegiosConsultaPagina"></span><button class="btn-cancel" id="colegiosConsultaSiguiente" type="button" disabled>Siguiente</button></nav>
   </section>
   </div>
+  <div class="modal-overlay colegio-detalle-modal" id="colegiosConsultaModal" aria-hidden="true">
+    <section class="modal-panel" aria-labelledby="colegiosConsultaModalTitulo" aria-describedby="colegiosConsultaModalContrato">
+      <header class="modal-header-custom colegio-detalle-encabezado">
+        <span class="colegio-detalle-icono" aria-hidden="true"><i class="bi bi-mortarboard"></i></span>
+        <div class="colegio-detalle-titulo"><h2 class="modal-title-custom" id="colegiosConsultaModalTitulo">Detalle del colegio</h2><p class="modal-subtitle" id="colegiosConsultaModalContrato"></p></div>
+        <button class="btn-modal-close" id="colegiosConsultaModalCerrarIcono" type="button" aria-label="Cerrar ventana"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </header>
+      <div class="modal-body-custom colegio-detalle-cuerpo">
+        <p class="colegio-detalle-estado" id="colegiosConsultaDetalleEstado" role="status" aria-live="polite"></p>
+        <section id="colegiosConsultaDetalle" class="colegios-consulta-detalle" aria-label="Modelos del colegio" hidden></section>
+      </div>
+      <footer class="modal-footer-custom"><button class="btn-cancel" id="colegiosConsultaModalCerrar" type="button">Cerrar</button></footer>
+    </section>
+  </div>
 </section>

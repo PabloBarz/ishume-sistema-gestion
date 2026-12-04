@@ -113,7 +113,7 @@ body:has(#inventoryModal.open) { overflow: hidden; }
 
 
 /* Base visual compartida exclusivamente por los modales de Compras. */
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) {
   background: rgba(17, 24, 39, .4);
   backdrop-filter: none;
 }
@@ -121,7 +121,7 @@ body:has(#inventoryModal.open) { overflow: hidden; }
 /* Los mensajes de validación solo ocupan espacio cuando tienen texto. */
 .compras-modal .field-error:empty { display: none; }
 body:has(.compras-modal.open) { overflow: hidden; }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .modal-panel {
   display: flex;
   flex-direction: column;
   max-width: var(--compras-modal-ancho, 660px);
@@ -133,30 +133,30 @@ body:has(.compras-modal.open) { overflow: hidden; }
   background: white;
   animation: overlayIn .15s ease;
 }
-#compraRevision, #solicitudRevision { --compras-modal-ancho: 560px; }
+#compraRevision, #solicitudRevision, #registrarCotizacionModal { --compras-modal-ancho: 560px; }
 #compraAdicionalAviso .modal-panel { max-width: 460px; }
 #compraAdicionalAviso .modal-body-custom p { margin: 0; line-height: 1.6; color: var(--text); }
 #compraAdicionalAviso .modal-footer-custom { flex-wrap: wrap; }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel > :is(.modal-header-custom, .panel-header) {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .modal-panel > :is(.modal-header-custom, .panel-header) {
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);
   background: white;
   gap: 12px;
   flex-shrink: 0;
 }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel > :is(.modal-header-custom, .panel-header) h2 {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .modal-panel > :is(.modal-header-custom, .panel-header) h2 {
   font-size: 17px;
   line-height: 1.4;
   color: var(--text);
   margin: 0;
 }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel > :is(.panel-body, .modal-body-custom):not(.compra-totals) {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .modal-panel > :is(.panel-body, .modal-body-custom):not(.compra-totals) {
   padding: 16px 20px;
   overflow-y: auto;
   min-height: 0;
   overscroll-behavior: contain;
 }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel > .compra-totals {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .modal-panel > .compra-totals {
   padding: 12px 20px;
   margin: 0;
   border-top: 1px solid var(--border);
@@ -166,7 +166,7 @@ body:has(.compras-modal.open) { overflow: hidden; }
   align-items: center;
   flex-wrap: wrap;
 }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) :is(.btn-cancel, .btn-primary-action) {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) :is(.btn-cancel, .btn-primary-action) {
   min-height: 40px;
   height: auto;
   padding: 9px 14px;
@@ -174,7 +174,7 @@ body:has(.compras-modal.open) { overflow: hidden; }
   line-height: 1.4;
   white-space: normal;
 }
-.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .solicitud-revision-resumen {
+.compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .solicitud-revision-resumen {
   padding: 0 0 14px;
   border: 0;
   border-radius: 0;
@@ -188,6 +188,6 @@ body:has(.compras-modal.open) { overflow: hidden; }
 .compras-modal .compras-tabla-grupo th { padding-top: 13px; font-weight: 600; color: var(--text); background: #fafafa; text-transform: none; letter-spacing: normal; }
 .compras-modal .compras-tabla-grupo span { display: block; font-size: 12px; font-weight: 400; color: var(--text-muted); margin-top: 3px; }
 @media (max-width: 480px) {
-  .compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel > :is(.panel-body, .modal-body-custom, .modal-header-custom):not(.compra-totals) { padding: 12px; }
+  .compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos, #registrarCotizacionModal) .modal-panel > :is(.panel-body, .modal-body-custom, .modal-header-custom):not(.compra-totals) { padding: 12px; }
   .compras-modal .compras-tabla :is(th, td) { padding-inline: 8px; }
 }

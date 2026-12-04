@@ -285,35 +285,50 @@ section:has(> #compraRevision:not([hidden])) #ordenPaso { margin-top: 8px; max-w
 .panel-stack[hidden] { display: none; }
 .ordenes-tarjetas { display: grid; gap: 16px; }
 /* Historial de órdenes: agrupación visual de los resultados de la página. */
-#ordenesGuardadas .ordenes-generadas-grupos { display: grid; gap: 18px; }
+/* Icono de proveedor (tienda sobre fondo lila suave), el mismo aspecto que en Recepciones. */
+.proveedor-icono { display: inline-grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--primary-light); color: var(--primary); font-size: 15px; }
+#ordenesGuardadas .ordenes-generadas-grupos { display: grid; gap: 16px; }
 #ordenesGuardadas .ordenes-generadas-proveedor { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: white; overflow: hidden; }
-#ordenesGuardadas .ordenes-generadas-encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 14px 16px; border-bottom: 1px solid var(--border); background: #faf9fc; }
-#ordenesGuardadas .ordenes-generadas-encabezado h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
-#ordenesGuardadas .ordenes-generadas-encabezado p { margin: 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-#ordenesGuardadas .ordenes-generadas-encabezado strong { color: var(--text); }
+#ordenesGuardadas .ordenes-generadas-encabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+#ordenesGuardadas .ordenes-generadas-identidad { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#ordenesGuardadas .ordenes-generadas-encabezado h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+#ordenesGuardadas .ordenes-generadas-encabezado p { margin: 0; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 #ordenesGuardadas .ordenes-generadas-lista { list-style: none; margin: 0; padding: 0; }
-#ordenesGuardadas .orden-generada-fila { display: grid; grid-template-columns: minmax(180px,1fr) auto minmax(0,auto); align-items: center; gap: 12px 24px; padding: 16px 18px; }
+/* Fila compacta: identidad a la izquierda; unidades y acciones a la derecha. */
+#ordenesGuardadas .orden-generada-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 16px; }
 #ordenesGuardadas .orden-generada-fila:hover { background: #fcfcfe; }
 #ordenesGuardadas .orden-generada-fila + .orden-generada-fila { border-top: 1px solid var(--border); }
-#ordenesGuardadas .orden-generada-identidad { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
-#ordenesGuardadas .orden-generada-identidad strong { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
-/* Estados de la solicitud y sus órdenes en una sola fila, debajo del código. */
-#ordenesGuardadas .orden-generada-estados { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-#ordenesGuardadas .orden-generada-identidad > span { color: var(--text-muted); font-size: 12px; }
-#ordenesGuardadas .orden-generada-unidades { font-size: 14px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#ordenesGuardadas .orden-generada-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-/* Todas las acciones de la fila comparten altura y tamaño de texto. */
-#ordenesGuardadas .orden-generada-acciones > :is(a,button) { display: inline-flex; align-items: center; justify-content: center; width: auto; height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; text-decoration: none; }
-#ordenesGuardadas .orden-generada-acciones > .btn-icon-outline { width: 34px; padding: 0; flex: 0 0 34px; }
-#ordenesGuardadas .orden-cotizacion-respuesta { grid-column: 1 / -1; margin: 0; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-#ordenesGuardadas .orden-cotizacion-respuesta + .orden-cotizacion-respuesta { margin-top: -6px; }
-@media (max-width: 1100px) {
-  #ordenesGuardadas .orden-generada-fila { grid-template-columns: minmax(140px,1fr) auto; gap: 10px 16px; }
-  #ordenesGuardadas .orden-generada-acciones { grid-column: 1 / -1; justify-content: flex-start; }
+#ordenesGuardadas .orden-generada-identidad { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+#ordenesGuardadas .orden-generada-codigo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#ordenesGuardadas .orden-generada-codigo strong { font-size: 13px; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-generada-codigo .badge { padding: 2px 8px; font-size: 11px; font-weight: 600; }
+#ordenesGuardadas .orden-generada-fecha { color: var(--text-muted); font-size: 12px; }
+#ordenesGuardadas .orden-generada-lado { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; flex: 0 1 auto; min-width: 0; }
+#ordenesGuardadas .orden-generada-unidades { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .orden-generada-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+/* Todas las acciones de la fila comparten altura; las secundarias son blancas con borde gris claro. */
+#ordenesGuardadas .orden-generada-acciones > :is(a,button) { display: inline-flex; align-items: center; justify-content: center; width: auto; height: 32px; padding: 0 12px; font-size: 13px; white-space: nowrap; text-decoration: none; }
+#ordenesGuardadas .orden-generada-acciones > .btn-cancel { background: white; color: var(--text); border-color: var(--border); }
+#ordenesGuardadas .orden-generada-acciones > .btn-cancel:hover { background: var(--surface-2); }
+/* PDF de cada orden interna dentro del modal compartido («Ver orden para enviar» y «Detalle»). */
+#ordenesGuardadas .orden-envio-pasos { margin-top: 18px; }
+#ordenesGuardadas .orden-envio-pasos h4, #ordenesGuardadas .orden-consulta-cotizacion h4 { margin: 0 0 8px; font-size: 14px; }
+#ordenesGuardadas .orden-consulta-cotizacion { margin: 0 0 16px; }
+#ordenesGuardadas .orden-consulta-cotizacion p { margin: 0 0 4px; font-size: 13px; }
+#ordenesGuardadas .orden-envio-pdfs { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+#ordenesGuardadas .orden-envio-pdfs li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+#ordenesGuardadas .orden-envio-pdf-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+#ordenesGuardadas .orden-envio-pdf-acciones > :is(a,button) { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; font-size: 13px; text-decoration: none; }
+#registrarCotizacionModal .cotizacion-unica { display: grid; gap: 14px; }
+#registrarCotizacionModal .cotizacion-unica .field-error { margin: 4px 0 0; }
+@media (max-width: 640px) {
+  #ordenesGuardadas .orden-generada-fila { padding: 12px; }
+  #ordenesGuardadas .orden-generada-lado { flex: 1 1 100%; justify-content: space-between; }
+  #ordenesGuardadas .orden-generada-acciones { justify-content: flex-start; }
 }
-@media (max-width: 480px) {
-  #ordenesGuardadas .orden-generada-fila { padding: 14px 12px; }
-  #ordenesGuardadas .orden-generada-acciones > :is(a,button):not(.btn-icon-outline) { flex: 1 1 auto; }
+@media (max-width: 420px) {
+  #ordenesGuardadas .orden-generada-acciones { flex: 1 1 100%; }
+  #ordenesGuardadas .orden-generada-acciones > :is(a,button) { flex: 1 1 auto; }
 }
 /* Las vistas heredan el ancho del contenedor global .page-wrapper. */
 .preparar-pedidos #ordenEditor .colegio-buscador-campo { max-width: none; }
@@ -343,11 +358,11 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
    a la línea siguiente a todo el ancho (depende del espacio real, sin puntos de corte). */
 #ordenesGuardadas #ordenesBuscador { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; }
 #ordenesGuardadas #ordenesBuscador > div:first-child { flex: 999 1 300px; min-width: 0; }
-#ordenesGuardadas .ordenes-filtros-estado { display: flex; flex: 1 1 390px; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+#ordenesGuardadas .ordenes-filtros-estado { flex: 1 1 220px; min-width: 0; }
 #ordenesGuardadas .ordenes-filtros-estado[hidden] { display: none; }
-#ordenesGuardadas .ordenes-filtros-estado > div { flex: 1 1 220px; min-width: 0; }
 #ordenesGuardadas .ordenes-filtros-estado select { width: 100%; }
 #ordenesGuardadas .ordenes-limpiar-filtros { flex: 0 0 auto; white-space: nowrap; }
+#ordenesGuardadas .ordenes-limpiar-filtros[hidden] { display: none; }
 #ordenesGuardadas #ordenesBuscador > button { flex-shrink: 0; }
 #ordenesGuardadas #ordenConsultada { padding-top: 8px; }
 #ordenesGuardadas .orden-tarjeta[data-grupo] { padding: 16px 18px; }
@@ -412,9 +427,8 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 .solicitud-pedido input { accent-color: var(--primary); flex-shrink: 0; }
 .solicitud-pedido > strong { text-align: right; }
 #ordenesGuardadas .ordenes-buscador { padding-block: 16px; }
-#ordenesGuardadas .ordenes-buscador-campo input { padding-right: 44px; }
-#ordenesGuardadas #ordenesLimpiar { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border: 0; }
-#ordenesGuardadas #ordenesLimpiar[hidden] { display: none; }
+/* Un solo control para limpiar: «Limpiar filtros» (sin la x nativa del campo de búsqueda). */
+#ordenesGuardadas #ordenesFiltro::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 #ordenesGuardadas #ordenesFiltro::-webkit-search-cancel-button { -webkit-appearance: none; }
 #ordenesGuardadas .pedido-eleccion { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
 #ordenesGuardadas .pedido-eleccion > span { min-width: 0; overflow-wrap: anywhere; }
@@ -913,26 +927,26 @@ body.image-lightbox-open { overflow: hidden; }
 .inventario-demo-etiqueta { display: block; font-size: 10px; line-height: 1.4; margin-top: 3px; font-weight: 400; }
 
 /* Estructura comun de consultas y confirmacion de Ordenes guardadas. */
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) { --compras-modal-ancho: 660px; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-datos { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 24px; margin: 0 0 18px; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-datos dt,
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-etiqueta { font-size: 12px; color: var(--text-muted); }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-datos dd { margin: 3px 0 0; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-pedidos { margin-bottom: 16px; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-codigos { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; padding: 0; margin: 6px 0 0; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-codigos li { padding: 3px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; max-width: 100%; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla { width: 100%; min-width: 0; table-layout: fixed; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla :is(th,td) { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla th { background: #f8f9fb; text-transform: none; letter-spacing: normal; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla :is(th,td):first-child { text-align: left; overflow-wrap: anywhere; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla :is(th,td):last-child { width: 110px; box-sizing: border-box; text-align: right; white-space: nowrap; overflow-wrap: normal; word-break: normal; font-variant-numeric: tabular-nums; }
-#ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-total { margin: 16px 0 0; text-align: right; font-size: 13px; color: var(--text); }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) { --compras-modal-ancho: 660px; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-datos { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 24px; margin: 0 0 18px; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-datos dt,
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-etiqueta { font-size: 12px; color: var(--text-muted); }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-datos dd { margin: 3px 0 0; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-pedidos { margin-bottom: 16px; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-codigos { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; padding: 0; margin: 6px 0 0; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-codigos li { padding: 3px 7px; border: 1px solid var(--border); border-radius: 4px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; max-width: 100%; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla { width: 100%; min-width: 0; table-layout: fixed; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td) { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.5; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla th { background: #f8f9fb; text-transform: none; letter-spacing: normal; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td):first-child { text-align: left; overflow-wrap: anywhere; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td):last-child { width: 110px; box-sizing: border-box; text-align: right; white-space: nowrap; overflow-wrap: normal; word-break: normal; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-total { margin: 16px 0 0; text-align: right; font-size: 13px; color: var(--text); }
 #ordenesGuardadas #solicitudConfirmar { margin-left: auto; }
 #ordenesGuardadas #pedidoVistaCerrar { margin-left: auto; }
 @media(max-width:480px) {
-  #ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .orden-consulta-datos { gap: 10px 14px; }
-  #ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla :is(th,td) { padding-inline: 8px; }
-  #ordenesGuardadas :is(#pedidoVista,#solicitudRevision) .solicitud-tabla :is(th,td):last-child { width: 96px; }
+  #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-datos { gap: 10px 14px; }
+  #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td) { padding-inline: 8px; }
+  #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td):last-child { width: 96px; }
 }
 
 /* Consulta de compras por contrato/colegio: exclusivamente de lectura. */
@@ -948,25 +962,6 @@ body.image-lightbox-open { overflow: hidden; }
 #consultarColegios #colegiosConsultaEstado:empty { display: none; }
 #consultarColegios .colegio-resultados { border-color: #e2e6ec; border-radius: 7px; }
 #consultarColegios .colegio-buscador-campo, #consultarColegios .colegio-resultados { max-width: none; }
-#consultarColegios .card-panel.colegios-consulta-detalle { margin-top: 20px; background: white; border: 1px solid #e2e6ec; border-radius: 10px; box-shadow: none; overflow: hidden; }
-#consultarColegios .colegios-consulta-detalle .panel-title { overflow-wrap: anywhere; font-size: 18px; line-height: 1.35; font-weight: 600; letter-spacing: normal; }
-#consultarColegios .colegios-consulta-detalle .panel-body p { margin: 7px 0 0; }
-#consultarColegios .colegio-consulta-cabecera { margin: 0; padding: 16px 20px; border-bottom: 1px solid #e9edf2; }
-#consultarColegios .colegio-consulta-identidad { flex: 1 1 260px; }
-#consultarColegios .colegio-consulta-identidad { min-width: 0; }
-#consultarColegios .colegio-consulta-identidad > p { margin: 5px 0 0; font-size: 12px; color: #6b7280; line-height: 1.6; }
-#consultarColegios .colegio-consulta-modelos { padding: 0; }
-#consultarColegios .colegio-categoria-tabla { width: 100%; table-layout: fixed; min-width: 560px; }
-#consultarColegios .colegio-categoria-tabla :is(th,td) { padding: 11px 16px; vertical-align: middle; border-bottom: 1px solid #e9edf2; font-size: 13px; line-height: 1.5; }
-#consultarColegios .colegio-categoria-tabla th { background: #f0f2f5; color: #525e6d; font-size: 11px; text-transform: uppercase; letter-spacing: .55px; font-weight: 700; white-space: nowrap; padding-block: 12px; }
-#consultarColegios .colegio-categoria-tabla :is(th,td):first-child { padding-left: 24px; }
-#consultarColegios .colegio-categoria-tabla :is(th,td):last-child { padding-right: 24px; }
-#consultarColegios .colegio-categoria-tabla td { background: #fff; }
-#consultarColegios .colegio-categoria-tabla :is(th,td):first-child { width: 50%; text-align: left; }
-#consultarColegios .colegio-categoria-tabla :is(th,td):nth-child(2),
-#consultarColegios .colegio-categoria-tabla :is(th,td):nth-child(3) { width: 13%; text-align: center; font-variant-numeric: tabular-nums; }
-#consultarColegios .colegio-categoria-tabla :is(th,td):last-child { width: 24%; text-align: right; }
-#consultarColegios .colegio-categoria-tabla tbody tr:last-child td { border-bottom: 0; }
 #consultarColegios .colegios-consulta-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 #consultarColegios .colegios-consulta-filtros button { padding: 7px 12px; border: 1px solid #dfe3ea; border-radius: 6px; background: white; color: #586171; font: inherit; font-size: 12px; cursor: pointer; }
 #consultarColegios .colegios-consulta-filtros button[aria-pressed="true"] { color: #5544a1; background: #f4f2fa; border-color: #c9c1e6; }
@@ -976,11 +971,6 @@ body.image-lightbox-open { overflow: hidden; }
 #consultarColegios .colegios-consulta-listado > .table-scroll > table > thead > tr > th { background: #f6f7f9; color: #626c79; font-size: 11px; }
 #consultarColegios .colegios-consulta-listado > .table-scroll > table > :is(thead,tbody) > tr:not(.colegio-detalle-expandido) > :first-child { width: 45%; }
 #consultarColegios .colegio-lista-contrato { display: block; margin-top: 3px; font-size: 11px; color: #727b88; }
-#consultarColegios .colegio-detalle-expandido > td { background: #fafbfc; }
-#consultarColegios .colegio-detalle-expandido .colegios-consulta-detalle { margin: 0; background: white; border: 0; border-radius: 0; box-shadow: none; }
-#consultarColegios .colegio-detalle-expandido .colegio-consulta-cabecera { padding: 10px 8px; }
-#consultarColegios .colegio-detalle-expandido .panel-title { font-size: 16px; }
-#consultarColegios .colegio-detalle-expandido .table-scroll { overflow: visible; }
 #consultarColegios .colegio-lista-seleccion { display: block; width: auto; padding: 0; border: 0; background: transparent; text-align: left; font: inherit; color: #6555b4; font-size: 12px; white-space: nowrap; cursor: pointer; }
 #consultarColegios .colegio-lista-seleccion:hover { text-decoration: underline; }
 #consultarColegios .colegio-lista-seleccion:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 2px; }
@@ -1003,9 +993,6 @@ body.image-lightbox-open { overflow: hidden; }
 @media(max-width:480px) {
   #consultarColegios .page-title { font-size: 24px; }
   #consultarColegios .colegio-buscador { padding: 18px 16px; }
-  #consultarColegios .colegio-consulta-cabecera { padding: 14px 16px; }
-  #consultarColegios .colegio-consulta-modelos { padding: 0; }
-  #consultarColegios .colegio-categoria-tabla th { padding-inline: 8px; font-size: 10px; letter-spacing: .2px; }
   #consultarColegios .colegio-modelo-estado { padding-inline: 6px; font-size: 10px; }
   #consultarColegios .colegio-consulta-vacio { padding-inline: 16px; }
 }

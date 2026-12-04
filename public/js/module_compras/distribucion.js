@@ -2,6 +2,7 @@ import { http, formatNumber, showToast, setError, clearErrors } from '../utils.j
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { esc, claseEstado } from './ordenesCompraUi.js';
 import { ESTADOS_DISTRIBUCION } from '../shared/distribucionCalculos.js';
+import { rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
 
 // Distribución física: el usuario elige un lote confirmado y reparte sus unidades conformes en el modal
 // compartido (#inventoryModal). Las vistas por orden y por contrato son de consulta.
@@ -12,11 +13,12 @@ const MAX_CANTIDAD = 2147483647;
 const num = value => formatNumber(Number(value) || 0);
 const normalizar = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const clavePar = (idLote, idDistribucion) => `${idLote}:${idDistribucion}`;
-const fechaCorta = value => {
+// Utilidades de presentación (fechas, indicadores, barra y tablas) que también reutiliza Preparación.
+export const fechaCorta = value => {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
 };
-const fechaHora = value => {
+export const fechaHora = value => {
   const raw = String(value || '').replace(' ', 'T');
   const date = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(raw) ? raw : `${raw}-05:00`);
   return Number.isNaN(date.getTime()) ? String(value || '') : new Intl.DateTimeFormat('es-PE', {
@@ -29,16 +31,16 @@ const COLOR_DISTRIBUCION = {
 };
 const badge = (estado, clase = COLOR_DISTRIBUCION[estado] || claseEstado(estado)) => `<span class="badge ${clase}">${esc(estado)}</span>`;
 const contratoEtiqueta = plan => `${plan.colegio || 'Colegio sin nombre'}${plan.id_contrato_api ? ` · Contrato ${plan.id_contrato_api}` : ''}`;
-const kpi = (clase, icono, etiqueta, valor) => `<article class="stat-card stat-card-inline ${clase}"><span class="stat-icon" aria-hidden="true"><i class="bi ${icono}"></i></span><span class="stat-label">${etiqueta}</span><strong>${num(valor)}</strong></article>`;
+export const kpi = (clase, icono, etiqueta, valor) => `<article class="stat-card stat-card-inline ${clase}"><span class="stat-icon" aria-hidden="true"><i class="bi ${icono}"></i></span><span class="stat-label">${etiqueta}</span><strong>${num(valor)}</strong></article>`;
 // Barra de avance compartida (.chart-bar-*), la misma del dashboard.
-const barra = (porcentaje, etiqueta) => `<div class="distribucion-avance"><div class="chart-bar-track" role="progressbar" aria-label="${esc(etiqueta)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${porcentaje}"><div class="chart-bar-fill" style="width:${Math.min(100, porcentaje)}%"></div></div><strong>${porcentaje} %</strong></div>`;
+export const barra = (porcentaje, etiqueta) => `<div class="distribucion-avance"><div class="chart-bar-track" role="progressbar" aria-label="${esc(etiqueta)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${porcentaje}"><div class="chart-bar-fill" style="width:${Math.min(100, porcentaje)}%"></div></div><strong>${porcentaje} %</strong></div>`;
 // En móvil, las tablas .distribucion-tabla-apilable se muestran como tarjetas (patrón compartido con Recepciones):
 // cada celda toma su etiqueta del encabezado de la columna.
-const etiquetar = contenedor => contenedor.querySelectorAll('table.distribucion-tabla-apilable').forEach((t) => {
+export const etiquetar = contenedor => contenedor.querySelectorAll('table.distribucion-tabla-apilable').forEach((t) => {
   const titulos = [...t.querySelectorAll('thead th')].map(th => (th.querySelector('.visually-hidden') ? '' : th.textContent.trim()));
   t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { td.dataset.label = titulos[i] || ''; }));
 });
-const tabla = (columnas, filas, clase = '') => `<table class="table-custom distribucion-tabla ${clase}"><thead><tr>${columnas.map(([texto, num]) => `<th scope="col"${num ? ' class="num"' : ''}>${texto}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table>`;
+export const tabla = (columnas, filas, clase = '') => `<table class="table-custom distribucion-tabla ${clase}"><thead><tr>${columnas.map(([texto, num]) => `<th scope="col"${num ? ' class="num"' : ''}>${texto}</th>`).join('')}</tr></thead><tbody>${filas}</tbody></table>`;
 
 // Campo vacío = 0. Devuelve null si no es un entero no negativo.
 export function leerCantidad(texto) {
@@ -429,7 +431,7 @@ export async function init() {
         visibles.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio)}</span><span class="cell-secondary">${c.id_contrato_api ? `Contrato ${esc(c.id_contrato_api)}` : 'Contrato manual'}${c.fecha_entrega ? ` · Entrega ${esc(fechaCorta(c.fecha_entrega))}` : ''}</span></td>
           <td class="num">${num(c.cantidad_asignada)}</td><td class="num">${num(c.cantidad_distribuida)}</td><td class="num">${num(c.cantidad_pendiente)}</td>
           <td>${barra(c.porcentaje_avance, `Avance de ${c.colegio}`)}</td><td>${estadoContrato(c)}</td>
-          <td class="distribucion-accion"><button class="btn-secondary-action" type="button" data-ver-contrato="${c.id_contrato}">Ver detalle</button></td></tr>`).join(''), 'distribucion-tabla-apilable') : '';
+          <td class="distribucion-accion"><button class="btn-secondary-action" type="button" data-ver-contrato="${c.id_contrato}">Ver detalle</button>${c.cantidad_distribuida > 0 ? ` <a class="btn-secondary-action distribucion-link" href="${rutaPreparacionContrato(c.id_contrato)}">Ver en Preparación</a>` : ''}</td></tr>`).join(''), 'distribucion-tabla-apilable') : '';
       etiquetar(get('[data-tabla-contratos]'));
     };
     const abrirContrato = async (idContrato) => {

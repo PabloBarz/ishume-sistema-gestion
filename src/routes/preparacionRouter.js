@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { preparacionController } from '../controllers/preparacionController.js';
+import { requireAuthentication, requirePermission } from '../services/authRuntime.js';
+import { csrfProtection } from '../middleware/authentication.js';
+
+// Consulta con compras.consultar; registrar avances de preparación con compras.confirmar (mismo permiso que Distribución).
+const router = Router();
+const consultar = [requireAuthentication, requirePermission('compras.consultar')];
+router.get('/contratos', ...consultar, preparacionController.listarContratos);
+router.get('/contratos/:contratoId', ...consultar, preparacionController.obtenerContrato);
+router.post('/contratos/:contratoId/avances', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'),
+  preparacionController.registrarAvance);
+
+export default router;

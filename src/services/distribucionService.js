@@ -385,7 +385,8 @@ async function cargarDetalleOrden(conn, idOrden) {
   return construirDetalleOrden({ cabecera, lineas, distribuciones, lotes, asignaciones });
 }
 
-async function cargarAvance(conn, idContrato = null) {
+// Exportada para Preparación: misma fuente de cantidades distribuidas, sin duplicar cálculos.
+export async function cargarAvance(conn, idContrato = null) {
   const filtroContrato = idContrato == null ? '' : 'WHERE cr.id_contrato=?';
   const [detalles] = await conn.query(`/* distribucion:avance_detalles */
     SELECT cr.id_contrato,cr.id_contrato_api,cr.cliente_colegio AS colegio,DATE_FORMAT(cr.fecha_entrega,'%Y-%m-%d') AS fecha_entrega,

@@ -11,6 +11,15 @@ async function responder(res, action) {
   }
 }
 
+// El archivo viaja como cuerpo binario; los datos del formulario y el nombre, en cabeceras.
+function datosCotizacion(req) {
+  let datos;
+  try{const header=req.get('X-Cotizacion-Datos');if(!header||header.length>8000)throw Error();datos=JSON.parse(decodeURIComponent(header));if(!datos||Array.isArray(datos)||typeof datos!=='object')throw Error();}
+  catch{throw Object.assign(new Error('Los datos de respuesta de cotización son inválidos.'),{status:400});}
+  let nombre='';try{nombre=req.get('X-Cotizacion-Nombre')?decodeURIComponent(req.get('X-Cotizacion-Nombre')):'';}catch{throw Object.assign(new Error('El nombre del archivo de cotización no es válido.'),{status:400});}
+  return {datos,nombre};
+}
+
 export const compraMasivaController = {
   async descargarPdf(req, res) {
     try {
@@ -38,12 +47,14 @@ export const compraMasivaController = {
   confirmarSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.confirmar(req.body)),
   marcarSolicitudEnviada: (req,res) => responder(res,()=>solicitudCotizacionService.marcarEnviada(Number(req.params.solicitudId))),
   responderSolicitud: (req,res) => responder(res,()=>{
-    let datos;
-    try{const header=req.get('X-Cotizacion-Datos');if(!header||header.length>8000)throw Error();datos=JSON.parse(decodeURIComponent(header));if(!datos||Array.isArray(datos)||typeof datos!=='object')throw Error();}
-    catch{throw Object.assign(new Error('Los datos de respuesta de cotización son inválidos.'),{status:400});}
-    let nombre='';try{nombre=req.get('X-Cotizacion-Nombre')?decodeURIComponent(req.get('X-Cotizacion-Nombre')):'';}catch{throw Object.assign(new Error('El nombre del archivo de cotización no es válido.'),{status:400});}
+    const {datos,nombre}=datosCotizacion(req);
     return solicitudCotizacionService.registrarRespuesta(Number(req.params.solicitudId),datos,req.body,req.get('X-Cotizacion-Mime'),nombre);
   }),
+  registrarCotizacion: (req,res) => responder(res,()=>{
+    const {datos,nombre}=datosCotizacion(req);
+    return solicitudCotizacionService.registrarCotizacion(Number(req.params.solicitudId),datos,req.body,req.get('X-Cotizacion-Mime'),nombre);
+  }),
+  aprobarSolicitud: (req,res) => responder(res,()=>compraMasivaService.aprobarSolicitud(Number(req.params.solicitudId))),
   aceptarCotizacion: (req,res) => responder(res,()=>solicitudCotizacionService.aceptarCotizacion(Number(req.params.solicitudId), req.body)),
   async archivoCotizacion(req,res) {
     try{const r=await solicitudCotizacionService.archivoCotizacion(Number(req.params.solicitudId));res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'",'Cross-Origin-Resource-Policy':'same-origin','Content-Disposition':"inline; filename*=UTF-8''"+encodeURIComponent(r.archivo_nombre)}).type(r.archivo_mime).sendFile(r.ruta,e=>{if(e&&!res.headersSent)res.status(404).json({message:'Archivo no disponible.'});});}

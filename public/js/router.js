@@ -51,6 +51,10 @@ const routes = {
     title: 'Avance de distribución por contrato', permission: 'compras.consultar', view: '/views/distribucion.html',
     loadModule: () => import('./module_compras/distribucion.js'),
   },
+  preparacion: {
+    title: 'Preparación por contrato', permission: 'compras.consultar', view: '/views/preparacion.html',
+    loadModule: () => import('./module_compras/preparacion.js'),
+  },
   dashboard: {
     title: 'Dashboard', permission: 'dashboard.consultar',
     view: '/views/dashboard.html',
