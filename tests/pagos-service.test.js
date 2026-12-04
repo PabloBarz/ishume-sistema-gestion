@@ -9,6 +9,8 @@ test('vista general: consulta limitada y saldos desconocidos sin pagos internos'
     llamadas.push({sql,args});
     if(sql.includes('information_schema'))return [[{n:0}]];
     if(sql.startsWith('SELECT s.id_proveedor,COUNT'))return [[{id_proveedor:7,cantidad:21,cotizadas:0,total:null,abonado:null,saldo:null}]];
+    // Conteo previo a paginar: 41 órdenes coincidentes (3 páginas), así la página 2 existe.
+    if(sql.startsWith('SELECT COUNT(*) AS total'))return [[{total:41}]];
     return [Array.from({length:21},(_,i)=>({id_solicitud:30-i,id_proveedor:7,codigo:'OC-MAS-'+(30-i),proveedor:'LíderBook',fecha:'30/10/2026',unidades:'18'}))];
   };
   try {

@@ -3,7 +3,7 @@ import { withModelImageUrl } from './modelImageService.js';
 import { createHash } from 'node:crypto';
 import { pool } from '../config/db.js';
 import { siguienteCodigoMasivo } from './serieOrdenMasivaService.js';
-import { normalizePurchaseConfiguration, normalizeSupplierResponseDate } from './purchaseWorkflowRules.js';
+import { normalizePurchaseConfiguration, normalizeSupplierResponseDate, solicitationFilterSql } from './purchaseWorkflowRules.js';
 import { validarContenidoArchivo, almacenarArchivo, borrarArchivo, comprobarArchivo } from './archivoPagoService.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -202,15 +202,25 @@ export const solicitudCotizacionService = {
     }catch(error){await conn.rollback();if(error.code==='ER_BAD_FIELD_ERROR'&&/ultimo_orden_masiva|prefijo_orden_masiva/.test(error.message))throw fail('Faltan las columnas de numeración en proveedores (prefijo_orden_masiva y ultimo_orden_masiva).',503);if(error.code==='ER_DUP_ENTRY'&&error.message.includes('uq_proveedor_prefijo_masivo'))throw fail('El prefijo de este proveedor ya pertenece a otro proveedor. Revisa su configuración.',409);if(error.code==='ER_DUP_ENTRY')throw fail('Una orden ya pertenece a otra solicitud. Actualiza los pendientes.',409);throw error;}
     finally{try{try{if(codigoLocked)await conn.query("SELECT RELEASE_LOCK('ishume_codigo_orden_masiva')");}finally{if(locked)await conn.query('SELECT RELEASE_LOCK(?)',[`ishume_solicitud_${clave_operacion}`]);}}finally{conn.release();}}
   },
-  async realizadas(q='',pagina=1) {
+  // Búsqueda y estado se aplican en SQL antes de paginar; el total y las páginas
+  // corresponden al resultado filtrado y una página fuera de rango se ajusta a la última.
+  async realizadas(q='',pagina=1,estado='todas') {
     const like=filtro(q,pagina);
-    const [rows]=await pool.query(`SELECT s.id_solicitud FROM solicitudes_cotizacion s JOIN proveedores p ON p.id_proveedor=s.id_proveedor
-      WHERE CONVERT(s.codigo USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '='
-        OR CONVERT(p.razon_social USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '='
-      ORDER BY s.id_solicitud DESC LIMIT 21 OFFSET ?`,[like,like,(pagina-1)*20]);
-    const visibles=rows.slice(0,20), solicitudes=[];
-    for(const row of visibles)solicitudes.push(resumen(await construirSolicitud(pool,row.id_solicitud)));
-    return {solicitudes,pagina,hayMas:rows.length>20};
+    const condicion=solicitationFilterSql(estado);
+    if(!condicion)throw fail('Filtro de estado no válido.');
+    const desde=`FROM solicitudes_cotizacion s JOIN proveedores p ON p.id_proveedor=s.id_proveedor
+      WHERE (CONVERT(s.codigo USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '='
+        OR CONVERT(p.razon_social USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=')
+        AND ${condicion.sql}`;
+    const params=[like,like,...condicion.params];
+    const [[conteo]]=await pool.query(`SELECT COUNT(*) AS total ${desde}`,params);
+    const total=Number(conteo?.total||0),porPagina=20;
+    const paginas=Math.max(1,Math.ceil(total/porPagina)),actual=Math.min(pagina,paginas);
+    const [rows]=total?await pool.query(`SELECT s.id_solicitud ${desde} ORDER BY s.id_solicitud DESC LIMIT ? OFFSET ?`,
+      [...params,porPagina,(actual-1)*porPagina]):[[]];
+    const solicitudes=[];
+    for(const row of rows)solicitudes.push(resumen(await construirSolicitud(pool,row.id_solicitud)));
+    return {solicitudes,pagina:actual,paginas,total,porPagina,hayMas:actual<paginas};
   },
   async marcarEnviada(id) {
     if(!entero(Number(id)))throw fail('ID de solicitud invÃ¡lido.');

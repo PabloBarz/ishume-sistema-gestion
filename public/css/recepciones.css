@@ -28,8 +28,12 @@
 
 /* ── Pestañas (estilo compartido en components.css) y búsqueda ── */
 .recepciones-tabs { display: flex; gap: 28px; min-width: 0; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
-.recepciones-lista-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 340px); align-items: center; gap: 12px 20px; }
-.recepciones-lista-tools .search-input-wrap { min-width: 0; }
+.recepciones-lista-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* Filtros de la lista: búsqueda, proveedor, estado (o tipo en Incidencias) y limpiar, en una fila. */
+.recepciones-filtros { display: grid; grid-template-columns: minmax(220px, 1.6fr) repeat(2, minmax(150px, 1fr)) auto; align-items: center; gap: 10px; }
+.recepciones-filtros .search-input-wrap, .recepciones-filtros .filter-select { width: 100%; min-width: 0; }
+.recepciones-filtros [hidden] { display: none; }
+.recepciones-limpiar-filtros { white-space: nowrap; }
 
 /* ── Listado: un bloque por proveedor y una fila por pedido ── */
 .recepciones-ordenes-lista { display: grid; gap: 18px; }
@@ -234,8 +238,8 @@
 }
 
 @media (max-width: 900px) {
-  .recepciones-lista-tools { grid-template-columns: minmax(0, 1fr); }
-  .recepciones-lista-tools .search-input-wrap { order: -1; }
+  .recepciones-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recepciones-filtros .search-input-wrap { grid-column: 1 / -1; }
   .recepciones-resumen-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -285,6 +289,7 @@
 }
 
 @media (max-width: 480px) {
+  .recepciones-filtros { grid-template-columns: minmax(0, 1fr); }
   /* En teléfonos el icono decorativo cede su espacio a las etiquetas del resumen del pedido. */
   .recepciones-resumen-detail .stat-card-inline { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .recepciones-resumen-detail .stat-icon { display: none; }

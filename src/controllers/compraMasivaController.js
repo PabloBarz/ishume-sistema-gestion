@@ -33,7 +33,7 @@ export const compraMasivaController = {
   pendientes: (req,res) => responder(res,()=>solicitudCotizacionService.pendientes(req.query.q??'',Number(req.query.pagina??1))),
   vistaPedido: (req,res) => responder(res,()=>solicitudCotizacionService.vistaPendientes({id_orden:Number(req.params.id)})),
   vistaProveedor: (req,res) => responder(res,()=>solicitudCotizacionService.vistaPendientes({id_proveedor:Number(req.params.id)})),
-  realizadas: (req,res) => responder(res,()=>solicitudCotizacionService.realizadas(req.query.q??'',Number(req.query.pagina??1))),
+  realizadas: (req,res) => responder(res,()=>solicitudCotizacionService.realizadas(req.query.q??'',Number(req.query.pagina??1),req.query.estado??'todas')),
   revisarSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.revisar(req.body?.ordenes,req.body?.id_proveedor)),
   confirmarSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.confirmar(req.body)),
   marcarSolicitudEnviada: (req,res) => responder(res,()=>solicitudCotizacionService.marcarEnviada(Number(req.params.solicitudId))),

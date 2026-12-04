@@ -5,6 +5,12 @@ import {fallo,esOrdenMasiva,importeCentimos,decimal,validarAbono,claveValida,val
 import {paymentEligible} from './purchaseWorkflowRules.js';
 
 const hash=p=>createHash('sha256').update(JSON.stringify(p)).digest('hex');
+// Filtro por estado de pago: misma regla que estado_economico en listar() (sin abonos: Pendiente;
+// abonado igual al total acordado: Pagado; en otro caso: Parcial). `a` es el agregado de abonos.
+const FILTROS_ESTADO_PAGO=Object.freeze({todos:null,Pendiente:'Pendiente',Parcial:'Parcial',Pagado:'Pagado'});
+const ESTADO_PAGO_SQL="CASE WHEN COALESCE(a.pagado,0)=0 THEN 'Pendiente' WHEN COALESCE(a.pagado,0)=s.importe_acordado THEN 'Pagado' ELSE 'Parcial' END";
+// Vencida: la fecha límite ya pasó (fecha de Lima) y todavía queda saldo; una orden pagada nunca está vencida.
+const VENCIDA_SQL="s.fecha_limite_pago IS NOT NULL AND s.fecha_limite_pago<DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00')) AND COALESCE(a.pagado,0)<s.importe_acordado";
 const idValido=id=>{if(!Number.isInteger(id)||id<1||id>2147483647)throw fallo('Orden inválida.');};
 async function fechaLimiteDisponible(conn=pool) {
   const [[r]]=await conn.query("SELECT EXISTS(SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='solicitudes_cotizacion' AND COLUMN_NAME='fecha_limite_pago') AS disponible");
@@ -62,16 +68,32 @@ async function insertarAbono(conn,id,a,clave,huella) {
   await conn.query('INSERT INTO pagos_proveedor (id_solicitud,monto,fecha_pago,'+(registro?'fecha_registro,':'')+'metodo_pago,numero_operacion,clave_operacion,huella) VALUES (?,?,DATE('+instante+'),'+(registro?instante+',':'')+'?,?,?,?)',[id,decimal(a.monto),a.metodo,a.operacion,clave,huella]);
 }
 export const pagosService = {
-  async listar({q='',pagina=1,estado='todos'}={}) {
+  async listar({q='',pagina=1,estado='todos',vencidas=false}={}) {
     if(typeof q!=='string'||q.length>200||!Number.isInteger(pagina)||pagina<1||pagina>1000000)throw fallo('Búsqueda de pagos inválida.');
-    if(estado!=='todos')throw fallo('Filtro no disponible.');
+    if(typeof estado!=='string'||!Object.hasOwn(FILTROS_ESTADO_PAGO,estado))throw fallo('Filtro de estado de pago no válido.');
+    if(![true,false,'1','0'].includes(vencidas))throw fallo('Filtro de vencidas no válido.');
+    const soloVencidas=vencidas===true||vencidas==='1';
     const patron='%'+q.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[=%_]/g,c=>'='+c)+'%';
     const habilitado=await capacidad();
     const columnas=habilitado?',s.importe_acordado AS importe,COALESCE(a.pagado,0) AS abonado':'';
     const joins=habilitado?' LEFT JOIN (SELECT id_solicitud,SUM(monto) AS pagado FROM pagos_proveedor GROUP BY id_solicitud) a ON a.id_solicitud=s.id_solicitud ':'';
     const fechaLimite=await fechaLimiteDisponible()?"DATE_FORMAT(s.fecha_limite_pago,'%Y-%m-%d')":'NULL';
     const elegibles="s.estado='Cerrada' AND s.importe_acordado IS NOT NULL AND EXISTS (SELECT 1 FROM solicitud_ordenes so WHERE so.id_solicitud=s.id_solicitud) AND NOT EXISTS (SELECT 1 FROM solicitud_ordenes so JOIN ordenes_compra oc ON oc.id_orden=so.id_orden WHERE so.id_solicitud=s.id_solicitud AND oc.estado NOT IN ('Aprobada','Parcialmente recibida','Recibida'))";
-    const [rows]=await pool.query("SELECT s.id_solicitud,s.id_proveedor,s.codigo,p.razon_social AS proveedor,DATE_FORMAT(s.fecha_emision,'%d/%m/%Y') AS fecha,"+fechaLimite+" AS fecha_limite_pago,(SELECT COALESCE(SUM(od.cantidad_pedida),0) FROM solicitud_ordenes so JOIN orden_detalles od ON od.id_orden=so.id_orden WHERE so.id_solicitud=s.id_solicitud) AS unidades"+columnas+" FROM solicitudes_cotizacion s JOIN proveedores p ON p.id_proveedor=s.id_proveedor "+joins+" WHERE "+elegibles+" AND s.codigo REGEXP '^(OC-MAS-[0-9]+|ORDEN-MAS-[A-Z0-9]+-[0-9]+)$' AND (CONVERT(p.razon_social USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=' OR CONVERT(s.codigo USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=') ORDER BY s.id_solicitud DESC LIMIT 21 OFFSET ?",[patron,patron,(pagina-1)*20]);
+    // Estado y vencimiento se filtran en SQL antes de paginar; requieren los importes de Pagos.
+    let filtrosPago='';const paramsPago=[];
+    if(FILTROS_ESTADO_PAGO[estado]||soloVencidas){
+      if(!habilitado)throw fallo('Los filtros de pago no están disponibles: falta preparar el esquema de Pagos.',409);
+      if(FILTROS_ESTADO_PAGO[estado]){filtrosPago+=' AND ('+ESTADO_PAGO_SQL+')=?';paramsPago.push(FILTROS_ESTADO_PAGO[estado]);}
+      if(soloVencidas){
+        if(fechaLimite==='NULL')throw fallo('El filtro de vencidas no está disponible: falta la fecha límite de pago en el esquema.',409);
+        filtrosPago+=' AND '+VENCIDA_SQL;
+      }
+    }
+    const desde=" FROM solicitudes_cotizacion s JOIN proveedores p ON p.id_proveedor=s.id_proveedor "+joins+" WHERE "+elegibles+" AND s.codigo REGEXP '^(OC-MAS-[0-9]+|ORDEN-MAS-[A-Z0-9]+-[0-9]+)$' AND (CONVERT(p.razon_social USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=' OR CONVERT(s.codigo USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=')"+filtrosPago;
+    const params=[patron,patron,...paramsPago];
+    const [[conteo]]=await pool.query("SELECT COUNT(*) AS total"+desde,params);
+    const total=Number(conteo?.total||0),paginas=Math.max(1,Math.ceil(total/20)),actual=Math.min(pagina,paginas);
+    const [rows]=total?await pool.query("SELECT s.id_solicitud,s.id_proveedor,s.codigo,p.razon_social AS proveedor,DATE_FORMAT(s.fecha_emision,'%d/%m/%Y') AS fecha,"+fechaLimite+" AS fecha_limite_pago,(SELECT COALESCE(SUM(od.cantidad_pedida),0) FROM solicitud_ordenes so JOIN orden_detalles od ON od.id_orden=so.id_orden WHERE so.id_solicitud=s.id_solicitud) AS unidades"+columnas+desde+" ORDER BY s.id_solicitud DESC LIMIT 21 OFFSET ?",[...params,(actual-1)*20]):[[]];
     const ids=[...new Set(rows.slice(0,20).map(o=>o.id_proveedor))];
     let proveedores=[];
     if(ids.length){
@@ -79,7 +101,7 @@ export const pagosService = {
       const [resumenes]=await pool.query("SELECT s.id_proveedor,COUNT(*) AS cantidad"+importes+" FROM solicitudes_cotizacion s "+joins+" WHERE "+elegibles+" AND s.codigo REGEXP '^(OC-MAS-[0-9]+|ORDEN-MAS-[A-Z0-9]+-[0-9]+)$' AND s.id_proveedor IN ("+ids.map(()=>'?').join(',')+") GROUP BY s.id_proveedor",ids);
       proveedores=resumenes.map(r=>({...r,cantidad:Number(r.cantidad),cotizadas:Number(r.cotizadas)}));
     }
-    return {pagina,hayMas:rows.length>20,economia_disponible:habilitado,permisos:permisosPagos(),proveedores,ordenes:rows.slice(0,20).map(o=>{
+    return {pagina:actual,paginas,total,hayMas:rows.length>20,economia_disponible:habilitado,permisos:permisosPagos(),proveedores,ordenes:rows.slice(0,20).map(o=>{
       const importe=o.importe==null?null:importeCentimos(String(o.importe));
       const abonado=importe===null?null:importeCentimos(String(o.abonado),true);
       return {...o,fecha_limite_pago:o.fecha_limite_pago?String(o.fecha_limite_pago).slice(0,10):null,unidades:Number(o.unidades),importe:importe===null?null:decimal(importe),abonado:abonado===null?null:decimal(abonado),saldo:importe===null?null:decimal(importe-abonado),estado_economico:importe===null?(habilitado?'Sin documento':null):abonado===0?'Pendiente':abonado===importe?'Pagado':'Parcial'};

@@ -14,30 +14,54 @@ export const paymentEligible = (quoteState, orderStates) =>
 export const receiptEligible = (orderState) =>
   receiptOrderStates.has(orderState);
 
+// Filtros de estado de «Órdenes generadas». Cada regla exige un estado de la solicitud
+// y/o que alguna de sus órdenes internas esté en un estado. La misma tabla produce el
+// predicado en memoria y la condición SQL, para que ambas versiones no diverjan.
+export const SOLICITATION_FILTERS = Object.freeze({
+  todas: {},
+  cotizacion: { solicitud: ["Generada", "Enviada", "Respondida"] },
+  configurada: { solicitud: ["Cerrada"], orden: "Borrador" },
+  aprobacion: { orden: "Pendiente de aprobación" },
+  aprobada: { orden: "Aprobada" },
+  parcial: { orden: "Parcialmente recibida" },
+  completa: { orden: "Recibida" },
+  cancelada: { orden: "Cancelada" },
+});
+
+const solicitationRule = (filter) =>
+  typeof filter === "string" && Object.hasOwn(SOLICITATION_FILTERS, filter)
+    ? SOLICITATION_FILTERS[filter]
+    : null;
+
 export function filterSolicitations(rows, filter = "todas") {
   if (!Array.isArray(rows)) return [];
-  if (filter === "todas") return rows;
-  return rows.filter((row) => {
-    const states = (row.ordenes || []).map((order) => order.estado);
-    switch (filter) {
-      case "cotizacion":
-        return ["Generada", "Enviada", "Respondida"].includes(row.estado);
-      case "configurada":
-        return row.estado === "Cerrada" && states.includes("Borrador");
-      case "aprobacion":
-        return states.includes("Pendiente de aprobación");
-      case "aprobada":
-        return states.includes("Aprobada");
-      case "parcial":
-        return states.includes("Parcialmente recibida");
-      case "completa":
-        return states.includes("Recibida");
-      case "cancelada":
-        return states.includes("Cancelada");
-      default:
-        return false;
-    }
-  });
+  const rule = solicitationRule(filter);
+  if (!rule) return [];
+  return rows.filter(
+    (row) =>
+      (!rule.solicitud || rule.solicitud.includes(row.estado)) &&
+      (!rule.orden || (row.ordenes || []).some((order) => order.estado === rule.orden)),
+  );
+}
+
+// Condición SQL equivalente, sobre el alias `s` de solicitudes_cotizacion.
+// Devuelve null si el filtro no existe.
+export function solicitationFilterSql(filter = "todas") {
+  const rule = solicitationRule(filter);
+  if (!rule) return null;
+  const parts = [];
+  const params = [];
+  if (rule.solicitud) {
+    parts.push(`s.estado IN (${rule.solicitud.map(() => "?").join(",")})`);
+    params.push(...rule.solicitud);
+  }
+  if (rule.orden) {
+    parts.push(
+      "EXISTS (SELECT 1 FROM solicitud_ordenes fso JOIN ordenes_compra fo ON fo.id_orden=fso.id_orden WHERE fso.id_solicitud=s.id_solicitud AND fo.estado=?)",
+    );
+    params.push(rule.orden);
+  }
+  return { sql: parts.length ? parts.join(" AND ") : "1=1", params };
 }
 
 const decimalCents = (value, name, { optional = false } = {}) => {

@@ -3,6 +3,7 @@ import { receiptEligible } from './workflowRules.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { porcentajeCumplimiento } from '../shared/cumplimientoRecepcion.js';
 import { claseEstado } from './ordenesCompraUi.js';
+import { ESTADOS_RECEPCION, TIPOS_INCIDENCIA, estadoRecepcion, filtrarListaRecepciones, proveedoresDeLista } from './filtrosRecepciones.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const entero = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) <= 1000000;
@@ -77,24 +78,62 @@ export async function init() {
     el.hidden = !value;
   };
 
+  // Filtros de la lista: se conservan al volver del detalle o cambiar de submódulo.
+  const claveFiltros = 'ishume.recepciones.filtros';
+  const filtroListaEl = {
+    busqueda: get('[data-list-search]'), proveedor: get('[data-filtro-proveedor]'),
+    estado: get('[data-filtro-estado]'), tipo: get('[data-filtro-tipo]'),
+  };
+  filtroListaEl.estado.append(...ESTADOS_RECEPCION.map(valor => new Option(valor, valor)));
+  filtroListaEl.tipo.append(...TIPOS_INCIDENCIA.map(valor => new Option(valor, valor)));
+  let filtrosGuardados = {};
+  try { filtrosGuardados = JSON.parse(sessionStorage.getItem(claveFiltros) || '{}') || {}; } catch { filtrosGuardados = {}; }
+  filtroListaEl.busqueda.value = typeof filtrosGuardados.busqueda === 'string' ? filtrosGuardados.busqueda.slice(0, 200) : '';
+  filtroListaEl.estado.value = ESTADOS_RECEPCION.includes(filtrosGuardados.estado) ? filtrosGuardados.estado : '';
+  filtroListaEl.tipo.value = TIPOS_INCIDENCIA.includes(filtrosGuardados.tipo) ? filtrosGuardados.tipo : '';
+  // El proveedor se restaura al conocer la lista (sus opciones salen de los pedidos cargados).
+  let proveedorGuardado = typeof filtrosGuardados.proveedor === 'string' ? filtrosGuardados.proveedor : '';
+  const filtrosLista = () => ({
+    busqueda: filtroListaEl.busqueda.value, proveedor: filtroListaEl.proveedor.value,
+    // En Incidencias todos los pedidos están en «Reposición pendiente»: allí se filtra por tipo.
+    estado: activeListTab === 'incidencias' ? '' : filtroListaEl.estado.value,
+    tipo: activeListTab === 'incidencias' ? filtroListaEl.tipo.value : '',
+  });
+  function guardarFiltros() {
+    try { sessionStorage.setItem(claveFiltros, JSON.stringify({ busqueda: filtroListaEl.busqueda.value,
+      proveedor: filtroListaEl.proveedor.value, estado: filtroListaEl.estado.value, tipo: filtroListaEl.tipo.value })); } catch { /* sin almacenamiento */ }
+  }
+  function opcionesProveedor(ordenes) {
+    const actual = proveedorGuardado || filtroListaEl.proveedor.value;
+    const nombres = proveedoresDeLista(ordenes);
+    filtroListaEl.proveedor.replaceChildren(new Option('Todos los proveedores', ''), ...nombres.map(nombre => new Option(nombre, nombre)));
+    filtroListaEl.proveedor.value = nombres.includes(actual) ? actual : '';
+    proveedorGuardado = '';
+  }
+
   function renderListaOrdenes(ordenes) {
-    const search = String(get('[data-list-search]').value || '').trim().toLocaleLowerCase('es');
     const base = ordenes.filter(o => o.estado_orden !== 'Cancelada' && o.estado_solicitud !== 'Cancelada');
     const open = base.filter(o => receiptEligible(o.estado_orden) && Number(o.cantidad_pendiente_entrega) > 0);
     const issues = base.filter(o => o.cantidad_por_reponer > 0);
-    const rows = (activeListTab === 'historial' ? base.filter(o => o.cantidad_entradas > 0) : activeListTab === 'incidencias' ? issues : open)
-      .filter(o => !search || [o.proveedor,o.codigo_orden,o.colegios].some(x => String(x||'').toLocaleLowerCase('es').includes(search)));
+    opcionesProveedor(base);
+    filtroListaEl.estado.hidden = activeListTab === 'incidencias';
+    filtroListaEl.tipo.hidden = activeListTab !== 'incidencias';
+    const pestana = activeListTab === 'historial' ? base.filter(o => o.cantidad_entradas > 0) : activeListTab === 'incidencias' ? issues : open;
+    const criterios = filtrosLista();
+    const rows = filtrarListaRecepciones(pestana, criterios);
+    const conFiltros = Object.values(criterios).some(valor => String(valor || '').trim());
     get('[data-resumen-pedidos]').textContent = formatNumber(open.length);
     get('[data-resumen-unidades]').textContent = formatNumber(total(open,'cantidad_por_completar'));
     get('[data-resumen-incidencias]').textContent = formatNumber(issues.reduce((n,o)=>n+Number(o.cantidad_por_reponer||0),0));
     root.querySelectorAll('[data-list-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.listTab===activeListTab)));
     get('[data-listado-vacio]').hidden=rows.length>0;
+    get('[data-listado-vacio]').textContent=pestana.length&&conFiltros?'No hay pedidos que coincidan con los filtros seleccionados.':'No hay pedidos para mostrar.';
     const groups=new Map(); for(const o of rows){if(!groups.has(o.proveedor))groups.set(o.proveedor,[]);groups.get(o.proveedor).push(o);}
     get('[data-lista-ordenes]').innerHTML=[...groups].map(([supplier,orders])=>`<section class="recepciones-proveedor-card"><header><div class="recepciones-proveedor-identidad"><span class="recepciones-proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><h2>${esc(supplier)}</h2></div><span>${orders.length} ${orders.length===1?'pedido':'pedidos'}</span></header><div class="recepciones-pedidos-lista">${orders.map(o=>{
-      const enabled=receiptEligible(o.estado_orden),complete=Number(o.cantidad_pendiente_entrega)===0&&Number(o.cantidad_por_reponer)===0,partial=Number(o.cantidad_recibida)>0;
+      const enabled=receiptEligible(o.estado_orden);
       const pendienteEntrega=Number(o.cantidad_pendiente_entrega||0);
       const porReponer=Number(o.cantidad_por_reponer||0);
-      const status=complete?'Completa':porReponer>0?'Reposición pendiente':partial?'Parcial':'Por recibir';
+      const status=estadoRecepcion(o);
       const schools=String(o.colegios||'').split(' / ').filter(Boolean);
       const progreso=porcentajeCumplimiento(o.cantidad_cumplida,o.cantidad_pedida);
       const actionAttrs=`data-abrir-orden="${o.id_orden}" data-solicitud="${o.id_solicitud}"`;
@@ -444,8 +483,20 @@ export async function init() {
     if (event.target.closest('[data-cancelar-reposicion]')) { reposicionAbierta = false; pendingKey = null; renderIncidencias(); }
   });
 
+  root.addEventListener('change', event => {
+    if (!event.target.matches('[data-filtro-proveedor],[data-filtro-estado],[data-filtro-tipo]')) return;
+    guardarFiltros();
+    if (window._recepcionesRows) renderListaOrdenes(window._recepcionesRows);
+  });
+  get('[data-limpiar-filtros]').addEventListener('click', () => {
+    for (const control of Object.values(filtroListaEl)) control.value = '';
+    guardarFiltros();
+    if (window._recepcionesRows) renderListaOrdenes(window._recepcionesRows);
+    filtroListaEl.busqueda.focus();
+  });
+
   root.addEventListener('input', event => {
-    if(event.target.matches('[data-list-search]')){if(window._recepcionesRows)renderListaOrdenes(window._recepcionesRows);}
+    if(event.target.matches('[data-list-search]')){guardarFiltros();if(window._recepcionesRows)renderListaOrdenes(window._recepcionesRows);}
     if (event.target.matches('[data-recibidas],[data-danadas]')) {
       pendingKey = null;
       const row = event.target.closest('[data-linea]');

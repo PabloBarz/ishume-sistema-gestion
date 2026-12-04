@@ -113,6 +113,7 @@ export async function init() {
       '<button class="btn-icon-outline" type="button" data-requires-permission="'+(accion==='abono'?'pagos.registrar_abono':'pagos.consultar')+'" data-pago-accion="'+accion+'" title="'+nombre+'" aria-label="'+nombre+'" '+(accion==='abono'&&(!cotizada||pagada)?'disabled':'')+'><i class="bi bi-'+icono+'" aria-hidden="true"></i></button>'
     ).join('');
   }
+  const filtrosPagoActivos = () => ({ estado: el('pagosEstadoFiltro').value, vencidas: el('pagosVencidasFiltro').checked });
   async function cargarGeneral(pagina = 1) {
     const turno = ++versionGeneral;
     el('pagosReintentar').hidden = true;
@@ -120,9 +121,16 @@ export async function init() {
     el('pagosAnterior').disabled = el('pagosSiguiente').disabled = true;
     estado('Buscando órdenes…');
     try {
-      const {data} = await http('/api/pagos/ordenes?q=' + encodeURIComponent(el('pagosBusqueda').value.trim()) + '&pagina=' + pagina);
+      // Estado y vencidas se filtran en el servidor antes de paginar, junto con la búsqueda.
+      const params = new URLSearchParams({ q: el('pagosBusqueda').value.trim(), pagina: String(pagina) });
+      const filtrosPago = filtrosPagoActivos();
+      if (filtrosPago.estado !== 'todos') params.set('estado', filtrosPago.estado);
+      if (filtrosPago.vencidas) params.set('vencidas', '1');
+      const {data} = await http('/api/pagos/ordenes?' + params);
       if (!activo || !root.isConnected || turno !== versionGeneral) return;
-      if (!Array.isArray(data.ordenes) || data.pagina !== pagina || typeof data.economia_disponible!=='boolean') throw new Error('No se pudo leer el listado de órdenes.');
+      // El servidor ajusta a la última página existente si la pedida quedó fuera del resultado filtrado.
+      if (!Array.isArray(data.ordenes) || !Number.isInteger(data.pagina) || data.pagina < 1 || data.pagina > pagina || typeof data.economia_disponible!=='boolean') throw new Error('No se pudo leer el listado de órdenes.');
+      el('pagosEstadoFiltro').disabled = el('pagosVencidasFiltro').disabled = !data.economia_disponible;
       permitirEdicion=data.permisos?.editar_cotizacion===true;
       el('pagosAviso').hidden=data.economia_disponible;
       const filas = data.ordenes.filter(esMasiva);
@@ -143,8 +151,10 @@ export async function init() {
       }
       paginaGeneral = data.pagina; hayMasGeneral = data.hayMas;
       el('pagosPaginacion').hidden = paginaGeneral === 1 && !hayMasGeneral;
-      el('pagosPagina').textContent = 'Página ' + paginaGeneral;
-      estado(filas.length ? '' : 'No se encontraron órdenes');
+      el('pagosPagina').textContent = Number.isInteger(data.paginas) && Number.isInteger(data.total)
+        ? 'Página ' + paginaGeneral + ' de ' + data.paginas + ' · ' + data.total + (data.total === 1 ? ' orden' : ' órdenes')
+        : 'Página ' + paginaGeneral;
+      estado(filas.length ? '' : filtrosPago.estado !== 'todos' || filtrosPago.vencidas ? 'No hay órdenes que coincidan con los filtros seleccionados.' : 'No se encontraron órdenes');
     } catch (error) {
       if (activo && turno === versionGeneral) { el('pagosResultados').replaceChildren(); estado(error.message); showToast(error.message,'error'); el('pagosReintentar').hidden = false; el('pagosPaginacion').hidden = true; }
     } finally {
@@ -261,6 +271,14 @@ export async function init() {
   el('pagosReintentar').addEventListener('click', () => { if (modoGeneral) void cargarGeneral(paginaGeneral); else if (solicitada !== null && proveedores.length) void preseleccionar(); else if (proveedor) void cargarOrdenes(); else void cargarProveedores(); });
   el('pagosBusqueda').addEventListener('input', () => { ++versionGeneral; clearTimeout(temporizadorBusqueda); temporizadorBusqueda = setTimeout(() => { if (activo) void cargarGeneral(); },300); });
   el('pagosBuscador').addEventListener('submit', event => { event.preventDefault(); clearTimeout(temporizadorBusqueda); void cargarGeneral(); });
+  // Cambiar o limpiar filtros vuelve a la página 1: la actual puede no existir en el nuevo resultado.
+  const recargarFiltros = () => { clearTimeout(temporizadorBusqueda); void cargarGeneral(1); };
+  el('pagosEstadoFiltro').addEventListener('change', recargarFiltros);
+  el('pagosVencidasFiltro').addEventListener('change', recargarFiltros);
+  el('pagosLimpiarFiltros').addEventListener('click', () => {
+    el('pagosBusqueda').value = ''; el('pagosEstadoFiltro').value = 'todos'; el('pagosVencidasFiltro').checked = false;
+    recargarFiltros(); el('pagosBusqueda').focus();
+  });
   el('pagosAnterior').addEventListener('click', () => { if (paginaGeneral > 1) void cargarGeneral(paginaGeneral-1); });
   el('pagosSiguiente').addEventListener('click', () => { if (hayMasGeneral) void cargarGeneral(paginaGeneral+1); });
   el('pagosAdjuntar').addEventListener('click', () => el('pagosArchivo').click());
@@ -500,6 +518,7 @@ export async function init() {
     }
   });
   el('pagosBusqueda').addEventListener('input',()=>{localizacionActiva=false;});
+  for(const id of ['pagosEstadoFiltro','pagosVencidasFiltro','pagosLimpiarFiltros'])el(id).addEventListener(id==='pagosLimpiarFiltros'?'click':'change',()=>{localizacionActiva=false;});
   el('pagosAnterior').addEventListener('click',()=>{localizacionActiva=false;});
   el('pagosSiguiente').addEventListener('click',()=>{localizacionActiva=false;});
   el('pagosGeneral').hidden = !modoGeneral;

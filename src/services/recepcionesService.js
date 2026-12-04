@@ -1,5 +1,6 @@
 import { pool } from '../config/db.js';
 import { cumplimientoLinea, resumirCumplimiento } from '../../public/js/shared/cumplimientoRecepcion.js';
+import { TIPOS_INCIDENCIA } from '../../public/js/shared/incidencias.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const idValido = value => Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -66,7 +67,11 @@ function restringirDatosAOrden(data, idOrden) {
 async function listarOrdenes(idSolicitud = null) {
   if (idSolicitud != null && !idValido(idSolicitud)) throw fail('Solicitud de compra inválida.');
   const where = idSolicitud == null ? '' : 'AND so.id_solicitud=?';
-  const params = idSolicitud == null ? [] : [Number(idSolicitud)];
+  // Unidades por reponer de cada tipo, con la misma expresión y las mismas incidencias pendientes
+  // que cantidad_por_reponer: solo desglosan ese total para poder filtrar la lista por tipo.
+  const porReponerPorTipo = TIPOS_INCIDENCIA.map((_, i) =>
+    `SUM(CASE WHEN i.tipo=? THEN GREATEST(i.cantidad_afectada-COALESCE(rep.cantidad_repuesta,0),0) ELSE 0 END) AS por_reponer_tipo_${i}`).join(',');
+  const params = [...TIPOS_INCIDENCIA, ...(idSolicitud == null ? [] : [Number(idSolicitud)])];
   const [rows] = await pool.query(`SELECT o.id_orden,o.codigo AS codigo_orden,o.estado AS estado_orden,
       o.fecha_emision,p.razon_social AS proveedor,so.id_solicitud,s.codigo AS codigo_solicitud,
       s.estado AS estado_solicitud,COALESCE(colegios.colegios,'') AS colegios,
@@ -74,7 +79,8 @@ async function listarOrdenes(idSolicitud = null) {
       COALESCE(ped.unidades,0) AS cantidad_pedida,COALESCE(rec.recibidas,0) AS cantidad_recibida,
       COALESCE(rec.conformes,0) AS cantidad_conforme,COALESCE(rec.problemas,0) AS cantidad_problemas,
       COALESCE(rec.entradas,0) AS cantidad_entradas,COALESCE(rec.reposiciones,0) AS cantidad_reposiciones,
-      COALESCE(rec.repuestas,0) AS cantidad_repuesta,COALESCE(inc.por_reponer,0) AS cantidad_por_reponer
+      COALESCE(rec.repuestas,0) AS cantidad_repuesta,COALESCE(inc.por_reponer,0) AS cantidad_por_reponer,
+      ${TIPOS_INCIDENCIA.map((_, i) => `COALESCE(inc.por_reponer_tipo_${i},0) AS por_reponer_tipo_${i}`).join(',')}
     FROM ordenes_compra o JOIN proveedores p ON p.id_proveedor=o.id_proveedor
     JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
     JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud
@@ -92,7 +98,8 @@ async function listarOrdenes(idSolicitud = null) {
         COUNT(DISTINCT CASE WHEN r.estado='Confirmada' AND r.tipo_lote='REP' THEN r.id_recepcion END) AS reposiciones
       FROM recepcion_detalles rd JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
       JOIN recepciones r ON r.id_recepcion=rd.id_recepcion AND r.estado='Confirmada' GROUP BY od.id_orden) rec ON rec.id_orden=o.id_orden
-    LEFT JOIN (SELECT od.id_orden,SUM(GREATEST(i.cantidad_afectada-COALESCE(rep.cantidad_repuesta,0),0)) AS por_reponer
+    LEFT JOIN (SELECT od.id_orden,SUM(GREATEST(i.cantidad_afectada-COALESCE(rep.cantidad_repuesta,0),0)) AS por_reponer,
+        ${porReponerPorTipo}
       FROM incidencias i JOIN recepcion_detalles rd ON rd.id_recepcion_detalle=i.id_recepcion_detalle
       JOIN recepciones r ON r.id_recepcion=rd.id_recepcion AND r.estado='Confirmada' AND r.tipo_lote='REC'
       JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
@@ -102,7 +109,13 @@ async function listarOrdenes(idSolicitud = null) {
     WHERE 1=1 ${where}
     ORDER BY o.fecha_emision DESC,o.id_orden DESC`, params);
   const cumplimientoPorOrden = await cargarCumplimientoOrdenes(rows.map(row => Number(row.id_orden)));
-  return rows.map(row => {
+  return rows.map(fila => {
+    const row = { ...fila };
+    const por_reponer_por_tipo = Object.fromEntries(TIPOS_INCIDENCIA.map((tipo, i) => {
+      const cantidad = Number(row[`por_reponer_tipo_${i}`] || 0);
+      delete row[`por_reponer_tipo_${i}`];
+      return [tipo, cantidad];
+    }));
     const pedidas = Number(row.cantidad_pedida);
     const recibidas = Number(row.cantidad_recibida);
     const estadoHabilitado = ['Aprobada','Parcialmente recibida'].includes(row.estado_orden);
@@ -117,7 +130,7 @@ async function listarOrdenes(idSolicitud = null) {
       cantidad_pendiente_entrega: Math.max(0, pedidas - recibidas),
       cantidad_problemas: Number(row.cantidad_problemas), cantidad_reposiciones: Number(row.cantidad_reposiciones),
       cantidad_repuesta: Number(row.cantidad_repuesta), puede_recibir: estadoHabilitado,
-      cantidad_por_reponer: Number(row.cantidad_por_reponer) };
+      cantidad_por_reponer: Number(row.cantidad_por_reponer), por_reponer_por_tipo };
   });
 }
 
@@ -327,7 +340,7 @@ export function normalizarLineasRecepcion(lineas) {
     const problemas = incidencias.map(issue => {
       const tipo = typeof issue?.tipo === 'string' ? issue.tipo.trim() : '';
       const cantidad_afectada = Number(issue?.cantidad_afectada);
-      if (!['Daño','Modelo incorrecto'].includes(tipo) || !cantidadValida(cantidad_afectada) || cantidad_afectada < 1) throw fail('Revisa el tipo y la cantidad de la incidencia.');
+      if (!TIPOS_INCIDENCIA.includes(tipo) || !cantidadValida(cantidad_afectada) || cantidad_afectada < 1) throw fail('Revisa el tipo y la cantidad de la incidencia.');
       return { tipo, cantidad_afectada, descripcion: textoOpcional(issue.descripcion, 1000) };
     });
     const cantidad_problemas = problemas.reduce((sum, issue) => sum + issue.cantidad_afectada, 0);

@@ -8,7 +8,7 @@ export const pagosController = {
   corregirAbono:(req,res)=>responder(res,()=>pagosService.corregirAbono(Number(req.params.id),Number(req.params.pagoId),req.body)),
   async listar(req, res) {
     try {
-      const data = await pagosService.listar({ q: req.query.q ?? '', pagina: Number(req.query.pagina ?? 1), estado: req.query.estado ?? 'todos' });
+      const data = await pagosService.listar({ q: req.query.q ?? '', pagina: Number(req.query.pagina ?? 1), estado: req.query.estado ?? 'todos', vencidas: req.query.vencidas ?? '0' });
       res.set('Cache-Control','no-store').json({ success:true, data });
     } catch (error) {
       if (!error.status) console.error('Consulta de Pagos:',error);

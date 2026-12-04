@@ -2,7 +2,7 @@ import {consolidarOrden} from '../shared/consolidacionProductos.js';
 import { http, formatNumber, openOverlay, closeOverlay, showToast, setError, clearErrors } from '../utils.js';
 import { CAMPOS_RESPUESTA, CAMPOS_ACEPTACION, erroresRespuesta, erroresAceptacion, importeNormalizado } from './validacionesCotizacion.js';
 import { esc, conectarTarjetas, claseEstado } from './ordenesCompraUi.js';
-import { filterSolicitations, paymentEligible, receiptEligible } from './workflowRules.js';
+import { paymentEligible, receiptEligible } from './workflowRules.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
 
 export async function init() {
@@ -15,6 +15,11 @@ export async function init() {
   let pagina = 1;
   let filtro = '';
   let filtroMostrado = '';
+  // El estado de compra se filtra en el servidor junto con la búsqueda (solo en «Órdenes generadas»).
+  let estadoFiltro = 'todas';
+  let paginas = 1;
+  let totalResultados = 0;
+  const claveConsulta = () => `${tab}|${filtro}|${tab === 'realizadas' ? estadoFiltro : ''}`;
   let ocupado = false;
   let hayMas = false;
   let revision = null;
@@ -102,14 +107,13 @@ export async function init() {
   }
   function renderGeneradas(ordenes) {
     solicitudesGeneradas=ordenes;
-    ordenes=filterSolicitations(ordenes,el('ordenesEstadoFiltro').value);
     const proveedores=new Map();
     for(const orden of ordenes){
       const clave=orden.id_proveedor ?? orden.proveedor;
       if(!proveedores.has(clave))proveedores.set(clave,{nombre:orden.proveedor,ordenes:[],total:0});
       const grupo=proveedores.get(clave);grupo.ordenes.push(orden);grupo.total+=orden.total;
     }
-    if(!proveedores.size)return '<p class="panel-note">No hay compras en este estado para esta búsqueda.</p>';
+    if(!proveedores.size)return '';
     return `<div class="ordenes-generadas-grupos">${[...proveedores.values()].map((g,index)=>`<section class="ordenes-generadas-proveedor" aria-labelledby="ordenes-proveedor-${index}">
       <header class="ordenes-generadas-encabezado"><h3 id="ordenes-proveedor-${index}">${esc(g.nombre)}</h3><p>${g.ordenes.length} ${g.ordenes.length===1?'orden':'órdenes'}${hayMas||pagina>1?' en esta página':''} · <strong>${formatNumber(g.total)} unidades</strong></p></header>
       <ul class="ordenes-generadas-lista">${g.ordenes.map(o=>`<li class="orden-generada-fila" data-orden-generada="${o.id_solicitud}">
@@ -135,10 +139,13 @@ export async function init() {
     controles(true,true);el('ordenesBuscador').setAttribute('aria-busy','true');el('ordenesEstado').textContent='Buscando…';estado.textContent='';
     try{
       const endpoint=tab==='pendientes'?'pendientes':'solicitudes';
-      const {data}=await http(`/api/compras-masivas/${endpoint}?q=${encodeURIComponent(filtro)}&pagina=${next}`);
+      const params=new URLSearchParams({q:filtro,pagina:String(next)});
+      if(tab==='realizadas')params.set('estado',estadoFiltro);
+      const {data}=await http(`/api/compras-masivas/${endpoint}?${params}`);
       if(!root.isConnected||version!==versionBusqueda)return;
-      filtroMostrado=filtro;
+      filtroMostrado=claveConsulta();
       pagina=data.pagina;hayMas=data.hayMas;
+      paginas=Number(data.paginas)||null;totalResultados=Number(data.total)||0;
       if(tab==='pendientes'){
         grupos=data.proveedores;
         results.innerHTML=renderPendientes();
@@ -146,7 +153,9 @@ export async function init() {
       }else{
         grupos=[];
         results.innerHTML=renderGeneradas(data.solicitudes);
-        el('ordenesEstado').textContent=data.solicitudes.length?'':'No hay órdenes generadas para esta búsqueda.';
+        el('ordenesEstado').textContent=data.solicitudes.length?''
+          :estadoFiltro!=='todas'?'No hay órdenes generadas con este estado para los filtros seleccionados.'
+          :filtro?'No hay órdenes generadas para esta búsqueda.':'Aún no hay órdenes generadas.';
       }
       const destino=new URLSearchParams(location.hash.split('?')[1]||'');
       const id=destino.get('localizar');
@@ -155,7 +164,9 @@ export async function init() {
         if(fila){fila.classList.add('colegio-orden-localizada');fila.scrollIntoView({block:'nearest'});}
       }
       el('ordenesPaginacion').hidden=pagina===1&&!hayMas;
-      el('ordenesPagina').textContent=`Página ${pagina}`;
+      el('ordenesPagina').textContent=tab==='realizadas'&&paginas
+        ?`Página ${pagina} de ${paginas} · ${formatNumber(totalResultados)} ${totalResultados===1?'orden':'órdenes'}`
+        :`Página ${pagina}`;
     }catch(error){if(root.isConnected&&version===versionBusqueda){el('ordenesEstado').textContent=error.message;results.replaceChildren();showToast(error.message,'error');}}
     finally{
       controles(false);el('ordenesBuscador').setAttribute('aria-busy','false');
@@ -258,7 +269,7 @@ export async function init() {
   el('solicitudVolver').addEventListener('click',()=>{
     if(ocupado)return;
     revision=null;el('pedidosPanel').inert=false;controles(false);closeOverlay('solicitudRevision');el('solicitudRevision').hidden=true;estado.textContent='Puedes cambiar las órdenes seleccionadas.';
-    if(filtro!==filtroMostrado)void cargar();
+    if(claveConsulta()!==filtroMostrado)void cargar();
   });
   el('solicitudRevision').addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!ocupado)el('solicitudVolver').click();}
@@ -279,13 +290,15 @@ export async function init() {
       await http('/api/compras-masivas/solicitudes/confirmar','POST',revision);
       if(!root.isConnected)return;
       revision=null;closeOverlay('solicitudRevision');el('solicitudRevision').hidden=true;el('pedidosPanel').inert=false;
+      // La orden recién generada debe verse: se quitan búsqueda y estado.
       activarTab('realizadas');filtro='';el('ordenesFiltro').value='';el('ordenesLimpiar').hidden=true;
+      estadoFiltro='todas';el('ordenesEstadoFiltro').value='todas';
       controles(false);showToast('Orden de compra generada','success');await cargar(1);
     }catch(error){if(root.isConnected){estado.textContent=`${error.message} Puedes reintentar esta misma confirmación sin duplicar la solicitud.`;el('solicitudRevisionEstado').textContent=estado.textContent;showToast(error.message,'error');}}
     finally{controles(false);el('solicitudConfirmar').disabled=false;el('solicitudVolver').disabled=false;}
   });
   function buscarAutomatico(inmediato=false){
-    filtro=el('ordenesFiltro').value.trim();versionBusqueda++;
+    filtro=el('ordenesFiltro').value.trim();estadoFiltro=el('ordenesEstadoFiltro').value;versionBusqueda++;
     el('ordenesAnterior').disabled=true;el('ordenesSiguiente').disabled=true;
     el('ordenesLimpiar').hidden=!el('ordenesFiltro').value;
     clearTimeout(temporizadorBusqueda);
@@ -296,7 +309,7 @@ export async function init() {
   el('ordenesBuscador').addEventListener('submit',event=>{event.preventDefault();buscarAutomatico(true);});
   el('pedidoVistaCerrar').addEventListener('click',()=>{
     consultaVista++;vistaAbierta=false;el('pedidosPanel').inert=false;controles(false);closeOverlay('pedidoVista');el('pedidoVista').hidden=true;
-    if(filtro!==filtroMostrado)void cargar();
+    if(claveConsulta()!==filtroMostrado)void cargar();
   });
   el('pedidoVista').addEventListener('click',event=>{if(event.target===el('pedidoVista'))el('pedidoVistaCerrar').click();});
   el('pedidoVista').addEventListener('keydown',event=>{
@@ -308,7 +321,11 @@ export async function init() {
       else if(!event.shiftKey&&document.activeElement===ultimo){event.preventDefault();primero?.focus();}
     }
   });
-  el('ordenesEstadoFiltro').addEventListener('change',()=>{if(tab==='realizadas'){results.innerHTML=renderGeneradas(solicitudesGeneradas);}});
+  // Cambiar el estado vuelve a la página 1: la página actual puede no existir en el nuevo resultado.
+  el('ordenesEstadoFiltro').addEventListener('change',()=>{if(tab==='realizadas')buscarAutomatico(true);});
+  el('ordenesLimpiarFiltros').addEventListener('click',()=>{
+    el('ordenesFiltro').value='';el('ordenesEstadoFiltro').value='todas';buscarAutomatico(true);el('ordenesFiltro').focus();
+  });
   el('respuestaCotizacionForm').addEventListener('submit',async event=>{
     event.preventDefault();if(ocupado||!solicitudActiva)return;
     if(!mostrarErrores(CAMPOS_RESPUESTA,erroresRespuesta(valoresRespuesta()))){el('respuestaCotizacionEstado').textContent='';showToast('Revisa los campos marcados en la respuesta del proveedor.','warning');return;}
