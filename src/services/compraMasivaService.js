@@ -17,6 +17,8 @@ export function validarAprobacionOrden(estadoOrden) {
 }
 const entero = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
 const huella = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// Un contrato despachado queda cerrado: no admite nuevas cantidades de compra ni nuevas versiones de sus líneas.
+const errorDespachados = ids => fail(`No se pueden registrar compras para contratos ya despachados: ${[...ids].sort((a, b) => a - b).join(', ')}.`, 409);
 
 function iniciales(nombre) {
   const limpio = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -48,6 +50,8 @@ async function cantidadComprometida(conn, idContrato, idModelo) {
 // Los nombres, modelos y cantidades originales se verifican en la API, nunca en el navegador.
 async function preparar(entrada) {
   if (!Array.isArray(entrada) || !entrada.length || entrada.length > 100) throw fail('Agrega entre 1 y 100 contratos.');
+  const despachados = await contratoPedidoService.despachados(entrada.map(s => s?.id_contrato).filter(entero));
+  if (despachados.size) throw errorDespachados(despachados);
   const proveedores = await proveedorService.listarActivos();
   const ids = new Set();
   const contratos = [];
@@ -253,6 +257,10 @@ export const compraMasivaService = {
           id_contrato=LAST_INSERT_ID(id_contrato)`,
         [contrato.id_contrato, contrato.colegio, contrato.cliente || null, contrato.fecha_entrega || null]);
         const [[referencia]] = await conn.query('SELECT id_contrato FROM contratos_referencia WHERE id_contrato_api=?', [contrato.id_contrato]);
+        // El upsert ya bloqueó la fila del contrato (Despacho la bloquea igual): un despacho confirmado
+        // mientras se revisaba la compra se detecta aquí y revierte toda la operación.
+        const cerrados = await contratoPedidoService.despachados([contrato.id_contrato], conn, { bloquear: true });
+        if (cerrados.size) throw errorDespachados(cerrados);
         for (const p of contrato.productos) {
           if(p.cantidad_pedir>0)await validarAbastecimiento(conn, p.id_modelo, p.id_proveedor);
           // Una nueva versión si cambió la cantidad: conserva las referencias históricas ya compradas.

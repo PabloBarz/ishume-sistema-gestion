@@ -1,4 +1,5 @@
 import {pool} from '../config/db.js';
+import {ESTADOS_DESPACHO_BLOQUEANTE} from '../../public/js/shared/despachoCalculos.js';
 
 // Consultas de pedidos históricos y cantidades comprometidas por contrato/modelo.
 export const contratoPedidoService={
@@ -23,6 +24,17 @@ export const contratoPedidoService={
       JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle
       JOIN ordenes_compra o ON o.id_orden=od.id_orden
       WHERE cr.id_contrato_api IN (?) AND o.estado<>'Cancelada'`,[unicos]);
+    return new Set(rows.map(r=>Number(r.id_contrato_api)));
+  },
+  // Contratos (ID de la API) con despacho registrado: quedan cerrados para nuevas compras.
+  // Con bloquear=true la lectura ve el último despacho confirmado aunque la transacción tenga una instantánea previa.
+  async despachados(ids,conn=pool,{bloquear=false}={}){
+    const unicos=[...new Set(ids.map(Number))];
+    if(!unicos.length)return new Set();
+    if(unicos.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647))throw Object.assign(new Error('ID de contrato inválido.'),{status:400});
+    const [rows]=await conn.query(`/* compras:despachados */ SELECT DISTINCT cr.id_contrato_api
+      FROM despachos d JOIN contratos_referencia cr ON cr.id_contrato=d.id_contrato
+      WHERE cr.id_contrato_api IN (?) AND d.estado IN (?)${bloquear?' LOCK IN SHARE MODE':''}`,[unicos,ESTADOS_DESPACHO_BLOQUEANTE]);
     return new Set(rows.map(r=>Number(r.id_contrato_api)));
   },
   async agregarResumenCantidades(contrato,conn=pool){

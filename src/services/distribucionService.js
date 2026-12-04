@@ -5,11 +5,13 @@ import {
   ESTADOS_DISTRIBUCION, disponibleLote, estadoDistribucion, extraDistribuida,
   pendienteDistribucion, porcentajeAvance, requeridaPlanificada,
 } from '../../public/js/shared/distribucionCalculos.js';
+import { ESTADOS_DESPACHO_BLOQUEANTE } from '../../public/js/shared/despachoCalculos.js';
 
 // Distribución física: clasifica unidades conformes de lotes confirmados (REC/REP) hacia
 // la distribución planificada (orden_distribuciones) mediante recepcion_asignaciones.
 // No crea ni modifica orden_distribuciones y nunca escribe en movimientos_inventario:
 // la salida del Kardex corresponde únicamente al despacho confirmado.
+// Un contrato con despacho Pendiente o Confirmado no recibe nuevas distribuciones.
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const MAX_ENTERO = 2147483647;
@@ -483,11 +485,28 @@ export function createDistribucionService({ pool = poolPredeterminado } = {}) {
           WHERE rd.id_recepcion_detalle IN (?)`, [idsLote]);
         const [infoDistribuciones] = await conn.query(`/* distribucion:distribuciones_solicitadas */
           SELECT d.id_distribucion,d.id_orden_detalle,d.cantidad_extra,od.id_orden,od.id_modelo,
-            cd.id_modelo AS id_modelo_contrato,cr.cliente_colegio AS colegio
+            cd.id_modelo AS id_modelo_contrato,cd.id_contrato,cr.cliente_colegio AS colegio
           FROM orden_distribuciones d JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle
           JOIN contrato_detalles cd ON cd.id_detalle_contrato=d.id_detalle_contrato
           JOIN contratos_referencia cr ON cr.id_contrato=cd.id_contrato
           WHERE d.id_distribucion IN (?)`, [idsDistribucion]);
+        // Un contrato despachado queda cerrado: no recibe nuevas distribuciones.
+        // El bloqueo compartido del contrato espera a un despacho en curso (que lo bloquea en exclusiva)
+        // y la lectura con bloqueo ve el despacho recién confirmado.
+        const idsContrato = [...new Set(infoDistribuciones.map(fila => n(fila.id_contrato)))].sort((a, b) => a - b);
+        if (idsContrato.length) {
+          await conn.query(`/* distribucion:bloquear_contratos */
+            SELECT id_contrato FROM contratos_referencia WHERE id_contrato IN (?) ORDER BY id_contrato LOCK IN SHARE MODE`, [idsContrato]);
+          const [despachados] = await conn.query(`/* distribucion:despachos_contratos */
+            SELECT d.codigo,cr.cliente_colegio AS colegio FROM despachos d
+            JOIN contratos_referencia cr ON cr.id_contrato=d.id_contrato
+            WHERE d.id_contrato IN (?) AND d.estado IN (?) ORDER BY d.id_contrato LOCK IN SHARE MODE`,
+          [idsContrato, ESTADOS_DESPACHO_BLOQUEANTE]);
+          if (despachados.length) {
+            throw fail(`No se puede distribuir hacia contratos ya despachados: ${despachados
+              .map(fila => `${fila.colegio} (${fila.codigo})`).join(', ')}.`, 409);
+          }
+        }
         const [lotesBloqueados] = await conn.query(`/* distribucion:bloquear_lotes */
           SELECT id_recepcion_detalle,cantidad_conforme FROM recepcion_detalles
           WHERE id_recepcion_detalle IN (?) ORDER BY id_recepcion_detalle FOR UPDATE`, [idsLote]);

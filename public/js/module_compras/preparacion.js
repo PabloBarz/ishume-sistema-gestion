@@ -2,12 +2,13 @@ import { http, formatNumber, showToast, setError, clearErrors } from '../utils.j
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { esc } from './ordenesCompraUi.js';
 import { ESTADOS_PREPARACION, maximoPreparable, rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
+import { rutaDespachoContrato } from '../shared/despachoCalculos.js';
 import { leerCantidad, fechaCorta, fechaHora, kpi, barra, etiquetar, tabla } from './distribucion.js';
 
 // Preparación: avance progresivo del armado por contrato sobre lo ya distribuido (extras incluidas).
 // El registro usa el modal compartido (#inventoryModal); la validación definitiva
 // (cantidades, pertenencia, concurrencia e idempotencia) es del backend.
-// No genera movimientos de Kardex ni implementa Despacho.
+// No genera movimientos de Kardex: la salida la registra Despacho (enlace «Ir a Despacho»).
 
 const API = '/api/preparaciones';
 const MAX_OBSERVACION = 255;
@@ -169,8 +170,12 @@ export async function init() {
       get('[data-nota-contrato]').textContent = c.disponible_para_despacho
         ? 'Lista para despacho: la distribución del contrato está completa y todas las unidades distribuidas, incluidas las extras, están preparadas.'
         : `${c.cantidad_distribuida ? `${c.porcentaje_avance} % de lo distribuido está preparado. ` : ''}Aún no puede pasar a Despacho: ${c.motivos.join(' ')}${sinCompra ? ` Sin compra suficiente: ${sinCompra}.` : ''}`;
+      // Enlace a Despacho cuando el contrato está listo o ya tiene un despacho registrado.
+      get('[data-despacho-enlace]').hidden = !(c.disponible_para_despacho || c.despacho);
+      get('[data-ir-despacho]').href = rutaDespachoContrato(c.id_contrato);
+      get('[data-ir-despacho-texto]').textContent = c.despacho ? 'Ver despacho' : 'Ir a Despacho';
 
-      get('[data-modelos-conteo]').textContent = `${num(c.lineas.length)} ${c.lineas.length === 1 ? 'línea' : 'líneas'} contractuales`;
+      get('[data-modelos-conteo]').textContent = `${num(c.lineas.length)} ${c.lineas.length === 1 ? 'línea contractual' : 'líneas contractuales'}`;
       get('[data-tabla-modelos]').innerHTML = c.lineas.length ? tabla([['Modelo'], ['Distribuido', 1], ['Preparado', 1], ['Pendiente', 1], ['Avance'], ['Estado']],
         c.lineas.map(l => `<tr><td><span class="cell-primary">${esc(l.modelo)}</span><span class="cell-secondary">${esc([l.categoria, `Requerido ${num(l.cantidad_requerida)} + extra ${num(l.cantidad_extra)}`, l.version_vigente ? '' : 'versión anterior'].filter(Boolean).join(' · '))}</span></td>
           <td class="num">${num(l.cantidad_distribuida)}</td><td class="num">${num(l.cantidad_preparada)}</td><td class="num"><strong>${num(l.cantidad_pendiente)}</strong></td>

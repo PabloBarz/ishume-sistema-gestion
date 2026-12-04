@@ -1,0 +1,27 @@
+<section class="distribucion-page despacho-page" id="despachoModulo" aria-labelledby="despachoTitulo">
+<header class="page-header"><div><h1 class="page-title" id="despachoTitulo">Despacho</h1><p class="distribucion-subtitulo">Confirma el despacho completo de cada contrato preparado, extras incluidas. Cada modelo genera su salida en el Kardex.</p></div></header>
+
+<section class="distribucion-vista" data-vista="contratos" hidden aria-label="Contratos para despacho">
+<p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando contratos...</p>
+<div class="distribucion-bloque" data-contenido-contratos hidden>
+<div class="distribucion-filtros" role="search" aria-label="Filtrar contratos"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-contrato maxlength="200" placeholder="Buscar colegio, contrato o código" aria-label="Buscar contratos" autocomplete="off"></label><select class="filter-select" data-filtro-estado aria-label="Filtrar por estado de despacho"><option value="">Todos los estados</option></select></div>
+<div class="table-scroll card-panel" data-tabla-contratos></div>
+<p class="distribucion-vacio" data-vacio-contratos hidden>No hay contratos registrados.</p>
+</div></section>
+
+<section class="distribucion-vista" data-vista="contrato" hidden aria-labelledby="despachoContratoTitulo">
+<button class="btn-cancel distribucion-volver" type="button" data-volver><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a contratos</button>
+<header class="distribucion-encabezado"><div><h2 id="despachoContratoTitulo"><span data-contrato-colegio>Contrato</span> <span class="badge" data-contrato-estado hidden></span></h2><p data-contrato-subtitulo></p></div></header>
+<p class="distribucion-mensaje" data-estado-contrato role="status" aria-live="polite">Cargando contrato...</p>
+<div class="distribucion-bloque" data-contenido-contrato hidden>
+<div class="distribucion-alertas" data-alertas-contrato role="alert" hidden></div>
+<section class="distribucion-resumen" aria-label="Resumen del despacho" data-resumen-contrato></section>
+<p class="distribucion-nota" data-nota-contrato></p>
+<section class="card-panel" aria-labelledby="despachoRequisitosTitulo" data-panel-requisitos><div class="panel-header"><h3 class="panel-title" id="despachoRequisitosTitulo">Requisitos para despachar</h3><a class="btn-secondary-action distribucion-link" data-ir-preparacion href="#/preparacion">Ver en Preparación</a></div><div class="distribucion-vacio-panel"><dl class="distribucion-ficha" data-requisitos></dl></div></section>
+<section class="card-panel" aria-labelledby="despachoModelosTitulo"><div class="panel-header"><h3 class="panel-title" id="despachoModelosTitulo" data-modelos-titulo>Modelos a despachar</h3><span class="cell-secondary" data-modelos-conteo></span></div><div class="table-scroll" data-tabla-modelos></div></section>
+<section class="card-panel" aria-labelledby="despachoConfirmarTitulo" data-panel-confirmar hidden><div class="panel-header"><h3 class="panel-title" id="despachoConfirmarTitulo">Confirmar despacho</h3><button class="btn-primary-action" type="button" data-confirmar-despacho data-requires-permission="compras.confirmar"><i class="bi bi-truck" aria-hidden="true"></i> Confirmar despacho</button></div>
+<div class="distribucion-vacio-panel distribucion-observacion"><label class="form-label-custom" for="despachoObservacion">Observación (opcional)</label><input class="input-custom" id="despachoObservacion" type="text" maxlength="255" autocomplete="off"><small class="field-error" id="err-despachoObservacion" role="alert"></small></div>
+<p class="distribucion-nota distribucion-vacio-panel" data-confirmar-nota></p></section>
+<section class="card-panel" aria-labelledby="despachoRegistroTitulo" data-panel-registro hidden><div class="panel-header"><h3 class="panel-title" id="despachoRegistroTitulo">Despacho registrado</h3><span class="cell-secondary" data-registro-codigo></span></div><div class="distribucion-vacio-panel"><dl class="distribucion-ficha" data-registro-ficha></dl></div><p class="distribucion-nota distribucion-vacio-panel">El despacho confirmado es definitivo: no se puede editar, anular ni registrar otro despacho para este contrato.</p></section>
+</div></section>
+</section>

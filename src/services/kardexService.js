@@ -59,6 +59,26 @@ const MOVEMENTS_WITH_BALANCE = `${MOVEMENTS_WITH_MODEL}, movimientos_saldo AS (
     FROM movimientos_modelo mm
   )`;
 
+// Saldo actual por modelo con la misma definición del Kardex (entradas menos salidas).
+// Recibe la conexión de la transacción que lo usa (p. ej., Despacho, para impedir stock negativo).
+export async function saldosPorModelo(conn, idsModelo) {
+  const ids = [...new Set((idsModelo || []).map(Number))];
+  if (!ids.length) return new Map();
+  const [rows] = await conn.query(
+    `/* kardex:saldos_modelo */ ${MOVEMENTS_WITH_MODEL}
+     SELECT mm.id_modelo,
+       COALESCE(SUM(CASE WHEN mm.tipo = 'Entrada' THEN CAST(mm.cantidad AS SIGNED)
+         ELSE -CAST(mm.cantidad AS SIGNED) END), 0) AS saldo
+     FROM movimientos_modelo mm
+     WHERE mm.id_modelo IN (?)
+     GROUP BY mm.id_modelo`,
+    [ids],
+  );
+  const saldos = new Map(ids.map(id => [id, 0]));
+  for (const row of rows) saldos.set(Number(row.id_modelo), Number(row.saldo));
+  return saldos;
+}
+
 export const kardexService = {
   async listarModelos() {
     const [rows] = await pool.execute(

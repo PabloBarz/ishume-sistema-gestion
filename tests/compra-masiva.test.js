@@ -18,7 +18,9 @@ test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva col
   const getContrato = contratoService.obtenerPorId;
   const getProveedores = proveedorService.listarActivos;
   const getResumen = contratoPedidoService.agregarResumenCantidades;
+  const getDespachados = contratoPedidoService.despachados;
   contratoPedidoService.agregarResumenCantidades=async contrato=>contrato;
+  contratoPedidoService.despachados=async()=>new Set();
   contratoService.obtenerPorId = async (id) => ({
     id_contrato: Number(id), colegio: `Colegio ${id}`, cliente: `Responsable ${id}`, fecha_entrega: null,
     productos: [{ id_modelo: 100, id_proveedor: 1, modelo: 'Cuadro A', categoria: 'Cuadro', estado:1, estado_diseno:1, estado_categoria:1, cantidad: 30 }],
@@ -53,12 +55,14 @@ test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva col
     contratoService.obtenerPorId = getContrato;
     proveedorService.listarActivos = getProveedores;
     contratoPedidoService.agregarResumenCantidades=getResumen;
+    contratoPedidoService.despachados=getDespachados;
   }
 });
 
 test('combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos', async () => {
-  const originales={contrato:contratoService.obtenerPorId,proveedores:proveedorService.listarActivos,resumen:contratoPedidoService.agregarResumenCantidades};
+  const originales={contrato:contratoService.obtenerPorId,proveedores:proveedorService.listarActivos,resumen:contratoPedidoService.agregarResumenCantidades,despachados:contratoPedidoService.despachados};
   contratoPedidoService.agregarResumenCantidades=async contrato=>contrato;
+  contratoPedidoService.despachados=async()=>new Set();
   contratoService.obtenerPorId=async()=>({id_contrato:300,colegio:'Colegio con combo',cliente:'Prueba',fecha_entrega:null,
     productos:[
       {id_modelo:110,id_proveedor:1,modelo:'Cuadro A',categoria:'Cuadros',cantidad:10,estado:1,estado_diseno:1,estado_categoria:1},
@@ -74,7 +78,7 @@ test('combos: productos expandidos se agrupan por modelo y proveedor sin volver 
     assert.equal(ordenes.length,2,'Cada proveedor recibe su orden');
     assert.deepEqual(ordenes.map(o=>[o.id_proveedor,o.productos[0].id_modelo,o.productos[0].cantidad]),[[1,110,10],[2,220,5]]);
     assert.equal(ordenes.reduce((total,o)=>total+o.productos[0].cantidad,0),15,'El detalle combo no vuelve a sumarse');
-  }finally{contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;contratoPedidoService.agregarResumenCantidades=originales.resumen;}
+  }finally{contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;contratoPedidoService.agregarResumenCantidades=originales.resumen;contratoPedidoService.despachados=originales.despachados;}
 });
 
 test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes', { skip: process.env.TEST_MYSQL !== '1' }, async () => {
@@ -159,8 +163,9 @@ test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras pe
 });
 
 test('códigos por proveedor: independientes, concurrentes, reintentables y sin escrituras reales', async () => {
-  const originales = { conexion: pool.getConnection, contrato: contratoService.obtenerPorId, proveedores: proveedorService.listarActivos, resumen: contratoPedidoService.agregarResumenCantidades };
+  const originales = { conexion: pool.getConnection, contrato: contratoService.obtenerPorId, proveedores: proveedorService.listarActivos, resumen: contratoPedidoService.agregarResumenCantidades, despachados: contratoPedidoService.despachados };
   contratoPedidoService.agregarResumenCantidades=async contrato=>contrato;
+  contratoPedidoService.despachados=async()=>new Set();
   const catalogo = [{id_proveedor:42,razon_social:'LALO'},{id_proveedor:73,razon_social:'Joselito'},{id_proveedor:84,razon_social:'LíderBook'}];
   let registros = [
     {id_orden:101,id_proveedor:42,codigo:'OC-LAL-0008'},
@@ -265,6 +270,7 @@ test('códigos por proveedor: independientes, concurrentes, reintentables y sin 
   } finally {
     pool.getConnection=originales.conexion;contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;
     contratoPedidoService.agregarResumenCantidades=originales.resumen;
+    contratoPedidoService.despachados=originales.despachados;
   }
 });
 

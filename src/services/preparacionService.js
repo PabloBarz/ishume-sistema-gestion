@@ -5,6 +5,7 @@ import {
   ESTADOS_PREPARACION, disponibleParaDespacho, estadoLineaPreparacion, estadoPreparacion,
   lineasSinCobertura, pendientePreparacion, porcentajePreparacion,
 } from '../../public/js/shared/preparacionCalculos.js';
+import { ESTADOS_DESPACHO_BLOQUEANTE } from '../../public/js/shared/despachoCalculos.js';
 
 // Preparación (armado) por contrato: registra avances progresivos sobre las unidades que Distribución
 // ya clasificó hacia cada línea contractual (id_detalle_contrato), extras incluidas.
@@ -19,7 +20,7 @@ const MAX_LINEAS = 100;
 const MAX_OBSERVACION = 255;
 const CLAVE_OPERACION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Un despacho pendiente o confirmado congela la preparación del contrato; uno cancelado no.
-export const ESTADOS_DESPACHO_BLOQUEANTE = Object.freeze(['Pendiente', 'Confirmado']);
+export { ESTADOS_DESPACHO_BLOQUEANTE };
 
 const n = value => Number(value) || 0;
 const idValido = value => Number.isSafeInteger(value) && value > 0 && value <= MAX_ENTERO;
@@ -162,7 +163,8 @@ export function construirPreparacion(contrato, preparadas = new Map(), despacho 
   };
 }
 
-async function cargarPreparadas(conn, idContrato = null) {
+// Exportada para Despacho: misma suma de lo preparado por línea contractual.
+export async function cargarPreparadas(conn, idContrato = null) {
   const [filas] = await conn.query(`/* preparacion:preparadas */
     SELECT pd.id_detalle_contrato,SUM(pd.cantidad_preparada) AS cantidad_preparada
     FROM preparacion_detalles pd JOIN preparaciones p ON p.id_preparacion=pd.id_preparacion

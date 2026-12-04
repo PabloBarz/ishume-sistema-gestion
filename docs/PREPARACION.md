@@ -1,7 +1,7 @@
 # Preparación
 
 Módulo que registra el **armado progresivo** de las unidades que Distribución ya clasificó hacia cada contrato.
-Va después de Distribución y antes de Despacho. Despacho y Seguimiento todavía no están implementados.
+Va después de Distribución y antes de Despacho (ver `docs/DESPACHO.md`). Seguimiento todavía no está implementado.
 
 ## Reglas
 
@@ -104,7 +104,7 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 - La clave se reutilizó con otro contenido.
 - Concurrencia (deadlock o tiempo de espera de bloqueo).
 
-> **Nota para Despacho:** cuando se implemente, debe bloquear también la fila de `contratos_referencia` antes de crear el despacho, para serializarse con los avances de preparación.
+> **Despacho** bloquea la misma fila de `contratos_referencia` antes de crear el despacho, así que se serializa con los avances de preparación. Un despacho confirmado bloquea nuevos avances.
 
 ## Frontend
 
@@ -126,6 +126,7 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 - **Idempotencia en el cliente**: la clave se genera al revisar y se conserva si hay un error de red, así que reenviar no duplica el avance. Si el usuario modifica algún valor, se genera una clave nueva. Fuera de un contexto seguro (HTTP en la red local) se usa `crypto.getRandomValues`.
 - **Permisos**: el botón «Registrar avance» y el botón de revisión usan `data-requires-permission="compras.confirmar"`.
 - **Enlace desde Distribución**: en «Avance por contrato», los contratos con unidades distribuidas muestran «Ver en Preparación».
+- **Enlace hacia Despacho**: el detalle muestra «Ir a Despacho» cuando el contrato está listo, o «Ver despacho» si ya tiene uno.
 - **Estilos**: se reutiliza la disposición de Distribución. `public/css/preparacion.css` solo contiene la regla del mensaje de confirmación.
 
 ## Archivos
@@ -140,7 +141,7 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 
 ## Pendiente o fuera de alcance
 
-- Despacho y Seguimiento.
+- Seguimiento.
 - Sistema de cajas.
 - Migración para bases existentes.
 - Si una compra se cancela después de distribuir y preparar, lo preparado puede superar lo distribuido. El detalle lo muestra como alerta y no se corrige automáticamente.
