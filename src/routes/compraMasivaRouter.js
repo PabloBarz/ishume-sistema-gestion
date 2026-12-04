@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { compraMasivaController } from '../controllers/compraMasivaController.js';
 import { requireAuthentication, requirePermission } from '../services/authRuntime.js';
 import { csrfProtection } from '../middleware/authentication.js';
@@ -10,11 +10,17 @@ router.get('/solicitudes', requireAuthentication, requirePermission('compras.con
 router.post('/solicitudes/revisar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.revisarSolicitud);
 router.post('/solicitudes/confirmar', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.confirmarSolicitud);
 router.patch('/solicitudes/:solicitudId/enviada', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.marcarSolicitudEnviada);
+router.patch('/solicitudes/:solicitudId/respondida', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), express.raw({type:'application/octet-stream',limit:'10mb'}), compraMasivaController.responderSolicitud);
+router.patch('/solicitudes/:solicitudId/aceptar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.aceptarCotizacion);
+router.patch('/solicitudes/:solicitudId/rechazar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.rechazarCotizacion);
 router.get('/solicitudes/:solicitudId/pdf', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.descargarPdf);
+router.get('/solicitudes/:solicitudId/documento-cotizacion', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.archivoCotizacion);
 router.get('/solicitudes/:solicitudId', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.obtenerSolicitud);
 router.get('/ordenes', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.buscarOrdenes);
 router.get('/ordenes/:id/pdf', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.descargarPdf);
 router.get('/ordenes/:id', requireAuthentication, requirePermission('compras.consultar'), compraMasivaController.obtenerOrden);
+router.post('/ordenes/:id/aprobar', csrfProtection, requireAuthentication, requirePermission('compras.aprobar'), compraMasivaController.aprobarOrden);
+router.post('/ordenes/:id/enviar-aprobacion', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.enviarOrdenAprobacion);
 router.post('/revisar', csrfProtection, requireAuthentication, requirePermission('compras.revisar'), compraMasivaController.revisar);
 router.post('/confirmar', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'), compraMasivaController.confirmar);
 export default router;

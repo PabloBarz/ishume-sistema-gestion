@@ -5,6 +5,8 @@ import { pool } from '../config/db.js';
 import { generarOrdenCompraPdf } from './ordenCompraPdfService.js';
 import { archivarPdfSolicitud, leerPdfSolicitud } from './ordenPdfArchiveService.js';
 import { siguienteCodigoMasivo } from './serieOrdenMasivaService.js';
+import { normalizePurchaseConfiguration, normalizeSupplierResponseDate } from './purchaseWorkflowRules.js';
+import { validarContenidoArchivo, almacenarArchivo, borrarArchivo, comprobarArchivo } from './archivoPagoService.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const entero = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
@@ -22,12 +24,18 @@ function seleccion(ids, proveedor) {
 // Reconstruye el documento desde las relaciones normalizadas. cliente_nombre se excluye
 // deliberadamente: es una referencia para Despachos y nunca debe llegar al PDF de proveedor.
 async function construirSolicitud(conn, idSolicitud, bloquear = false) {
-  const [[cabecera]] = await conn.query(`SELECT s.id_solicitud,s.id_proveedor,s.codigo,s.estado,
+  const [[cabecera]] = await conn.query(`SELECT s.id_solicitud,s.id_proveedor,s.codigo,s.estado,s.importe_cotizado,
+      s.condiciones_comerciales_cotizadas,DATE_FORMAT(s.fecha_entrega_ofrecida,'%Y-%m-%d') AS fecha_entrega_ofrecida,s.plazo_entrega_dias,s.observaciones_cotizacion,
+      s.importe_acordado,DATE_FORMAT(s.fecha_limite_pago,'%Y-%m-%d') AS fecha_limite_pago,DATE_FORMAT(s.fecha_primer_lote,'%Y-%m-%d') AS fecha_primer_lote,s.cantidad_primer_lote,
+      s.condiciones_entregas_siguientes,s.adelanto_acordado,s.observaciones_compra,
+      DATE_FORMAT(COALESCE(s.fecha_envio,s.fecha_emision),'%Y-%m-%d') AS fecha_envio,
+      DATE_FORMAT(s.fecha_respuesta,'%Y-%m-%d') AS fecha_respuesta,s.motivo_rechazo,
+      s.archivo_clave,s.archivo_nombre,s.archivo_mime,s.documento_revision,
       DATE_FORMAT(s.fecha_emision,'%d/%m/%Y') AS fecha,p.razon_social AS proveedor
     FROM solicitudes_cotizacion s JOIN proveedores p ON p.id_proveedor=s.id_proveedor
     WHERE s.id_solicitud=? ${bloquear ? 'FOR UPDATE' : ''}`, [idSolicitud]);
   if (!cabecera) throw fail('Solicitud no encontrada.',404);
-  const [ordenes] = await conn.query(`SELECT o.id_orden,o.codigo,DATE_FORMAT(o.fecha_emision,'%d/%m/%Y') AS fecha
+  const [ordenes] = await conn.query(`SELECT o.id_orden,o.codigo,o.estado,DATE_FORMAT(o.fecha_emision,'%d/%m/%Y') AS fecha
     FROM solicitud_ordenes so JOIN ordenes_compra o ON o.id_orden=so.id_orden
     WHERE so.id_solicitud=? ORDER BY o.id_orden`, [idSolicitud]);
   const ids = ordenes.map(o => o.id_orden);
@@ -69,7 +77,7 @@ export const solicitudCotizacionService = {
       await conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
       const [ordenes]=await conn.query(`SELECT o.id_orden,o.codigo,o.id_proveedor,p.razon_social,DATE_FORMAT(o.fecha_emision,'%d/%m/%Y') AS fecha
         FROM ordenes_compra o JOIN proveedores p ON p.id_proveedor=o.id_proveedor
-        WHERE ${id_orden != null ? 'o.id_orden' : 'o.id_proveedor'}=? AND o.estado<>'Cancelada'
+        WHERE ${id_orden != null ? 'o.id_orden' : 'o.id_proveedor'}=? AND o.estado='Borrador'
         AND NOT EXISTS (SELECT 1 FROM solicitud_ordenes s WHERE s.id_orden=o.id_orden) ORDER BY o.id_orden`,[id_orden ?? id_proveedor]);
       if (!ordenes.length) throw fail('No hay pedidos pendientes disponibles para esta consulta.',404);
       const ids=ordenes.map(o=>o.id_orden), proveedor=ordenes[0].id_proveedor;
@@ -104,7 +112,7 @@ export const solicitudCotizacionService = {
   },
   async pendientes(q='',pagina=1) {
     const like=filtro(q,pagina);
-    const where=`o.estado<>'Cancelada' AND NOT EXISTS (SELECT 1 FROM solicitud_ordenes s WHERE s.id_orden=o.id_orden)
+    const where=`o.estado='Borrador' AND NOT EXISTS (SELECT 1 FROM solicitud_ordenes s WHERE s.id_orden=o.id_orden)
       AND (CONVERT(o.codigo USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=' OR CONVERT(p.razon_social USING utf8mb4) COLLATE utf8mb4_unicode_ci LIKE ? ESCAPE '=')`;
     const [proveedores]=await pool.query(`SELECT DISTINCT p.id_proveedor,p.razon_social FROM ordenes_compra o
       JOIN proveedores p ON p.id_proveedor=o.id_proveedor WHERE ${where} ORDER BY p.razon_social,p.id_proveedor LIMIT 11 OFFSET ?`,[like,like,(pagina-1)*10]);
@@ -133,7 +141,7 @@ export const solicitudCotizacionService = {
         FROM ordenes_compra o JOIN proveedores p ON p.id_proveedor=o.id_proveedor WHERE o.id_orden IN (?) ORDER BY o.id_orden`,[ids]);
       if(ordenes.length!==ids.length)throw fail('Una de las órdenes seleccionadas no existe.',404);
       if(ordenes.some(o=>o.id_proveedor!==proveedor))throw fail('No se pueden mezclar proveedores.');
-      if(ordenes.some(o=>o.estado==='Cancelada'||o.estado_proveedor!=='Activo'))throw fail('Hay órdenes canceladas o un proveedor inactivo.',409);
+      if(ordenes.some(o=>o.estado!=='Borrador'||o.estado_proveedor!=='Activo'))throw fail('Las órdenes deben estar en borrador y su proveedor activo.',409);
       const [vinculos]=await conn.query('SELECT id_orden FROM solicitud_ordenes WHERE id_orden IN (?)',[ids]);
       if(vinculos.length)throw fail('Una de las órdenes ya fue incluida en una solicitud. Actualiza los pendientes.',409);
       const data=await this.vistaPendientesInterna(conn,ids,proveedor,ordenes[0].razon_social);
@@ -218,22 +226,136 @@ export const solicitudCotizacionService = {
         JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`,[Number(id)]);
       if(!ordenes.length)throw fail('La orden consolidada no tiene pedidos internos.',409);
 
-      const yaEnviada=solicitud.estado==='Enviada'&&ordenes.every(o=>o.estado==='Enviada');
+      const yaEnviada=solicitud.estado==='Enviada'&&ordenes.every(o=>o.estado==='Borrador');
       if(!yaEnviada){
         if(solicitud.estado!=='Generada'||ordenes.some(o=>o.estado!=='Borrador'))
           throw fail('Solo se pueden marcar como enviadas órdenes generadas que sigan en borrador.',409);
-        await conn.query("UPDATE solicitudes_cotizacion SET estado='Enviada' WHERE id_solicitud=?",[Number(id)]);
-        await conn.query("UPDATE ordenes_compra o JOIN solicitud_ordenes so ON so.id_orden=o.id_orden SET o.estado='Enviada' WHERE so.id_solicitud=?",[Number(id)]);
+        await conn.query("UPDATE solicitudes_cotizacion SET estado='Enviada',fecha_envio=COALESCE(fecha_envio,DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'))) WHERE id_solicitud=?",[Number(id)]);
       }
       await conn.commit();
       return {id_solicitud:Number(id),estado:'Enviada',repetida:yaEnviada};
     }catch(error){await conn.rollback();throw error;}finally{conn.release();}
+  },
+  async registrarRespuesta(id, { importe_cotizado, condiciones_comerciales_cotizadas, fecha_entrega_ofrecida, plazo_entrega_dias, fecha_respuesta, observaciones_cotizacion, clave_operacion } = {}, buffer, mime, nombre) {
+    if (!entero(Number(id))) throw fail('ID de solicitud inválido.');
+    const importe = Number(importe_cotizado);
+    if (!Number.isFinite(importe) || importe <= 0 || !/^\d+(?:\.\d{1,2})?$/.test(String(importe_cotizado))) throw fail('El importe cotizado debe ser mayor que cero y tener hasta dos decimales.');
+    const fechaEntrega = fecha_entrega_ofrecida || null;
+    if (fechaEntrega && !/^\d{4}-\d{2}-\d{2}$/.test(fechaEntrega)) throw fail('La fecha de entrega ofrecida no es válida.');
+    if(fechaEntrega){const [y,m,d]=fechaEntrega.split('-').map(Number),date=new Date(Date.UTC(y,m-1,d));if(date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)throw fail('La fecha de entrega ofrecida no es válida.');}
+    const plazo = plazo_entrega_dias == null || plazo_entrega_dias === '' ? null : Number(plazo_entrega_dias);
+    if (plazo !== null && (!Number.isSafeInteger(plazo) || plazo <= 0)) throw fail('El plazo ofrecido debe ser un número de días mayor que cero.');
+    if (!fechaEntrega && plazo === null) throw fail('Indica la fecha o el plazo de entrega ofrecido.');
+    const condiciones = typeof condiciones_comerciales_cotizadas === 'string' ? condiciones_comerciales_cotizadas.trim() : '';
+    const observaciones = typeof observaciones_cotizacion === 'string' ? observaciones_cotizacion.trim() : '';
+    if (condiciones.length > 2000 || observaciones.length > 2000) throw fail('Las condiciones y observaciones admiten hasta 2000 caracteres.');
+    if (typeof clave_operacion !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(clave_operacion)) throw fail('Genera una clave de operación válida para registrar la respuesta.');
+    const hasFile=Buffer.isBuffer(buffer)&&buffer.length>0;
+    const meta=hasFile?validarContenidoArchivo(buffer,nombre,mime):null;
+    const conn = await pool.getConnection(); let uploaded=null, oldFile=null, saved=false;
+    try {
+      await conn.beginTransaction();
+      const [[sol]] = await conn.query("SELECT estado,DATE_FORMAT(COALESCE(fecha_envio,fecha_emision),'%Y-%m-%d') AS fecha_envio,archivo_clave,documento_operacion,documento_huella,documento_revision FROM solicitudes_cotizacion WHERE id_solicitud=? FOR UPDATE", [Number(id)]);
+      if (!sol) throw fail('Solicitud no encontrada.', 404);
+      if (!['Enviada','Respondida'].includes(sol.estado)) throw fail('Solo se puede responder una solicitud enviada o corregir una respuesta abierta.', 409);
+      const fechaRespuesta=normalizeSupplierResponseDate(fecha_respuesta,sol.fecha_envio);
+      const huella=createHash('sha256').update(JSON.stringify({id:Number(id),importe,condiciones,fechaEntrega,plazo,fechaRespuesta,observaciones,sha:meta?.sha??null})).digest('hex');
+      if(sol.documento_operacion===clave_operacion){
+        if(sol.documento_huella!==huella)throw fail('La clave de operación ya corresponde a otra respuesta.',409);
+        await conn.commit(); return {id_solicitud:Number(id),estado:sol.estado,repetida:true};
+      }
+      const [ordenes] = await conn.query('SELECT o.id_orden,o.estado FROM solicitud_ordenes so JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden', [Number(id)]);
+      if (!ordenes.length || ordenes.some(o => o.estado !== 'Borrador')) throw fail('Las órdenes asociadas ya no están disponibles para aprobación.', 409);
+      if(meta)uploaded=await almacenarArchivo(buffer,meta);
+      oldFile=hasFile?sol.archivo_clave:null;
+      await conn.query(`UPDATE solicitudes_cotizacion SET estado=IF(estado='Enviada','Respondida',estado),importe_cotizado=?,
+        condiciones_comerciales_cotizadas=?,fecha_entrega_ofrecida=?,plazo_entrega_dias=?,observaciones_cotizacion=?,
+        archivo_clave=COALESCE(?,archivo_clave),archivo_nombre=COALESCE(?,archivo_nombre),archivo_mime=COALESCE(?,archivo_mime),
+        documento_revision=documento_revision+IF(? IS NULL,0,1),documento_operacion=?,documento_huella=?,
+        fecha_registro_documento=CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'),fecha_respuesta=? WHERE id_solicitud=?`,
+        [importe, condiciones || null, fechaEntrega, plazo, observaciones || null,uploaded,meta?.nombre??null,meta?.tipo??null,uploaded,clave_operacion,huella,fechaRespuesta,Number(id)]);
+      await conn.commit();
+      saved=true;
+      if(oldFile&&oldFile!==uploaded)await borrarArchivo(oldFile).catch(()=>{});
+      return { id_solicitud: Number(id), estado: 'Respondida', ordenes: ordenes.map(o => Number(o.id_orden)), siguiente_estado_orden: 'Borrador',archivo_nombre:meta?.nombre??null };
+    } catch (error) { await conn.rollback(); throw error; }
+    finally { conn.release(); if(uploaded&&!saved)await borrarArchivo(uploaded).catch(()=>{}); }
+  },
+  async aceptarCotizacion(id, configuracion = {}) {
+    if (!entero(Number(id))) throw fail('ID de solicitud inválido.');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[sol]] = await conn.query(`SELECT estado,importe_cotizado,importe_acordado,DATE_FORMAT(fecha_limite_pago,'%Y-%m-%d') AS fecha_limite_pago,
+        DATE_FORMAT(fecha_primer_lote,'%Y-%m-%d') AS fecha_primer_lote,cantidad_primer_lote,condiciones_entregas_siguientes,adelanto_acordado,observaciones_compra
+        FROM solicitudes_cotizacion WHERE id_solicitud=? FOR UPDATE`, [Number(id)]);
+      if (!sol) throw fail('Solicitud no encontrada.', 404);
+      const [ordenes] = await conn.query(`SELECT o.id_orden,o.estado FROM solicitud_ordenes so
+        JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`, [Number(id)]);
+      if (!ordenes.length) throw fail('La solicitud no tiene órdenes asociadas.',409);
+      const ids=ordenes.map(o=>o.id_orden);
+      const [[totales]]=await conn.query('SELECT COALESCE(SUM(cantidad_pedida),0) AS unidades FROM orden_detalles WHERE id_orden IN (?)',[ids]);
+      if(!['Respondida','Cerrada'].includes(sol.estado))throw fail('Solo se puede aceptar una cotización respondida.',409);
+      if(sol.estado==='Cerrada'){
+        if(sol.importe_acordado==null)throw fail('La solicitud fue cerrada sin aceptar la cotización.',409);
+        const config = normalizePurchaseConfiguration(configuracion, Number(totales.unidades));
+        const same=Number(sol.importe_acordado)===Number(config.importe_acordado)&&sol.fecha_primer_lote===config.fecha_primer_lote&&
+          Number(sol.cantidad_primer_lote)===config.cantidad_primer_lote&&Number(sol.adelanto_acordado||0)===Number(config.adelanto_acordado)&&
+          (sol.fecha_limite_pago||null)===config.fecha_limite_pago&&(sol.condiciones_entregas_siguientes||null)===config.condiciones_entregas_siguientes&&
+          (sol.observaciones_compra||null)===config.observaciones_compra;
+        if(same){await conn.commit();return {id_solicitud:Number(id),estado:'Cerrada',cotizacion_aceptada:true,repetida:true,...config};}
+        throw fail('La cotización ya fue aceptada; no se puede cambiar su configuración.',409);
+      }
+      if(Number(sol.importe_cotizado)<=0)throw fail('La respuesta del proveedor no contiene un importe cotizado válido.',409);
+      if (ordenes.some(o => o.estado !== 'Borrador')) throw fail('Las órdenes deben seguir en borrador para aceptar la cotización.', 409);
+      const config = normalizePurchaseConfiguration(configuracion, Number(totales.unidades));
+      await conn.query(`UPDATE solicitudes_cotizacion SET estado='Cerrada',importe_acordado=?,fecha_limite_pago=?,
+        fecha_primer_lote=?,cantidad_primer_lote=?,condiciones_entregas_siguientes=?,adelanto_acordado=?,observaciones_compra=?
+        WHERE id_solicitud=?`, [config.importe_acordado,config.fecha_limite_pago,config.fecha_primer_lote,
+        config.cantidad_primer_lote,config.condiciones_entregas_siguientes,config.adelanto_acordado,config.observaciones_compra,Number(id)]);
+      await conn.commit();
+      return { id_solicitud: Number(id), estado: 'Cerrada', cotizacion_aceptada: true, ...config };
+    } catch (error) { await conn.rollback(); throw error; }
+    finally { conn.release(); }
+  },
+  async rechazarCotizacion(id, motivo) {
+    if (!entero(Number(id))) throw fail('ID de solicitud inválido.');
+    const motivoRechazo=typeof motivo==='string'?motivo.trim():'';
+    if(!motivoRechazo||motivoRechazo.length>1000)throw fail('Indica el motivo del rechazo (máximo 1000 caracteres).');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[sol]] = await conn.query('SELECT estado,motivo_rechazo FROM solicitudes_cotizacion WHERE id_solicitud=? FOR UPDATE', [Number(id)]);
+      if (!sol) throw fail('Solicitud no encontrada.',404);
+      const [ordenes] = await conn.query(`SELECT o.id_orden,o.estado FROM solicitud_ordenes so
+        JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`, [Number(id)]);
+      if (!ordenes.length) throw fail('La solicitud no tiene órdenes asociadas.',409);
+      if (sol.estado === 'Cerrada' && ordenes.every(o => o.estado === 'Cancelada') && sol.motivo_rechazo===motivoRechazo) {
+        await conn.commit();
+        return {id_solicitud:Number(id),estado:'Cerrada',cotizacion_aceptada:false,ordenes_canceladas:ordenes.map(o=>Number(o.id_orden)),repetida:true};
+      }
+      if (sol.estado !== 'Respondida') throw fail('Solo se puede rechazar una cotización respondida.',409);
+      if (ordenes.some(o => o.estado !== 'Borrador')) throw fail('Solo se pueden cancelar borradores asociados a la cotización.',409);
+      const ids=ordenes.map(o=>Number(o.id_orden));
+      await conn.query("UPDATE solicitudes_cotizacion SET estado='Cerrada',motivo_rechazo=? WHERE id_solicitud=? AND estado='Respondida'",[motivoRechazo,Number(id)]);
+      const [result] = await conn.query("UPDATE ordenes_compra SET estado='Cancelada' WHERE id_orden IN (?) AND estado='Borrador'",[ids]);
+      if (Number(result.affectedRows)!==ids.length) throw fail('Cambió el estado de una orden vinculada; vuelve a consultar la solicitud.',409);
+      await conn.commit();
+      return {id_solicitud:Number(id),estado:'Cerrada',cotizacion_aceptada:false,ordenes_canceladas:ids};
+    } catch (error) { await conn.rollback(); throw error; }
+    finally { conn.release(); }
   },
   async obtener(id) {
     if(!entero(id))throw fail('ID de solicitud inválido.');
     const conn=await pool.getConnection();
     try {await conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');const data=await construirSolicitud(conn,id);await conn.commit();return data;}
     catch(error){await conn.rollback();throw error;}finally{conn.release();}
+  },
+  async archivoCotizacion(id) {
+    if(!entero(Number(id)))throw fail('ID de solicitud inválido.');
+    const [[row]]=await pool.query('SELECT archivo_clave,archivo_nombre,archivo_mime FROM solicitudes_cotizacion WHERE id_solicitud=? AND archivo_clave IS NOT NULL',[Number(id)]);
+    if(!row)throw fail('Documento de cotización no encontrado.',404);
+    return {...row,ruta:await comprobarArchivo(row.archivo_clave)};
   },
   async obtenerPdf(id) {
     const archivado=await leerPdfSolicitud(id);
@@ -248,6 +370,17 @@ export const solicitudCotizacionService = {
 function resumen(row) {
   return {id_solicitud:row.id_solicitud,id_proveedor:row.id_proveedor,codigo:row.codigo,
     proveedor:row.proveedor,fecha:row.fecha,estado:row.estado,total:row.total,
+    ordenes:row.ordenes??[],importe_cotizado:row.importe_cotizado??null,
+    condiciones_comerciales_cotizadas:row.condiciones_comerciales_cotizadas??null,
+    fecha_entrega_ofrecida:row.fecha_entrega_ofrecida??null,plazo_entrega_dias:row.plazo_entrega_dias??null,
+    observaciones_cotizacion:row.observaciones_cotizacion??null,importe_acordado:row.importe_acordado??null,
+    fecha_limite_pago:row.fecha_limite_pago??null,fecha_primer_lote:row.fecha_primer_lote??null,
+    fecha_envio:row.fecha_envio??null,fecha_respuesta:row.fecha_respuesta??null,motivo_rechazo:row.motivo_rechazo??null,
+    cantidad_primer_lote:row.cantidad_primer_lote??null,condiciones_entregas_siguientes:row.condiciones_entregas_siguientes??null,
+    adelanto_acordado:row.adelanto_acordado??null,observaciones_compra:row.observaciones_compra??null,
+    archivo_cotizacion_nombre:row.archivo_nombre??null,archivo_cotizacion_mime:row.archivo_mime??null,
+    archivo_cotizacion_url:row.archivo_clave?`/api/compras-masivas/solicitudes/${row.id_solicitud}/documento-cotizacion`:null,
+    contratos:[...new Set((row.distribuciones??[]).map(d=>Number(d.id_contrato)).filter(Number.isSafeInteger))],
     modelos:row.modelos??row.productos?.length??0,cantidad_ordenes:row.cantidad_ordenes??row.ordenes?.length??0,
     colegios:row.colegios??new Set((row.distribuciones??[]).map(d=>d.id_contrato)).size};
 }

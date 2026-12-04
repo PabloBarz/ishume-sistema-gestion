@@ -436,6 +436,7 @@
 .recepciones-detail-heading h2 { font-size: 23px; }
 .recepciones-detail-heading p strong { color: var(--text); font-weight: 650; }
 .recepciones-resumen-detail { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.recepciones-fecha-aprobacion { margin: 0 0 12px; color: var(--text-muted); font-size: 13px; }
 .recepciones-resumen-detail .recepciones-kpi { position: relative; display: grid; grid-template-columns: 40px minmax(0,1fr); grid-template-rows: auto auto; align-items: center; column-gap: 12px; row-gap: 4px; min-height: 88px; padding: 14px 16px; }
 .recepciones-resumen-detail .recepciones-kpi-icono { position: static; grid-column: 1; grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 10px; font-size: 18px; }
 .recepciones-kpi-pedidas .recepciones-kpi-icono { color: #635bff; background: #eeedff; }

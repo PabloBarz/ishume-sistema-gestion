@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import { compraMasivaService } from '../src/services/compraMasivaService.js';
 import { contratoService } from '../src/services/contratoService.js';
 import { proveedorService } from '../src/services/proveedorService.js';
@@ -7,9 +8,17 @@ import { disenioService } from '../src/services/disenioService.js';
 import { pool } from '../src/config/db.js';
 import { contratoPedidoService } from '../src/services/contratoPedidoService.js';
 
+test('replacement purchase keeps the imported source contract snapshot unchanged',async()=>{
+  const source=await readFile(new URL('../src/services/compraMasivaService.js',import.meta.url),'utf8');
+  assert.match(source,/VALUES \(\?, 'API', \?, \?, \?\) ON DUPLICATE KEY UPDATE\s+id_contrato=LAST_INSERT_ID\(id_contrato\)/);
+  assert.doesNotMatch(source,/ON DUPLICATE KEY UPDATE\s+id_contrato=LAST_INSERT_ID\(id_contrato\),\s+cliente_colegio=VALUES/);
+});
+
 test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva colegios', async () => {
   const getContrato = contratoService.obtenerPorId;
   const getProveedores = proveedorService.listarActivos;
+  const getResumen = contratoPedidoService.agregarResumenCantidades;
+  contratoPedidoService.agregarResumenCantidades=async contrato=>contrato;
   contratoService.obtenerPorId = async (id) => ({
     id_contrato: Number(id), colegio: `Colegio ${id}`, cliente: `Responsable ${id}`, fecha_entrega: null,
     productos: [{ id_modelo: 100, id_proveedor: 1, modelo: 'Cuadro A', categoria: 'Cuadro', estado:1, estado_diseno:1, estado_categoria:1, cantidad: 30 }],
@@ -43,11 +52,13 @@ test('revisión: agrupa por modelo y proveedor, valida cantidades y conserva col
   } finally {
     contratoService.obtenerPorId = getContrato;
     proveedorService.listarActivos = getProveedores;
+    contratoPedidoService.agregarResumenCantidades=getResumen;
   }
 });
 
 test('combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos', async () => {
-  const originales={contrato:contratoService.obtenerPorId,proveedores:proveedorService.listarActivos};
+  const originales={contrato:contratoService.obtenerPorId,proveedores:proveedorService.listarActivos,resumen:contratoPedidoService.agregarResumenCantidades};
+  contratoPedidoService.agregarResumenCantidades=async contrato=>contrato;
   contratoService.obtenerPorId=async()=>({id_contrato:300,colegio:'Colegio con combo',cliente:'Prueba',fecha_entrega:null,
     productos:[
       {id_modelo:110,id_proveedor:1,modelo:'Cuadro A',categoria:'Cuadros',cantidad:10,estado:1,estado_diseno:1,estado_categoria:1},
@@ -63,7 +74,7 @@ test('combos: productos expandidos se agrupan por modelo y proveedor sin volver 
     assert.equal(ordenes.length,2,'Cada proveedor recibe su orden');
     assert.deepEqual(ordenes.map(o=>[o.id_proveedor,o.productos[0].id_modelo,o.productos[0].cantidad]),[[1,110,10],[2,220,5]]);
     assert.equal(ordenes.reduce((total,o)=>total+o.productos[0].cantidad,0),15,'El detalle combo no vuelve a sumarse');
-  }finally{contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;}
+  }finally{contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;contratoPedidoService.agregarResumenCantidades=originales.resumen;}
 });
 
 test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes', { skip: process.env.TEST_MYSQL !== '1' }, async () => {
@@ -148,7 +159,8 @@ test('MySQL: inserciones, distribuciones, idempotencia y rollback sin compras pe
 });
 
 test('códigos por proveedor: independientes, concurrentes, reintentables y sin escrituras reales', async () => {
-  const originales = { conexion: pool.getConnection, contrato: contratoService.obtenerPorId, proveedores: proveedorService.listarActivos };
+  const originales = { conexion: pool.getConnection, contrato: contratoService.obtenerPorId, proveedores: proveedorService.listarActivos, resumen: contratoPedidoService.agregarResumenCantidades };
+  contratoPedidoService.agregarResumenCantidades=async contrato=>contrato;
   const catalogo = [{id_proveedor:42,razon_social:'LALO'},{id_proveedor:73,razon_social:'Joselito'},{id_proveedor:84,razon_social:'LíderBook'}];
   let registros = [
     {id_orden:101,id_proveedor:42,codigo:'OC-LAL-0008'},
@@ -252,6 +264,7 @@ test('códigos por proveedor: independientes, concurrentes, reintentables y sin 
 
   } finally {
     pool.getConnection=originales.conexion;contratoService.obtenerPorId=originales.contrato;proveedorService.listarActivos=originales.proveedores;
+    contratoPedidoService.agregarResumenCantidades=originales.resumen;
   }
 });
 

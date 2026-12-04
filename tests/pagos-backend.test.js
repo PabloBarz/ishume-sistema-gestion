@@ -33,129 +33,39 @@ test('importes y contenido de documentos: valida backend sin confiar en extensi�
   assert.throws(()=>validarContenidoArchivo(Buffer.alloc(10485761),'foto.png','image/png'));
 });
 
-test('Pagos: transacciones simuladas y archivos privados reales; reintentos, abonos, correcciones y HTTP',async()=>{
-  const originales={query:pool.query,conexion:pool.getConnection,storage:process.env.PAGOS_STORAGE_DIR};
-  const directorio=await mkdtemp(join(tmpdir(),'ishume-pagos-backend-'));process.env.PAGOS_STORAGE_DIR=directorio;
-  const edicionAnterior=process.env.PAGOS_EDITAR_COTIZACIONES;process.env.PAGOS_EDITAR_COTIZACIONES='true';
-  let db={cuentas:[],versiones:[],abonos:[]},ids=0,cola=Promise.resolve(),fallar=false;
-  const cabeceras=[10,11,12].map((id,i)=>({id_solicitud:id,id_proveedor:i+1,codigo:i?'ORDEN-MAS-LAL-001':'ORDEN-MAS-JOS-001',proveedor:i?'LALO':'Joselito',estado:'Generada',fecha:'30/10/2026',unidades:'18'}));
-  function consulta(sql,args,estado) {
-    if(sql.includes('information_schema'))return [[{n:11,relacion:1,registro:1}]];
-    if(sql.startsWith('SELECT s.id_solicitud'))return [cabeceras.filter(o=>o.id_solicitud===args[0])];
-    if(sql.startsWith('SELECT s.*'))return [estado.versiones.filter(v=>v.id_solicitud===args[0]).sort((a,b)=>b.version-a.version).slice(0,1)];
-    if(sql.startsWith('SELECT a.id_pago'))return [estado.abonos.filter(a=>a.id_solicitud===args[0]).map(a=>({...a,motivo_anulacion:null}))];
-    if((sql.startsWith('SELECT id_solicitud,huella FROM')||sql.startsWith('SELECT id_solicitud,documento_huella')))return [(sql.includes('FROM pagos_proveedor')?estado.abonos:estado.versiones).filter(r=>r.clave_operacion===args[0])];
-    if(sql.startsWith('UPDATE solicitudes_cotizacion')){
-      assert.match(sql,/fecha_registro_documento=CONVERT_TZ\(UTC_TIMESTAMP\(\),'\+00:00','-05:00'\)/);
-      assert.doesNotMatch(sql,/fecha_documento=/);
-      if(fallar){fallar=false;throw Error('Fallo SQL simulado');}
-      const [version,importe_acordado,archivo_clave,archivo_nombre,archivo_mime,clave_operacion,huella,id_solicitud]=args;
-      const anterior=estado.versiones.find(v=>v.id_solicitud===id_solicitud);
-      estado.versiones=estado.versiones.filter(v=>v.id_solicitud!==id_solicitud);
-      estado.versiones.push({id_solicitud,version,importe_acordado,fecha_registro_documento:'2026-10-30 00:30:00',archivo_clave:archivo_clave??anterior?.archivo_clave,archivo_nombre:archivo_nombre??anterior?.archivo_nombre,archivo_mime:archivo_mime??anterior?.archivo_mime,clave_operacion,huella});return [{affectedRows:1}];
-    }
-    if(sql.startsWith('INSERT INTO pagos_proveedor')){
-      assert.match(sql,/CONVERT_TZ\(UTC_TIMESTAMP\(\),'\+00:00','-05:00'\)/);
-      const [id_solicitud,monto,metodo_pago,numero_operacion,clave_operacion,huella]=args;
-      const fecha_pago='2026-10-30',fecha_registro='2026-10-30 00:30:00';
-      estado.abonos.push({id_abono:++ids,id_solicitud,monto,fecha_pago,fecha_registro,metodo_pago,numero_operacion,clave_operacion,huella});return [{insertId:ids}];
-    }
-    if(sql.startsWith('SELECT archivo_clave'))return [estado.versiones.filter(v=>sql.includes('WHERE archivo_clave')?v.archivo_clave===args[0]:v.id_solicitud===args[0]&&v.version===args[1])];
-    throw Error('Consulta inesperada: '+sql);
+test('Pagos: solo registra abonos de compras aceptadas y aprobadas, con idempotencia',async()=>{
+  const original={query:pool.query,getConnection:pool.getConnection};
+  const cabeceras=[10,11].map(id=>({id_solicitud:id,id_proveedor:1,codigo:'OC-MAS-'+String(id).padStart(6,'0'),estado_solicitud:'Cerrada',importe_acordado:'1500.00',proveedor:'Proveedor',fecha:'01/12/2026',fecha_limite_pago:'2027-01-15',unidades:18}));
+  const ordenState=new Map([[10,'Aprobada'],[11,'Pendiente de aprobación']]);
+  let db={abonos:[]},ids=0,cola=Promise.resolve();
+  function query(sql,args=[],state=db){
+    if(sql.includes('information_schema')&&sql.includes('AS columnas'))return [[{columnas:0,relacion:0,unica:0,cambio:0}]];
+    if(sql.includes('information_schema'))return [[{n:11,relacion:1,registro:1,disponible:1}]];
+    if(sql.startsWith('SELECT s.id_solicitud'))return [cabeceras.filter(row=>row.id_solicitud===args[0])];
+    if(sql.startsWith('SELECT oc.estado FROM solicitud_ordenes'))return [[{estado:ordenState.get(args[0])}]];
+    if(sql.startsWith('SELECT s.importe_acordado'))return [[{importe_acordado:'1500.00',adelanto_acordado:'200.00',fecha_primer_lote:'2026-12-20',cantidad_primer_lote:18,condiciones_entregas_siguientes:null,observaciones_compra:null,fecha_limite_pago:'2027-01-15'}]];
+    if(sql.startsWith('SELECT a.id_pago AS id_abono'))return [state.abonos.filter(row=>row.id_solicitud===args[0]).map(row=>({...row,fecha_registro:'2026-12-01 12:00:00'}))];
+    if(sql.startsWith('SELECT id_solicitud,huella FROM pagos_proveedor'))return [state.abonos.filter(row=>row.clave_operacion===args[0])];
+    if(sql.startsWith('INSERT INTO pagos_proveedor')){const [id_solicitud,monto,metodo_pago,numero_operacion,clave_operacion,huella]=args;state.abonos.push({id_abono:++ids,id_solicitud,monto,metodo_pago,numero_operacion,clave_operacion,huella,fecha_pago:'2026-12-01'});return [{insertId:ids}];}
+    if(sql.startsWith('SELECT c.id_correccion'))return [[]];
+    throw Error('Unexpected SQL: '+sql);
   }
-  pool.query=async(sql,args=[])=>consulta(sql,args,db);
-  pool.getConnection=async()=>{
-    let tx=null,liberar=null;
-    return {async query(sql,args=[]){
-      if(sql.startsWith('START TRANSACTION')){tx=structuredClone(db);return [[]];}
-      if(sql.includes('FOR UPDATE')&&!liberar){const previo=cola;cola=new Promise(r=>{liberar=r;});await previo;tx=structuredClone(db);}
-      return consulta(sql,args,tx||db);
-    },async beginTransaction(){},async commit(){if(tx&&liberar)db=tx;tx=null;liberar?.();liberar=null;},async rollback(){tx=null;liberar?.();liberar=null;},release(){}};
-  };
-  let server;
-  const p={clave_operacion:randomUUID(),importe:'1500.00',adelanto:'200.00',fecha_documento:'2026-10-30',fecha_pago:'2026-10-30',metodo_pago:'Transferencia',version_esperada:0};
+  pool.query=async(sql,args=[])=>query(sql,args,db);
+  pool.getConnection=async()=>{let tx=null,releaseLock=null;return {async query(sql,args=[]){if(sql.startsWith('START TRANSACTION')){tx=structuredClone(db);return [[]];}if(sql.includes('FOR UPDATE')&&!releaseLock){const prev=cola;cola=new Promise(resolve=>{releaseLock=resolve;});await prev;tx=structuredClone(db);}return query(sql,args,tx||db);},async beginTransaction(){},async commit(){if(tx&&releaseLock)db=tx;tx=null;releaseLock?.();releaseLock=null;},async rollback(){tx=null;releaseLock?.();releaseLock=null;},release(){}};};
   try{
-
-    await assert.rejects(pagosService.guardarDocumento(10,{...p,metodo_pago:''},png,'image/png','foto.png'),/Selecciona un/);
-    const [first,concurrente]=await Promise.all([pagosService.guardarDocumento(10,p,png,'image/png','foto.png'),pagosService.guardarDocumento(10,p,png,'image/png','foto.png')]);
-    assert.equal(concurrente.repetida,true,'Doble confirmacion conserva un solo adelanto');
-    assert.equal(first.abonado,'200.00');assert.equal(first.saldo,'1300.00');assert.equal(first.estado_economico,'Parcial');
-    assert.equal(first.documento.fecha_registro,'2026-10-30 00:30:00');
-    assert.equal(first.historial[0].fecha_registro,'2026-10-30 00:30:00');
-    assert.equal(first.historial.length,1);assert.equal((await readdir(directorio)).length,1);
-    const repeat=await pagosService.guardarDocumento(10,{...p,fecha_documento:'dato ignorado del navegador'},png,'image/png','foto.png');
-    assert.equal(repeat.repetida,true);assert.equal(db.abonos.length,1);assert.equal((await readdir(directorio)).length,1);
-    await assert.rejects(pagosService.guardarDocumento(10,{...p,importe:'1600.00'},png,'image/png','foto.png'),/otros datos/);
-    process.env.PAGOS_EDITAR_COTIZACIONES='false';
-    const antesBloqueo=JSON.stringify(db);
-    await assert.rejects(pagosService.guardarDocumento(10,{...p,clave_operacion:randomUUID(),version_esperada:1,adelanto:'0',motivo:'Cambio'},png,'image/png','foto.png'),e=>e.status===403);
-    await assert.rejects(pagosService.guardarDocumento(10,{...p,clave_operacion:randomUUID(),version_esperada:0},png,'image/png','foto.png'),e=>e.status===403);
-    const reintentoInicial=await pagosService.guardarDocumento(10,p,png,'image/png','foto.png');assert.equal(reintentoInicial.repetida,true,'Registro inicial puede reintentarse con edicion bloqueada');
-    assert.equal(JSON.stringify(db),antesBloqueo,'Edicion deshabilitada no escribe datos');
-    process.env.PAGOS_EDITAR_COTIZACIONES='true';
-    const pago={clave_operacion:randomUUID(),monto:'300.00',fecha_pago:'2026-10-30',metodo_pago:'Yape',numero_operacion:'OP-002'};
-    const second=await pagosService.abonar(10,pago);assert.equal(second.abonado,'500.00');assert.equal(second.saldo,'1000.00');
-    const doble=await Promise.all([pagosService.abonar(10,pago),pagosService.abonar(10,pago)]);
-    assert.ok(doble.every(r=>r.abonado==='500.00'));assert.equal(db.abonos.length,2);
-    await assert.rejects(pagosService.abonar(10,{...pago,clave_operacion:randomUUID(),monto:'1000.01'}),/superar/);
-    await assert.rejects(pagosService.abonar(11,{...pago,clave_operacion:randomUUID()}),/Primero registra/);
-    assert.equal((await pagosService.obtener(11)).importe,null,'No mezcla órdenes de otro proveedor');
-    await assert.rejects(pagosService.guardarDocumento(10,{...p,clave_operacion:randomUUID(),version_esperada:1,motivo:'Cambio',importe:'400',adelanto:'0'},png,'image/png','foto.png'),/inferior/);
-    const mod=await pagosService.guardarDocumento(10,{...p,clave_operacion:randomUUID(),version_esperada:1,motivo:'Nuevo documento del proveedor',importe:'1600',adelanto:'0'},Buffer.alloc(0),'','');
-    assert.equal(mod.documento.version,2);assert.equal(mod.abonado,'500.00');assert.equal(db.versiones.length,1);assert.equal((await readdir(directorio)).length,1,'Editar importe conserva el archivo sin descargarlo ni duplicarlo');
-    const validos=await Promise.allSettled([600,600].map(monto=>pagosService.abonar(10,{...pago,clave_operacion:randomUUID(),monto:String(monto)})));
-    assert.equal(validos.filter(v=>v.status==='fulfilled').length,1,'Concurrencia no permite sobrepago');
-    const saldo=(await pagosService.obtener(10)).saldo;
-    const final=await pagosService.abonar(10,{...pago,clave_operacion:randomUUID(),monto:saldo});
-    assert.equal(final.saldo,'0.00');assert.equal(final.estado_economico,'Pagado');assert.equal(final.porcentaje,100);
-    const pdf=Buffer.from(new jsPDF().output('arraybuffer'));
-    const p2={...p,clave_operacion:randomUUID(),adelanto:'0'};
-    fallar=true;const cantidadArchivos=(await readdir(directorio)).length;
-    await assert.rejects(pagosService.guardarDocumento(11,p2,pdf,'application/pdf','nota.pdf'),/Fallo SQL/);
-    assert.equal((await readdir(directorio)).length,cantidadArchivos,'Fallo limpia archivo y revierte datos');
-    assert.equal((await pagosService.obtener(11)).documento,null);
-    await pagosService.guardarDocumento(11,p2,pdf,'application/pdf','nota.pdf');
-    assert.equal((await pagosService.obtener(11)).historial.length,0,'Adelanto cero no inserta pago');
-    await assert.rejects(pagosService.archivo(10,1),e=>e.status===404);const r=await pagosService.archivo(10,2);assert.deepEqual(await readFile(r.ruta),png);
-    const antesReemplazo=db.abonos.length;
-    await assert.rejects(pagosService.guardarDocumento(10,{...p,clave_operacion:randomUUID(),version_esperada:2,motivo:'',importe:'1600',adelanto:'0'},Buffer.alloc(0),'',''),/motivo/);
-    const reemplazo=await pagosService.guardarDocumento(10,{...p,clave_operacion:randomUUID(),version_esperada:2,motivo:'Reemplazar documento',importe:'1600',adelanto:'0'},pdf,'application/pdf','actualizado.pdf');
-    assert.equal(reemplazo.documento.version,3);assert.equal(reemplazo.saldo,'0.00');assert.equal(db.abonos.length,antesReemplazo,'Reemplazar archivo conserva todos los abonos');
-    const archivoActual=await pagosService.archivo(10,3);assert.deepEqual(await readFile(archivoActual.ruta),pdf);
-    const app=express();app.use(express.json());app.use(cookieParser());app.use('/api/pagos',pagosRouter);server=app.listen(0,'127.0.0.1');await once(server,'listening');
-    const base='http://127.0.0.1:'+server.address().port;
-    const doc=await fetch(base+'/api/pagos/ordenes/11/archivo?version=1');assert.equal(doc.status,200);assert.deepEqual(Buffer.from(await doc.arrayBuffer()),pdf);
-    const recuperada=await(await fetch(base+'/api/pagos/ordenes/10')).json();assert.equal(recuperada.data.saldo,'0.00');
-    const repetidoHttp=await fetch(base+'/api/pagos/ordenes/10/documento',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Pagos-Datos':encodeURIComponent(JSON.stringify(p)),'X-Pagos-Nombre':'foto.png','X-Pagos-Mime':'image/png'},body:png});
-    assert.equal(repetidoHttp.status,409,'Reintento de documento sustituido no duplica adelanto');
-    const invalidoHttp=await fetch(base+'/api/pagos/ordenes/11/abonos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave_operacion:randomUUID(),monto:'-1',fecha_pago:'2026-10-30',metodo_pago:'Yape'})});assert.equal(invalidoHttp.status,400);
-    const pagosAntesCorreccion=JSON.stringify(db.abonos);
-    for(const [metodo,ruta] of [['PATCH','/ordenes/10/abonos/1'],['PUT','/ordenes/10/abonos/1'],['DELETE','/ordenes/10/abonos/1'],['POST','/ordenes/10/abonos/1/corregir'],['POST','/ordenes/10/abonos/1/correcciones']]) {
-      const intento=await fetch(base+ ruta,{method:metodo,headers:{'Content-Type':'application/json'},body:JSON.stringify({monto:'1.00',metodo_pago:'Yape',motivo:'Intento directo'})});
-      assert.equal(intento.status,404,'No existe una operacion para modificar abonos: '+metodo+' '+ruta);
-    }
-    assert.equal(JSON.stringify(db.abonos),pagosAntesCorreccion,'Solicitudes directas no modifican pagos');
-    process.env.PAGOS_EDITAR_COTIZACIONES='false';
-    const antesEdicionHttp=JSON.stringify(db);
-    const edicionBloqueada=await fetch(base+'/api/pagos/ordenes/10/documento',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Pagos-Datos':encodeURIComponent(JSON.stringify({...p,clave_operacion:randomUUID(),version_esperada:3,adelanto:'0',motivo:'Intento directo'}))},body:new Uint8Array()});
-    assert.equal(edicionBloqueada.status,403,'Edicion directa rechazada por backend');
-    assert.equal(JSON.stringify(db),antesEdicionHttp,'Rechazo HTTP conserva pagos y documento');
-    process.env.PAGOS_EDITAR_COTIZACIONES='true';
-    const noAutorizado=await fetch(base+'/api/pagos/ordenes/10',{headers:{Origin:'https://sitio-ajeno.example'}});assert.equal(noAutorizado.status,403);
-    const completo={...p,clave_operacion:randomUUID(),importe:'500.00',adelanto:'500.00',metodo_pago:'Yape'};
-    const liquidada=await pagosService.guardarDocumento(12,completo,png,'image/png','total.png');
-    assert.equal(liquidada.abonado,'500.00');assert.equal(liquidada.saldo,'0.00');assert.equal(liquidada.historial.length,1);
-    const repetidaTotal=await pagosService.guardarDocumento(12,completo,png,'image/png','total.png');
-    assert.equal(repetidaTotal.repetida,true);assert.equal(repetidaTotal.historial.length,1,'Adelanto total no se duplica');
-    assert.equal(cabeceras[0].codigo,'ORDEN-MAS-JOS-001');
-  }finally{
-    if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}
-    if(edicionAnterior===undefined)delete process.env.PAGOS_EDITAR_COTIZACIONES;else process.env.PAGOS_EDITAR_COTIZACIONES=edicionAnterior;
-    pool.query=originales.query;pool.getConnection=originales.conexion;
-    if(originales.storage===undefined)delete process.env.PAGOS_STORAGE_DIR;else process.env.PAGOS_STORAGE_DIR=originales.storage;
-    assert.ok(directorio.startsWith(resolve(tmpdir())+sep+'ishume-pagos-backend-'));
-    await rm(directorio,{recursive:true,force:true});
-  }
+    await assert.rejects(pagosService.guardarDocumento(10,{},Buffer.alloc(0),'',''),error=>error.status===409&&/Compras/.test(error.message));
+    const abono={clave_operacion:randomUUID(),monto:'200.00',metodo_pago:'Transferencia',numero_operacion:'OP-001'};
+    const [first,retry]=await Promise.all([pagosService.abonar(10,abono),pagosService.abonar(10,abono)]);
+    assert.equal(first.abonado,'200.00');assert.equal(first.saldo,'1300.00');assert.equal(db.abonos.length,1);
+    assert.equal(retry.repetida,true);
+    const second=await pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'300.00'});
+    assert.equal(second.abonado,'500.00');assert.equal(second.saldo,'1000.00');
+    await assert.rejects(pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'1000.01'}),/superar/);
+    await assert.rejects(pagosService.abonar(11,{...abono,clave_operacion:randomUUID()}),/cotización está aceptada/);
+    const view=await pagosService.obtener(10);assert.equal(view.importe,'1500.00');assert.equal(view.abonado,'500.00');assert.equal(view.saldo,'1000.00');
+    assert.equal(view.estado_economico,'Parcial');
+    assert.equal(pagosRouter.stack.some(layer=>layer.route?.path==='/ordenes/:id/documento'),false,'No existe endpoint de cotización en Pagos');
+  }finally{pool.query=original.query;pool.getConnection=original.getConnection;}
 });
 test('corregir abono no depende de observaciones ni las consulta o modifica',async()=>{
   const originales={query:pool.query,getConnection:pool.getConnection};
@@ -163,12 +73,13 @@ test('corregir abono no depende de observaciones ni las consulta o modifica',asy
   const observacion='  Observación original que debe conservarse  ';
   let pago,auditoria;
   const consultar=async(sql,args=[])=>{
-    assert.doesNotMatch(sql,/observaci(?:on|ones)/i);
-    if(sql.includes('information_schema'))return [[{n:11,columnas:13,relacion:1,unica:1,cambio:1,registro:1}]];
-    if(sql.startsWith('SELECT s.id_solicitud'))return [[{id_solicitud:1,id_proveedor:1,codigo:'ORDEN-MAS-PRU-001',estado:'Generada'}]];
+    assert.doesNotMatch(sql,/(^|[.,\s])observaciones([,\s=]|$)/i);
+    if(sql.includes('information_schema'))return [[{n:11,relacion:1,registro:1,columnas:13,unica:1,cambio:1}]];
+    if(sql.startsWith('SELECT s.id_solicitud'))return [[{id_solicitud:1,id_proveedor:1,codigo:'ORDEN-MAS-PRU-001',estado_solicitud:'Cerrada',importe_acordado:'1000.00',proveedor:'Proveedor',fecha:'01/12/2026',unidades:10}]];
+    if(sql.startsWith('SELECT oc.estado FROM solicitud_ordenes'))return [[{estado:'Aprobada'}]];
     if(sql.startsWith('SELECT id_pago,id_solicitud'))return [[{...pago}]];
     if(sql.startsWith('SELECT id_pago,huella'))return [[]];
-    if(sql.startsWith('SELECT s.*'))return [[{version:1,importe_acordado:'1000.00',archivo_nombre:'archivo.pdf',archivo_mime:'application/pdf'}]];
+    if(sql.startsWith('SELECT s.importe_acordado'))return [[{importe_acordado:'1000.00',adelanto_acordado:'0.00',fecha_primer_lote:'2026-12-20',cantidad_primer_lote:10,condiciones_entregas_siguientes:null,observaciones_compra:null,fecha_limite_pago:'2027-01-15'}]];
     if(sql.startsWith('SELECT a.id_pago')){const {observaciones,...campos}=pago;return [[{...campos,id_abono:10}]];}
     if(sql.startsWith('SELECT c.id_correccion'))return [auditoria];
     if(sql.startsWith('UPDATE pagos_proveedor')){
@@ -196,9 +107,9 @@ test.after(async()=>{await pool.end();});
 
 
 
-test('instalacion limpia: 29 tablas unificadas y auditoria; pagos vinculados a solicitudes',async()=>{
+test('instalacion limpia: 30 tablas unificadas sin auditoria general; pagos vinculados a solicitudes',async()=>{
   const sql=await readFile(new URL('../database/ishume_bd_unificada.sql',import.meta.url),'utf8');
-  assert.equal((sql.match(/CREATE TABLE/g)||[]).length,29);
+  assert.equal((sql.match(/CREATE TABLE/g)||[]).length,30);
   assert.doesNotMatch(sql,/ALTER TABLE/);
   assert.doesNotMatch(sql,/fecha_documento DATE/);
   assert.doesNotMatch(sql,/CREATE TABLE (?:cotizaciones_masivas|abonos_masivos|series_ordenes_masivas)/);

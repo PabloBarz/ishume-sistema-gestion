@@ -185,7 +185,7 @@ export async function init() {
     card.innerHTML = `<div class="panel-header colegio-header"><div><h2 class="panel-title">${esc(c.colegio)}</h2><p>${c.productos.length} ${c.productos.length===1?'modelo':'modelos'} · ${formatNumber(c.productos.reduce((s,p)=>s+p.cantidad_actual,0))} unidades actuales del contrato${c.orden_adicional ? ' · Nueva orden adicional' : ''}</p></div>
       <button type="button" class="btn-action btn-action-delete" data-quitar aria-label="Quitar ${esc(c.colegio)}"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button></div>
       <div class="table-scroll"><table class="table-custom compra-table"><thead><tr><th scope="col">Modelo</th><th scope="col">Cantidad</th><th scope="col">Proveedor</th></tr></thead><tbody>
-      ${c.productos.map((producto,index) => {const p={...producto,index};return `<tr><td>${esc(p.modelo)}</td><td><div class="compra-cantidad-control"><button type="button" data-cantidad-step="-1" data-index="${p.index}" aria-label="Reducir cantidad: ${esc(p.modelo)}">−</button><input type="number" class="input-custom" data-cantidad="${p.index}" value="${p.cantidad_pedir}" min="${p.cantidad_minima_pedir}" max="2147483647" step="1" aria-label="Cantidad: ${esc(p.modelo)}" aria-describedby="extra-${c.id_contrato}-${p.index}"><button type="button" data-cantidad-step="1" data-index="${p.index}" aria-label="Aumentar cantidad: ${esc(p.modelo)}">+</button></div><span class="cell-secondary compra-extra" id="extra-${c.id_contrato}-${p.index}" data-extra="${p.index}">${textoExtra(p)}</span></td><td><select class="input-custom" data-proveedor="${p.index}" aria-label="Proveedor de ${esc(p.modelo)}"><option value="">${proveedoresPara(p).length ? 'Selecciona proveedor' : 'Sin proveedor activo asignado al diseño'}</option>${proveedoresPara(p).map(v => `<option value="${v.id_proveedor}" ${v.id_proveedor === p.id_proveedor ? 'selected' : ''}>${esc(v.razon_social)}</option>`).join('')}</select></td></tr>`;}).join('')}
+      ${c.productos.map((producto,index) => {const p={...producto,index};const proveedor=proveedorPara(p);return `<tr><td>${esc(p.modelo)}</td><td><div class="compra-cantidad-control"><button type="button" data-cantidad-step="-1" data-index="${p.index}" aria-label="Reducir cantidad: ${esc(p.modelo)}">−</button><input type="number" class="input-custom" data-cantidad="${p.index}" value="${p.cantidad_pedir}" min="${p.cantidad_minima_pedir}" max="2147483647" step="1" aria-label="Cantidad: ${esc(p.modelo)}" aria-describedby="extra-${c.id_contrato}-${p.index}"><button type="button" data-cantidad-step="1" data-index="${p.index}" aria-label="Aumentar cantidad: ${esc(p.modelo)}">+</button></div><span class="cell-secondary compra-extra" id="extra-${c.id_contrato}-${p.index}" data-extra="${p.index}">${textoExtra(p)}</span></td><td>${proveedor ? `<span data-proveedor>${esc(proveedor.razon_social)}</span>` : '<span class="cell-secondary">Sin proveedor activo asignado al diseño</span>'}</td></tr>`;}).join('')}
       </tbody></table></div>
       <div class="table-footer compra-totals"><span data-total></span></div>`;
     colegios.append(card);
@@ -290,13 +290,6 @@ export async function init() {
     const card = quitar.closest('[data-contrato]');
     contratos.delete(Number(card.dataset.contrato)); card.remove(); actualizarResumen(); actualizarBuscador(); filtrarColegios(); showToast('Colegio quitado del pedido','info');
   });
-  colegios.addEventListener('change', event => {
-    const select = event.target.closest('[data-proveedor]');
-    if (!select || bloqueado) return;
-    const c = contratos.get(Number(select.closest('[data-contrato]').dataset.contrato));
-    c.productos[Number(select.dataset.proveedor)].id_proveedor = Number(select.value) || null;
-    actualizarResumen();
-  });
   function cambiar(event) {
     if (bloqueado) return;
     const control = event.target;
@@ -390,10 +383,12 @@ export async function init() {
     actualizarResumen();actualizarBuscador();filtrarColegios();
     input.disabled=bloqueado||pending||cargandoListado;
     estado.textContent = proveedores.length ? '' : 'No hay proveedores activos en MySQL. Activa un proveedor antes de comenzar.';
-    const destino=new URLSearchParams(location.hash.split('?')[1]||'').get('contrato');
-    if(destino!==null){
-      if(!/^[1-9]\d*$/.test(destino))estado.textContent='Contrato no válido.';
-      else await agregarContrato(Number(destino));
+    const params=new URLSearchParams(location.hash.split('?')[1]||'');
+    const destinos=params.get('contratos')??params.get('contrato');
+    if(destinos!==null){
+      const ids=destinos.split(',');
+      if(!ids.length||ids.length>100||ids.some(id=>!/^[1-9]\d*$/.test(id)))estado.textContent='Uno o más contratos no son válidos.';
+      else for(const id of ids)await agregarContrato(Number(id));
     }
   } catch (error) { if (form.isConnected) { estado.textContent = error.message; showToast(error.message,'error'); } }
 }

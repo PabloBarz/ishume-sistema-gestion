@@ -108,9 +108,9 @@ export async function init() {
   function accionesPago(o) {
     const cotizada=o.importe!=null;
     const pagada=cotizada&&o.saldo!=null&&centimos(String(o.saldo),true)===0;
-    const nombreMas=pagada?'Orden totalmente pagada':cotizada?'Agregar abono':'Registrar cotización';
-    return [['abono','plus-lg',nombreMas],['detalle','eye','Ver detalle'],['historial','clock-history','Historial'],['editar','pencil','Editar documento']].filter(([accion])=>accion!=='editar'||permitirEdicion).map(([accion,icono,nombre])=>
-      '<button class="btn-icon-outline" type="button" data-requires-permission="'+(accion==='abono'?'pagos.registrar_abono':accion==='editar'?'pagos.registrar_documento':'pagos.consultar')+'" data-pago-accion="'+accion+'" title="'+nombre+'" aria-label="'+nombre+'" '+((accion==='abono'&&pagada||accion==='editar'&&!cotizada)?'disabled':'')+'><i class="bi bi-'+icono+'" aria-hidden="true"></i></button>'
+    const nombreMas=pagada?'Orden totalmente pagada':'Registrar abono';
+    return [['abono','plus-lg',nombreMas],['detalle','eye','Ver detalle'],['historial','clock-history','Historial']].map(([accion,icono,nombre])=>
+      '<button class="btn-icon-outline" type="button" data-requires-permission="'+(accion==='abono'?'pagos.registrar_abono':'pagos.consultar')+'" data-pago-accion="'+accion+'" title="'+nombre+'" aria-label="'+nombre+'" '+(accion==='abono'&&(!cotizada||pagada)?'disabled':'')+'><i class="bi bi-'+icono+'" aria-hidden="true"></i></button>'
     ).join('');
   }
   async function cargarGeneral(pagina = 1) {
@@ -295,16 +295,16 @@ export async function init() {
   function vistaPago(vista) {
     el('pagosCorreccionForm').hidden=vista!=='correccion';
     el('pagosCorreccionGuardar').hidden=vista!=='correccion';
-    el('pagosCotizacionForm').hidden=vista!=='documento';
+    el('pagosCotizacionForm').hidden=true;
     el('pagosSeguimiento').hidden=vista!=='seguimiento';
     el('pagosAbonoForm').hidden=vista!=='abono';
     el('pagosHistorial').hidden=true;
     el('pagosHistorialSolo').hidden=vista!=='historial';
-    el('pagosGuardar').hidden=vista!=='documento';
+    el('pagosGuardar').hidden=true;
     el('pagosAbonoGuardar').hidden=vista!=='abono';
     el('pagosModalCerrar').textContent=['abono','documento','correccion'].includes(vista)?'Cancelar':'Cerrar';
     el('pagosProductos').classList.toggle('pagos-modal-abono',vista==='abono');
-    el('pagosProductos').classList.toggle('pagos-modal-cotizacion',vista==='documento');
+    el('pagosProductos').classList.remove('pagos-modal-cotizacion');
     el('pagosProductos').classList.toggle('pagos-modal-correccion',vista==='correccion');
   }
   function presentarEconomia(data) {
@@ -313,7 +313,7 @@ export async function init() {
     el('pagosGuardar').disabled=!data.habilitado;
     vistaPago('seguimiento');
     const doc=data.documento;
-    el('pagosArchivoGuardado').innerHTML=!doc?'<p>Sin documento registrado.</p>':'<p>'+esc(doc.nombre)+'</p>'+(doc.mime.startsWith('image/')?imagenAdjunta(doc.url,'Documento guardado'):'<a class="btn-link" href="'+esc(doc.url)+'" target="_blank" rel="noopener">Ver PDF</a>');
+    el('pagosArchivoGuardado').innerHTML=doc?'<p>Compra configurada. Primer lote: '+esc(doc.cantidad_primer_lote||'—')+' unidades para '+esc(doc.fecha_primer_lote||'—')+'.</p>':'<p>Sin configuración comercial aprobada.</p>';
     const pagos=Array.isArray(data.historial)?[...data.historial]:[];
     pagos.sort((a,b)=>String(a.fecha_pago).localeCompare(String(b.fecha_pago))||(Number(a.id_abono)||0)-(Number(b.id_abono)||0));
     const ultimo=pagos.at(-1);
@@ -381,13 +381,13 @@ export async function init() {
       if(!activo||!root.isConnected)return;
       if(data.id_solicitud!==id||!esMasiva(data))throw Error('Orden no valida.');
       consultada=data;
-      const cotizada=!!data.documento&&data.importe!=null;
+      const cotizada=data.importe!=null;
       if((accion==='abono'||accion==='editar')&&!data.habilitado)throw Error('Falta preparar la base de datos de Pagos.');
       if(accion==='editar'&&!cotizada)throw Error('Registra primero la cotizaci\u00f3n con el bot\u00f3n +.');
       if(accion==='abono'&&cotizada&&centimos(String(data.saldo),true)===0)throw Error('Esta orden no tiene saldo pendiente.');
       orden=data;economiaActual=data;el('pagosProductosTitulo').textContent=data.codigo;el('pagosProveedorNombre').textContent=data.proveedor;
       el('pagosModalEstado').textContent='';el('pagosProductos').querySelector('.pagos-limitacion').hidden=data.habilitado;
-      if(accion==='abono'&&!cotizada)prepararDocumento();
+      if(accion==='abono'&&!cotizada)throw Error('La compra todavía no tiene una cotización aceptada y aprobada.');
       else if(accion==='abono'){el('pagosProductosTitulo').textContent='Registrar abono';
         el('pagosProveedorNombre').textContent=data.codigo+' \u00b7 '+data.proveedor;
         el('pagosAbonoResumen').innerHTML='<div><dt>Total acordado</dt><dd>'+moneda(data.importe)+'</dd></div><div><dt>Abonado acumulado</dt><dd>'+moneda(data.abonado)+'</dd></div><div><dt>Saldo actual</dt><dd>'+moneda(data.saldo)+'</dd></div>';

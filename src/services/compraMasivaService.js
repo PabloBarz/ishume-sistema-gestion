@@ -8,6 +8,13 @@ import { withModelImageUrl } from './modelImageService.js';
 
 const revisiones = new Map();
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+export function validarEnvioAprobacion(estadoOrden, estadoSolicitud, configuracionCompleta = false) {
+  if (estadoOrden !== 'Borrador') throw fail('Solo se pueden enviar a aprobación órdenes en borrador.', 409);
+  if (estadoSolicitud !== 'Cerrada' || !configuracionCompleta) throw fail('Acepta la cotización y completa la configuración de compra antes de enviarla a aprobación.', 409);
+}
+export function validarAprobacionOrden(estadoOrden) {
+  if (estadoOrden !== 'Pendiente de aprobación') throw fail('Solo se pueden aprobar órdenes pendientes de aprobación.', 409);
+}
 const entero = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
 const huella = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -88,6 +95,45 @@ async function preparar(entrada) {
 }
 
 export const compraMasivaService = {
+  async enviarOrdenAprobacion(id) {
+    if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) throw fail('Orden inválida.');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[orden]] = await conn.query(`SELECT o.id_orden,o.estado,s.estado AS estado_solicitud,
+        s.importe_acordado,s.fecha_primer_lote,s.cantidad_primer_lote,s.adelanto_acordado
+        FROM ordenes_compra o JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+        JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud
+        WHERE o.id_orden=? FOR UPDATE`, [Number(id)]);
+      if (!orden) throw fail('Orden no encontrada.', 404);
+      validarEnvioAprobacion(orden.estado, orden.estado_solicitud,
+        orden.importe_acordado!=null&&orden.fecha_primer_lote!=null&&Number(orden.cantidad_primer_lote)>0&&
+        (orden.adelanto_acordado==null||Number(orden.adelanto_acordado)<=Number(orden.importe_acordado)));
+      await conn.query("UPDATE ordenes_compra SET estado='Pendiente de aprobación' WHERE id_orden=? AND estado='Borrador'", [Number(id)]);
+      await conn.commit();
+      return { id_orden: Number(id), estado: 'Pendiente de aprobación' };
+    } catch (error) { await conn.rollback(); throw error; }
+    finally { conn.release(); }
+  },
+  async aprobarOrden(id) {
+    if (!Number.isSafeInteger(Number(id)) || Number(id) < 1) throw fail('ID de orden inválido.');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[orden]] = await conn.query(`SELECT o.id_orden,o.estado,s.estado AS estado_solicitud,
+        s.importe_acordado,s.fecha_primer_lote,s.cantidad_primer_lote
+        FROM ordenes_compra o JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+        JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud WHERE o.id_orden=? FOR UPDATE`, [Number(id)]);
+      if (!orden) throw fail('Orden no encontrada.', 404);
+      if(orden.estado_solicitud!=='Cerrada'||orden.importe_acordado==null||orden.fecha_primer_lote==null||Number(orden.cantidad_primer_lote)<=0)
+        throw fail('La orden no tiene una cotización aceptada y configurada.',409);
+      validarAprobacionOrden(orden.estado);
+      await conn.query("UPDATE ordenes_compra SET estado='Aprobada' WHERE id_orden=?", [Number(id)]);
+      await conn.commit();
+      return { id_orden: Number(id), estado: 'Aprobada' };
+    } catch (error) { await conn.rollback(); throw error; }
+    finally { conn.release(); }
+  },
   async buscarOrdenes(texto = '', pagina = 1) {
     if (typeof texto !== 'string' || texto.length > 200 || !Number.isInteger(pagina) || pagina < 1 || pagina > 1000000) throw fail('Búsqueda de órdenes inválida.');
     const patron = `%${texto.trim().replace(/[=%_]/g, (c) => `=${c}`)}%`;
@@ -173,8 +219,7 @@ export const compraMasivaService = {
       for (const contrato of actual.contratos) {
         await conn.query(`INSERT INTO contratos_referencia (id_contrato_api, origen, cliente_colegio, cliente_nombre, fecha_entrega)
           VALUES (?, 'API', ?, ?, ?) ON DUPLICATE KEY UPDATE
-          id_contrato=LAST_INSERT_ID(id_contrato), cliente_colegio=VALUES(cliente_colegio),
-          cliente_nombre=VALUES(cliente_nombre), fecha_entrega=VALUES(fecha_entrega)`,
+          id_contrato=LAST_INSERT_ID(id_contrato)`,
         [contrato.id_contrato, contrato.colegio, contrato.cliente || null, contrato.fecha_entrega || null]);
         const [[referencia]] = await conn.query('SELECT id_contrato FROM contratos_referencia WHERE id_contrato_api=?', [contrato.id_contrato]);
         for (const p of contrato.productos) {

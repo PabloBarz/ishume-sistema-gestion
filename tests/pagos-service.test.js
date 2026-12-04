@@ -16,28 +16,33 @@ test('vista general: consulta limitada y saldos desconocidos sin pagos internos'
     assert.equal(data.ordenes.length,20);assert.equal(data.hayMas,true);assert.equal(data.pagina,2);
     assert.equal(data.economia_disponible,false);
     assert.equal(data.proveedores[0].total,null);assert.equal(data.proveedores[0].cantidad,21);
-    assert.deepEqual(llamadas[2].args,[7]);assert.doesNotMatch(llamadas[2].sql,/LIKE|LIMIT|OFFSET/);
+    const resumenProveedor=llamadas.find(call=>call.sql.startsWith('SELECT s.id_proveedor,COUNT'));
+    assert.ok(resumenProveedor,'consulta agregada por proveedor');
+    assert.deepEqual(resumenProveedor.args,[7]);assert.doesNotMatch(resumenProveedor.sql,/LIKE|LIMIT|OFFSET/);
     assert.ok(data.ordenes.every(o=>o.importe===null&&o.abonado===null&&o.saldo===null&&o.estado_economico===null));
     assert.equal(data.ordenes[0].unidades,18);
-    assert.deepEqual(llamadas[1].args,['%liderbook=_=%%','%liderbook=_=%%',20]);
-    assert.match(llamadas[1].sql,/^SELECT/);assert.match(llamadas[1].sql,/LIMIT 21 OFFSET/);
-    assert.match(llamadas[1].sql,/utf8mb4_unicode_ci/);assert.match(llamadas[1].sql,/ORDEN-MAS/);
-    assert.doesNotMatch(llamadas[1].sql,/pagos_proveedor|INSERT|UPDATE|DELETE/);
+    const listado=llamadas.find(call=>call.sql.includes('LIMIT 21 OFFSET'));
+    assert.ok(listado,'consulta paginada de órdenes');
+    assert.deepEqual(listado.args,['%liderbook=_=%%','%liderbook=_=%%',20]);
+    assert.match(listado.sql,/^SELECT/);assert.match(listado.sql,/LIMIT 21 OFFSET/);
+    assert.match(listado.sql,/utf8mb4_unicode_ci/);assert.match(listado.sql,/ORDEN-MAS/);
+    assert.doesNotMatch(listado.sql,/pagos_proveedor|INSERT|UPDATE|DELETE/);
+    const cantidadConsultas=llamadas.length;
     for(const entrada of [{pagina:0},{pagina:1.5},{q:[]},{q:'x'.repeat(201)},{estado:'pagado'}])await assert.rejects(pagosService.listar(entrada),e=>e.status===400);
-    assert.equal(llamadas.length,3,'Validación previa a consultar');
+    assert.equal(llamadas.length,cantidadConsultas,'Validación previa a consultar');
     pool.query=async()=>[[]];
     assert.deepEqual((await pagosService.listar()).ordenes,[]);
   }finally{pool.query=original;}
 });
 test.after(async()=>{await pool.end();});
 
-test('no habilita guardado si las columnas existen pero la FK no apunta a la orden masiva',async()=>{
+test('el módulo Pagos rechaza registrar cotizaciones aunque el esquema de pagos esté disponible',async()=>{
   const original=pool.query;
   pool.query=async(sql)=>sql.includes('information_schema')?[[{n:11,relacion:0,registro:1}]]:[[]];
   try {
     const data=await pagosService.listar();
     assert.equal(data.economia_disponible,false);
-    await assert.rejects(pagosService.guardarDocumento(1,{},Buffer.from(''),'',''),e=>e.status===503);
+    await assert.rejects(pagosService.guardarDocumento(1,{},Buffer.from(''),'',''),e=>e.status===409&&/Compras/.test(e.message));
   } finally {pool.query=original;}
 });
 

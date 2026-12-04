@@ -4,6 +4,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { setupAuthTest } from '../integration-tests/authTestSupport.js';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { inflateSync } from 'node:zlib';
 import { generarOrdenCompraPdf } from '../src/services/ordenCompraPdfService.js';
 import { compraMasivaService } from '../src/services/compraMasivaService.js';
@@ -84,6 +85,40 @@ test('HTTP: descarga repetible y errores sin llamar al guardado', async () => {
     compraMasivaService.obtenerOrden = original; compraMasivaService.confirmar = confirmar;
     server.closeAllConnections(); await new Promise((r) => server.close(r));
   }
+});
+
+test('HTTP: cada PDF de una orden conserva proveedor, modelos y cantidades propios aunque comparta solicitud', async () => {
+  const original = compraMasivaService.obtenerOrden;
+  const ordenes = [
+    { ...orden, id_orden: 12, codigo: 'OC-PROV-A-12', proveedor: 'Proveedor A', id_proveedor: 1, total: 19,
+      productos: [{ id_modelo: 101, modelo: 'Modelo exclusivo A', cantidad: 19 }],
+      distribuciones: [{ id_modelo: 101, id_contrato: 1, colegio: 'Colegio A', modelo: 'Modelo exclusivo A', cantidad: 19 }] },
+    { ...orden, id_orden: 13, codigo: 'OC-PROV-B-13', proveedor: 'Proveedor B', id_proveedor: 2, total: 7,
+      productos: [{ id_modelo: 202, modelo: 'Modelo exclusivo B', cantidad: 7 }],
+      distribuciones: [{ id_modelo: 202, id_contrato: 2, colegio: 'Colegio B', modelo: 'Modelo exclusivo B', cantidad: 7 }] },
+  ];
+  compraMasivaService.obtenerOrden = async id => {
+    const found = ordenes.find(item => item.id_orden === id);
+    if (!found) throw Object.assign(new Error('Orden no encontrada.'), { status: 404 });
+    return found;
+  };
+  const app = express(); app.use(cookieParser()); app.use('/api/compras-masivas', compraRouter);
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  try {
+    for (const [index, id] of [12, 13].entries()) {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/compras-masivas/ordenes/${id}/pdf`);
+      assert.equal(response.status, 200);
+      const text = contenido(Buffer.from(await response.arrayBuffer()));
+      const own = ordenes[index], other = ordenes[1-index];
+      for (const value of [own.codigo, own.proveedor, own.productos[0].modelo, String(own.total)]) assert.ok(text.includes(value), value);
+      for (const value of [other.codigo, other.proveedor, other.productos[0].modelo]) assert.ok(!text.includes(value), value);
+    }
+  } finally { compraMasivaService.obtenerOrden = original; server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('órdenes guardadas ofrecen un PDF separado para cada orden interna', async () => {
+  const ui = await readFile(new URL('../public/js/module_compras/ordenes_guardadas.js', import.meta.url), 'utf8');
+  assert.match(ui, /ordenes\/\$\{x\.id_orden\}\/pdf/);
 });
 
 test('MySQL: descarga orden existente con cantidades y distribuciones reales, sin escrituras', { skip: process.env.TEST_MYSQL !== '1' }, async (t) => {

@@ -7,6 +7,7 @@
   <section class="card-panel" id="pedidosPanel" role="tabpanel" aria-labelledby="tabPendientes">
     <form class="panel-body ordenes-buscador" id="ordenesBuscador" role="search">
       <div><label class="form-label-custom" for="ordenesFiltro">Buscar</label><div class="colegio-buscador-campo ordenes-buscador-campo"><i class="bi bi-search" aria-hidden="true"></i><input class="input-custom" id="ordenesFiltro" type="search" maxlength="200" placeholder="Proveedor o código..." autocomplete="off" aria-describedby="ordenesEstado"><button class="btn-icon-outline" id="ordenesLimpiar" type="button" aria-label="Limpiar búsqueda" hidden><i class="bi bi-x" aria-hidden="true"></i></button></div></div>
+      <div id="ordenesFiltroEstadoWrap" hidden><label class="form-label-custom" for="ordenesEstadoFiltro">Estado de compra</label><select class="input-custom" id="ordenesEstadoFiltro"><option value="todas">Todas</option><option value="cotizacion">En cotización</option><option value="configurada">Cotización aceptada</option><option value="aprobacion">Pendiente de aprobación</option><option value="aprobada">Compras aprobadas</option><option value="parcial">Parcialmente recibidas</option><option value="completa">Completadas</option><option value="cancelada">Canceladas</option></select></div>
     </form>
     <p class="panel-note" id="ordenesEstado" role="status" aria-live="polite"></p>
     <div class="panel-body" id="ordenConsultada"></div>
@@ -25,6 +26,44 @@
       <div class="modal-header-custom"><h2 class="modal-title-custom" id="pedido-vista-title">Vista de pedidos pendientes</h2></div>
       <div class="panel-body pedido-vista-contenido" id="pedidoVistaContenido" aria-live="polite"></div>
       <div class="panel-body compra-totals"><a class="btn-cancel" id="pedidoVistaPdf" target="_blank" rel="noopener" hidden>Ver PDF</a><button class="btn-cancel" id="pedidoVistaCerrar" type="button">Cerrar</button></div>
+    </section>
+  </div>
+  <div class="modal-overlay orden-confirmacion compras-modal" id="respuestaCotizacionModal" aria-hidden="true" hidden>
+    <section class="card-panel modal-panel" aria-labelledby="respuestaCotizacionTitulo">
+      <div class="modal-header-custom"><h2 class="modal-title-custom" id="respuestaCotizacionTitulo">Registrar respuesta del proveedor</h2></div>
+      <form class="panel-body" id="respuestaCotizacionForm">
+        <label class="form-label-custom" for="respuestaImporte">Importe total que ofrece el proveedor (S/)</label><input class="input-custom" id="respuestaImporte" inputmode="decimal" min="0.01" step="0.01" required><p class="panel-note">Ingresa el precio acordado por todas las unidades de esta solicitud. Debe ser mayor que cero.</p>
+        <label class="form-label-custom" for="respuestaDocumento">Documento de cotización</label><input class="input-custom" id="respuestaDocumento" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+        <label class="form-label-custom" for="respuestaFecha">Fecha en que respondió el proveedor</label><input class="input-custom" id="respuestaFecha" type="date" required><p class="panel-note">Usa la fecha real de la respuesta; no puede ser anterior al envío ni posterior a hoy.</p>
+        <label class="form-label-custom" for="respuestaCondiciones">Condiciones acordadas con el proveedor</label><textarea class="input-custom" id="respuestaCondiciones" maxlength="2000" rows="3"></textarea><p class="panel-note">Anota precio incluido, forma de entrega u otras condiciones que ofreció.</p>
+        <div class="pagos-form-fila"><div><label class="form-label-custom" for="respuestaFechaEntrega">Fecha estimada de entrega ofrecida</label><input class="input-custom" id="respuestaFechaEntrega" type="date"><p class="panel-note">Es una fecha futura programada, no la fecha en que llegó el pedido.</p></div><div><label class="form-label-custom" for="respuestaPlazo">Plazo estimado de entrega (días)</label><input class="input-custom" id="respuestaPlazo" type="number" min="1" step="1"><p class="panel-note">Indica días si el proveedor no dio una fecha exacta.</p></div></div>
+        <label class="form-label-custom" for="respuestaObservaciones">Observaciones del proveedor</label><textarea class="input-custom" id="respuestaObservaciones" maxlength="2000" rows="2"></textarea>
+        <p id="respuestaCotizacionEstado" role="status" aria-live="polite"></p>
+        <div class="compra-totals"><button class="btn-cancel" type="button" data-cerrar-respuesta>Cancelar</button><button class="btn-primary-action" type="submit" data-requires-permission="compras.revisar">Guardar respuesta</button></div>
+      </form>
+    </section>
+  </div>
+  <div class="modal-overlay orden-confirmacion compras-modal" id="aceptarCotizacionModal" aria-hidden="true" hidden>
+    <section class="card-panel modal-panel" aria-labelledby="aceptarCotizacionTitulo">
+      <div class="modal-header-custom"><h2 class="modal-title-custom" id="aceptarCotizacionTitulo">Aceptar cotización y configurar compra</h2></div>
+      <form class="panel-body" id="aceptarCotizacionForm">
+        <label class="form-label-custom" for="compraImporteAcordado">Importe total acordado con el proveedor (S/)</label><input class="input-custom" id="compraImporteAcordado" inputmode="decimal" min="0.01" step="0.01" required><p class="panel-note">Este es el total de la compra aceptada; no es la suma de pagos realizados.</p>
+        <div class="pagos-form-fila"><div><label class="form-label-custom" for="compraFechaPrimerLote">Fecha estimada de llegada del primer lote</label><input class="input-custom" id="compraFechaPrimerLote" type="date" required><p class="panel-note">Debe ser hoy o una fecha posterior.</p></div><div><label class="form-label-custom" for="compraCantidadPrimerLote">Unidades que llegarán en el primer lote</label><input class="input-custom" id="compraCantidadPrimerLote" type="number" min="1" step="1" required><p class="panel-note">No puede superar las unidades pendientes de compra.</p></div></div>
+        <label class="form-label-custom" for="compraCondicionesSiguientes">Cómo se entregarán las unidades de los siguientes lotes</label><textarea class="input-custom" id="compraCondicionesSiguientes" maxlength="2000" rows="2"></textarea><p class="panel-note" id="compraCondicionesAyuda">Si quedan unidades después del primer lote, explica cuándo o cómo llegarán.</p>
+        <div class="pagos-form-fila"><div><label class="form-label-custom" for="compraAdelanto">Adelanto acordado (S/)</label><input class="input-custom" id="compraAdelanto" inputmode="decimal" min="0" step="0.01" value="0.00" required><p class="panel-note">Puede ser cero, pero no superar el importe total.</p></div><div><label class="form-label-custom" for="compraFechaLimite">Fecha límite para pagar el saldo</label><input class="input-custom" id="compraFechaLimite" type="date"><p class="panel-note">Si se indica, debe ser hoy o posterior a la aceptación.</p></div></div>
+        <p>Saldo pendiente por pagar: <strong id="compraSaldoConfiguracion">—</strong></p>
+        <label class="form-label-custom" for="compraObservaciones">Observaciones del acuerdo</label><textarea class="input-custom" id="compraObservaciones" maxlength="2000" rows="2"></textarea>
+        <p id="aceptarCotizacionEstado" role="status" aria-live="polite"></p>
+        <div class="compra-totals"><button class="btn-cancel" type="button" data-cerrar-aceptacion>Cancelar</button><button class="btn-primary-action" type="submit" data-requires-permission="compras.revisar">Aceptar y guardar configuración</button></div>
+      </form>
+    </section>
+  </div>
+  <div class="modal-overlay orden-confirmacion compras-modal" id="rechazarCotizacionModal" aria-hidden="true" hidden>
+    <section class="card-panel modal-panel" aria-labelledby="rechazarCotizacionTitulo"><div class="modal-header-custom"><h2 class="modal-title-custom" id="rechazarCotizacionTitulo">Rechazar oferta del proveedor</h2></div>
+      <form class="panel-body" id="rechazarCotizacionForm"><p class="panel-note">Rechazar esta oferta no cancela el contrato del colegio ni sus necesidades. Las órdenes borrador de esta oferta se cerrarán y podrás preparar otra compra.</p>
+        <label class="form-label-custom" for="motivoRechazo">Motivo del rechazo</label><textarea class="input-custom" id="motivoRechazo" maxlength="1000" required rows="3"></textarea>
+        <p id="rechazarCotizacionEstado" role="status" aria-live="polite"></p><div class="compra-totals"><button class="btn-cancel" type="button" data-cerrar-rechazo>Volver</button><button class="btn-danger-action" type="submit" data-requires-permission="compras.revisar">Rechazar oferta</button></div>
+      </form>
     </section>
   </div>
   <p id="solicitudEstado" class="text-sm" role="status" aria-live="polite"></p>

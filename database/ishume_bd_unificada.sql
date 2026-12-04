@@ -14,6 +14,59 @@ CREATE DATABASE IF NOT EXISTS bd_ishume
 USE bd_ishume;
 SET time_zone = '-05:00';
 
+-- Las identidades se crean al inicio para compartirlas con operaciones futuras.
+CREATE TABLE personas (
+  id_persona INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  nombres VARCHAR(120) NOT NULL,
+  apellidos VARCHAR(120) NOT NULL,
+  tipo_documento VARCHAR(30) NULL,
+  numero_documento VARCHAR(30) NULL,
+  telefono VARCHAR(30) NULL,
+  correo VARCHAR(150) NULL,
+  estado TINYINT(1) NOT NULL DEFAULT 1,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_personas_documento UNIQUE (tipo_documento, numero_documento),
+  CONSTRAINT chk_personas_documento_par CHECK (
+    (tipo_documento IS NULL AND numero_documento IS NULL)
+    OR (tipo_documento IS NOT NULL AND numero_documento IS NOT NULL)
+  ),
+  CONSTRAINT chk_personas_estado CHECK (estado IN (0, 1))
+) ENGINE=InnoDB;
+
+CREATE TABLE roles (
+  id_rol INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  codigo VARCHAR(40) NOT NULL,
+  nombre VARCHAR(80) NOT NULL,
+  descripcion VARCHAR(255) NULL,
+  estado TINYINT(1) NOT NULL DEFAULT 1,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_roles_codigo UNIQUE (codigo),
+  CONSTRAINT uq_roles_nombre UNIQUE (nombre),
+  CONSTRAINT chk_roles_estado CHECK (estado IN (0, 1))
+) ENGINE=InnoDB;
+
+CREATE TABLE usuarios (
+  id_usuario INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id_persona INT UNSIGNED NOT NULL,
+  username VARCHAR(60) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  id_rol INT UNSIGNED NOT NULL,
+  estado TINYINT(1) NOT NULL DEFAULT 1,
+  ultimo_acceso DATETIME NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT uq_usuarios_persona UNIQUE (id_persona),
+  CONSTRAINT uq_usuarios_username UNIQUE (username),
+  CONSTRAINT chk_usuarios_estado CHECK (estado IN (0, 1)),
+  CONSTRAINT fk_usuarios_persona FOREIGN KEY (id_persona)
+    REFERENCES personas(id_persona) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_usuarios_rol FOREIGN KEY (id_rol)
+    REFERENCES roles(id_rol) ON UPDATE CASCADE ON DELETE RESTRICT,
+  INDEX idx_usuarios_rol_estado (id_rol, estado)
+) ENGINE=InnoDB;
+
 -- 01. Proveedores: esquema funcional del modulo Compras.
 CREATE TABLE proveedores (
   id_proveedor INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -109,7 +162,7 @@ CREATE TABLE ordenes_compra (
   codigo VARCHAR(30) NOT NULL,
   id_proveedor INT UNSIGNED NOT NULL,
   fecha_emision DATE NOT NULL,
-  estado ENUM('Borrador','Enviada','Cotizada','Confirmada','Cancelada') NOT NULL DEFAULT 'Borrador',
+  estado ENUM('Borrador','Pendiente de aprobación','Aprobada','Parcialmente recibida','Recibida','Cancelada') NOT NULL DEFAULT 'Borrador',
   observaciones TEXT NULL,
   fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT uq_orden_codigo UNIQUE (codigo),
@@ -147,17 +200,30 @@ CREATE TABLE orden_distribuciones (
     REFERENCES contrato_detalles(id_detalle_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
--- 10. Ordenes masivas/cotizaciones: campos originales de Compras.
+-- 10. Solicitudes y respuestas de cotización, separadas de los términos aceptados de compra.
 CREATE TABLE solicitudes_cotizacion (
   id_solicitud INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   codigo VARCHAR(30) NOT NULL,
   id_proveedor INT UNSIGNED NOT NULL,
   fecha_emision DATE NOT NULL,
-  estado ENUM('Generada','Enviada','Cotizada','Confirmada','Cancelada') NOT NULL DEFAULT 'Generada',
+  fecha_envio DATE NULL COMMENT 'Fecha en que se envió la solicitud al proveedor',
+  fecha_respuesta DATE NULL COMMENT 'Fecha real de respuesta informada por el proveedor',
+  estado ENUM('Generada','Enviada','Respondida','Cerrada') NOT NULL DEFAULT 'Generada',
   clave_operacion CHAR(36) NOT NULL,
   huella CHAR(64) NOT NULL,
-  importe_acordado DECIMAL(12,2) NULL,
-  fecha_limite_pago DATE NULL COMMENT 'Fecha límite de pago acordada con el proveedor',
+  importe_cotizado DECIMAL(12,2) NULL COMMENT 'Importe total ofrecido por el proveedor en su respuesta',
+  condiciones_comerciales_cotizadas TEXT NULL,
+  fecha_entrega_ofrecida DATE NULL,
+  plazo_entrega_dias INT UNSIGNED NULL,
+  observaciones_cotizacion TEXT NULL,
+  motivo_rechazo TEXT NULL COMMENT 'Motivo por el que se rechazó esta oferta; no cancela el contrato de origen',
+  importe_acordado DECIMAL(12,2) NULL COMMENT 'Importe acordado al aceptar la cotización; base de pagos',
+  fecha_limite_pago DATE NULL COMMENT 'Fecha límite de pago acordada al configurar la compra',
+  fecha_primer_lote DATE NULL,
+  cantidad_primer_lote INT UNSIGNED NULL COMMENT 'Unidades agregadas esperadas en el primer lote',
+  condiciones_entregas_siguientes TEXT NULL,
+  adelanto_acordado DECIMAL(12,2) NULL,
+  observaciones_compra TEXT NULL,
   archivo_clave VARCHAR(100) NULL,
   archivo_nombre VARCHAR(255) NULL,
   archivo_mime VARCHAR(50) NULL,
@@ -165,7 +231,10 @@ CREATE TABLE solicitudes_cotizacion (
   documento_revision INT UNSIGNED NOT NULL DEFAULT 0,
   documento_operacion CHAR(36) NULL,
   documento_huella CHAR(64) NULL,
+  CONSTRAINT ck_sc_importe_cotizado CHECK (importe_cotizado IS NULL OR importe_cotizado > 0),
   CONSTRAINT ck_sc_importe CHECK (importe_acordado IS NULL OR importe_acordado > 0),
+  CONSTRAINT ck_sc_adelanto CHECK (adelanto_acordado IS NULL OR adelanto_acordado >= 0),
+  CONSTRAINT ck_sc_cantidad_primer_lote CHECK (cantidad_primer_lote IS NULL OR cantidad_primer_lote > 0),
   CONSTRAINT uq_sc_codigo UNIQUE (codigo),
   CONSTRAINT uq_sc_operacion UNIQUE (clave_operacion),
   CONSTRAINT uq_sc_archivo UNIQUE (archivo_clave),
@@ -239,7 +308,7 @@ CREATE TABLE recepciones (
   codigo_lote VARCHAR(50) NOT NULL,
   fecha_recepcion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   responsable VARCHAR(120) NULL,
-  estado ENUM('Pendiente','Inspeccionada','Cerrada') NOT NULL DEFAULT 'Pendiente',
+  estado ENUM('Borrador','Confirmada','Cancelada') NOT NULL DEFAULT 'Borrador',
   observaciones TEXT NULL,
   CONSTRAINT uq_recepcion_lote UNIQUE (codigo_lote),
   CONSTRAINT fk_recepcion_orden FOREIGN KEY (id_orden)
@@ -398,45 +467,6 @@ CREATE TABLE movimientos_inventario (
   INDEX idx_mi_fecha (fecha_movimiento, id_movimiento)
 ) ENGINE=InnoDB;
 
--- 24. Personas trabajadoras; los datos personales se separan de credenciales.
-CREATE TABLE personas (
-  id_persona INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  nombres VARCHAR(120) NOT NULL,
-  apellidos VARCHAR(120) NOT NULL,
-  tipo_documento VARCHAR(30) NULL,
-  numero_documento VARCHAR(30) NULL,
-  telefono VARCHAR(30) NULL,
-  correo VARCHAR(150) NULL,
-  estado TINYINT(1) NOT NULL DEFAULT 1,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT uq_personas_documento
-    UNIQUE (tipo_documento, numero_documento),
-  CONSTRAINT chk_personas_documento_par
-    CHECK (
-      (tipo_documento IS NULL AND numero_documento IS NULL)
-      OR
-      (tipo_documento IS NOT NULL AND numero_documento IS NOT NULL)
-    ),
-  CONSTRAINT chk_personas_estado CHECK (estado IN (0, 1))
-) ENGINE=InnoDB;
-
--- 25. Perfiles base; el codigo administrador queda reservado en Node.js.
-CREATE TABLE roles (
-  id_rol INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  codigo VARCHAR(40) NOT NULL,
-  nombre VARCHAR(80) NOT NULL,
-  descripcion VARCHAR(255) NULL,
-  estado TINYINT(1) NOT NULL DEFAULT 1,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT uq_roles_codigo UNIQUE (codigo),
-  CONSTRAINT uq_roles_nombre UNIQUE (nombre),
-  CONSTRAINT chk_roles_estado CHECK (estado IN (0, 1))
-) ENGINE=InnoDB;
-
 -- 26. Catalogo granular por modulo y operacion.
 CREATE TABLE permisos (
   id_permiso INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -446,28 +476,6 @@ CREATE TABLE permisos (
   descripcion VARCHAR(255) NULL,
   CONSTRAINT uq_permisos_codigo UNIQUE (codigo),
   CONSTRAINT uq_permisos_modulo_accion UNIQUE (modulo, accion)
-) ENGINE=InnoDB;
-
--- 27. Cuenta individual; id_persona UNIQUE implementa persona 1 : 0..1 usuario.
-CREATE TABLE usuarios (
-  id_usuario INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  id_persona INT UNSIGNED NOT NULL,
-  username VARCHAR(60) NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  id_rol INT UNSIGNED NOT NULL,
-  estado TINYINT(1) NOT NULL DEFAULT 1,
-  ultimo_acceso DATETIME NULL,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-    ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT uq_usuarios_persona UNIQUE (id_persona),
-  CONSTRAINT uq_usuarios_username UNIQUE (username),
-  CONSTRAINT chk_usuarios_estado CHECK (estado IN (0, 1)),
-  CONSTRAINT fk_usuarios_persona FOREIGN KEY (id_persona)
-    REFERENCES personas(id_persona) ON UPDATE CASCADE ON DELETE RESTRICT,
-  CONSTRAINT fk_usuarios_rol FOREIGN KEY (id_rol)
-    REFERENCES roles(id_rol) ON UPDATE CASCADE ON DELETE RESTRICT,
-  INDEX idx_usuarios_rol_estado (id_rol, estado)
 ) ENGINE=InnoDB;
 
 -- 28. Permisos heredados desde el rol base.
@@ -564,6 +572,7 @@ INSERT INTO permisos (codigo, modulo, accion, descripcion) VALUES
   ('compras.consultar', 'compras', 'consultar', 'Consultar compras y solicitudes.'),
   ('compras.revisar', 'compras', 'revisar', 'Revisar compras.'),
   ('compras.confirmar', 'compras', 'confirmar', 'Confirmar compras.'),
+  ('compras.aprobar', 'compras', 'aprobar', 'Aprobar órdenes de compra.'),
 
   ('colegios.consultar', 'colegios', 'consultar', 'Consultar colegios.'),
   ('contratos.consultar', 'contratos', 'consultar', 'Consultar contratos.'),

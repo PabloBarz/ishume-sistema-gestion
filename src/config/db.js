@@ -1,34 +1,30 @@
 import 'dotenv/config';
 import mysql from 'mysql2/promise';
 
-// Pool compartido para las consultas.
-export const pool = mysql.createPool({
-  host: process.env.DB_HOST || "localhost",
-  user: process.env.DB_USER ,
-  password: process.env.DB_PASSWORD ,
-  database: process.env.DB_NAME,
-  port: process.env.DB_PORT || 3306,
+const optionsFromEnv = env => ({
+  host: env.DB_HOST || 'localhost',
+  user: env.DB_USER,
+  password: env.DB_PASSWORD,
+  database: env.DB_NAME,
+  port: env.DB_PORT || 3306,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
-  timezone: "-05:00",
+  timezone: '-05:00',
 });
 
-// Zona de las sesiones SQL: America/Lima (UTC-05:00). timezone del driver
-// solo controla conversiones JavaScript; no configura CURRENT_TIMESTAMP en MySQL.
-pool.on('connection', connection => {
-  connection.query("SET time_zone = '-05:00'", error => {
-    if(error)connection.destroy();
+/** Creates the lazy mysql2 pool; mysql2 opens sockets only on its first query. */
+export function createDatabasePool({ driver = mysql, env = process.env } = {}) {
+  const instance = driver.createPool(optionsFromEnv(env));
+  // Keep the Lima session timezone for each real connection without probing it.
+  instance.on('connection', connection => {
+    connection.query("SET time_zone = '-05:00'", error => {
+      if (error) connection.destroy();
+    });
   });
-});
+  return instance;
+}
 
-// Comprueba la conexión al cargar este archivo.
-(async () => {
-  try {
-    const conn = await pool.getConnection();
-    console.log('Conexión a MySQL establecida correctamente');
-    conn.release();
-  } catch (error) {
-    console.error('Error al conectar con MySQL:', error.message);
-  }
-})();
+// Importing this singleton configures the driver but never obtains a connection.
+// The first application query initializes the underlying pool connection.
+export const pool = createDatabasePool();
