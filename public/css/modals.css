@@ -117,6 +117,8 @@ body:has(#inventoryModal.open) { overflow: hidden; }
   backdrop-filter: none;
 }
 .compras-modal[hidden] { display: none; }
+/* Los mensajes de validación solo ocupan espacio cuando tienen texto. */
+.compras-modal .field-error:empty { display: none; }
 body:has(.compras-modal.open) { overflow: hidden; }
 .compras-modal:is(#compraRevision, #solicitudRevision, #pedidoVista, #pagosProductos) .modal-panel {
   display: flex;

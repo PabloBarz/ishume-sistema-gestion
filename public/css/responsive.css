@@ -20,7 +20,6 @@
   .page-wrapper { padding: 20px 16px; }
   .stats-grid { gap: 12px; }
   .inventory-page .inventory-stats { gap: 12px; }
-  .inventory-page .stat-card { min-height: 146px; padding: 16px; }
   .inventory-panel-header { padding: 18px 20px; }
   .inventory-tablist { gap: 22px; padding: 0 20px; }
   .inventory-toolbar { padding: 16px 20px; }
@@ -66,7 +65,8 @@
   .inventory-toolbar .search-input-wrap { max-width: none; width: 100%; }
   .inventory-tablist { gap: 18px; padding: 0 16px; }
   .inventory-page .page-title { font-size: 24px; }
-  .inventory-page .stat-value { font-size: 22px; }
+  .inventory-page .inventory-stats { grid-template-columns: minmax(0, 1fr); }
+  .inventory-page .stat-card-inline .stat-value { font-size: 22px; }
   .inventory-panel-header { padding: 16px; }
   .inventory-toolbar { padding: 14px 16px; }
   .table-custom th, .table-custom td { padding: 10px 12px; }

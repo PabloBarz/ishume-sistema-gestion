@@ -44,10 +44,6 @@ const routes = {
     view: '/views/dashboard.html',
     loadModule: () => import('./module_compras/dashboard.js'),
   },
-  ejemplo: {
-    title: 'Vista de ejemplo', view: '/views/example.html',
-    loadModule: () => import('./module_compras/example.js'),
-  },
   inventario: {
     title: 'Catálogo', permission: 'inventario.consultar',
     view: '/views/inventario.html',

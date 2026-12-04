@@ -1,5 +1,6 @@
 import {consolidarOrden} from '../shared/consolidacionProductos.js';
-import { http, formatNumber, openOverlay, closeOverlay, showToast } from '../utils.js';
+import { http, formatNumber, openOverlay, closeOverlay, showToast, setError, clearErrors } from '../utils.js';
+import { CAMPOS_RESPUESTA, CAMPOS_ACEPTACION, erroresRespuesta, erroresAceptacion, importeNormalizado } from './validacionesCotizacion.js';
 import { esc, conectarTarjetas, claseEstado } from './ordenesCompraUi.js';
 import { filterSolicitations, paymentEligible, receiptEligible } from './workflowRules.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
@@ -66,8 +67,31 @@ export async function init() {
   function abrirModal(id){const modal=el(id);modal.hidden=false;openOverlay(id);}
   function cerrarModal(id){closeOverlay(id);el(id).hidden=true;}
   function fechaHoyLima(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Lima',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const get=name=>parts.find(p=>p.type===name)?.value;return `${get('year')}-${get('month')}-${get('day')}`;}
-  function abrirRespuesta(id){solicitudActiva=Number(id);const row=solicitudesGeneradas.find(x=>Number(x.id_solicitud)===solicitudActiva);el('respuestaCotizacionForm').reset();el('respuestaCotizacionEstado').textContent='';const today=fechaHoyLima();el('respuestaFecha').min=row?.fecha_envio||today;el('respuestaFecha').max=today;el('respuestaFecha').value=row?.fecha_respuesta||today;el('respuestaFechaEntrega').min=today;abrirModal('respuestaCotizacionModal');}
-  function abrirAceptacion(id,row){solicitudActiva=Number(id);el('aceptarCotizacionForm').reset();el('aceptarCotizacionEstado').textContent='';const today=fechaHoyLima();el('compraFechaPrimerLote').min=today;el('compraFechaLimite').min=today;el('compraAdelanto').value='0.00';el('compraImporteAcordado').value=row.importe_cotizado??'';el('compraCantidadPrimerLote').max=String(row.total||1);el('compraCantidadPrimerLote').value=String(row.total||'');actualizarSaldoConfiguracion();abrirModal('aceptarCotizacionModal');}
+  function abrirRespuesta(id){solicitudActiva=Number(id);const row=solicitudesGeneradas.find(x=>Number(x.id_solicitud)===solicitudActiva);el('respuestaCotizacionForm').reset();clearErrors(CAMPOS_RESPUESTA);el('respuestaCotizacionEstado').textContent='';const today=fechaHoyLima();el('respuestaFecha').min=row?.fecha_envio||today;el('respuestaFecha').max=today;el('respuestaFecha').value=row?.fecha_respuesta||today;el('respuestaFechaEntrega').min=today;abrirModal('respuestaCotizacionModal');}
+  function abrirAceptacion(id,row){solicitudActiva=Number(id);el('aceptarCotizacionForm').reset();clearErrors(CAMPOS_ACEPTACION);el('aceptarCotizacionEstado').textContent='';const today=fechaHoyLima();el('compraFechaPrimerLote').min=today;el('compraFechaLimite').min=today;el('compraAdelanto').value='0.00';el('compraImporteAcordado').value=row.importe_cotizado??'';el('compraCantidadPrimerLote').max=String(row.total||1);el('compraCantidadPrimerLote').value=String(row.total||'');actualizarSaldoConfiguracion();abrirModal('aceptarCotizacionModal');}
+  // Validación visual con los helpers compartidos de utils.js (borde rojo y mensaje bajo el campo).
+  const valoresRespuesta=()=>({importe:el('respuestaImporte').value,archivo:el('respuestaDocumento').files[0]||null,
+    fecha:el('respuestaFecha').value,fechaMin:el('respuestaFecha').min,fechaMax:el('respuestaFecha').max,
+    condiciones:el('respuestaCondiciones').value,fechaEntrega:el('respuestaFechaEntrega').value,
+    fechaEntregaMin:el('respuestaFechaEntrega').min,observaciones:el('respuestaObservaciones').value});
+  const valoresAceptacion=()=>({importe:el('compraImporteAcordado').value,fechaPrimerLote:el('compraFechaPrimerLote').value,
+    fechaPrimerLoteMin:el('compraFechaPrimerLote').min,cantidad:el('compraCantidadPrimerLote').value,
+    cantidadMax:el('compraCantidadPrimerLote').max,adelanto:el('compraAdelanto').value,
+    fechaLimite:el('compraFechaLimite').value,fechaLimiteMin:el('compraFechaLimite').min,observaciones:el('compraObservaciones').value});
+  function mostrarErrores(campos,errores){
+    clearErrors(campos.filter(id=>!errores[id]));
+    for(const id of campos)if(errores[id])setError(id,`err-${id}`,errores[id]);
+    const primero=campos.find(id=>errores[id]);
+    if(primero)el(primero).focus();
+    return !primero;
+  }
+  // Al corregir, solo se revisan los campos ya marcados: se quita el error o se actualiza su mensaje.
+  function revisarMarcados(campos,errores){
+    for(const id of campos){
+      if(el(id).getAttribute('aria-invalid')!=='true')continue;
+      if(errores[id])setError(id,`err-${id}`,errores[id]);else clearErrors([id]);
+    }
+  }
   function actualizarSaldoConfiguracion(){const total=Number(el('compraImporteAcordado').value),advance=Number(el('compraAdelanto').value);el('compraSaldoConfiguracion').textContent=Number.isFinite(total)&&Number.isFinite(advance)&&total>=advance?'S/ '+(total-advance).toFixed(2):'—';}
   function renderPendientes() {
     return `<div class="ordenes-tarjetas">${grupos.map(g=>`<article class="orden-tarjeta" data-grupo="${g.id_proveedor}">
@@ -287,8 +311,9 @@ export async function init() {
   el('ordenesEstadoFiltro').addEventListener('change',()=>{if(tab==='realizadas'){results.innerHTML=renderGeneradas(solicitudesGeneradas);}});
   el('respuestaCotizacionForm').addEventListener('submit',async event=>{
     event.preventDefault();if(ocupado||!solicitudActiva)return;
+    if(!mostrarErrores(CAMPOS_RESPUESTA,erroresRespuesta(valoresRespuesta()))){el('respuestaCotizacionEstado').textContent='';showToast('Revisa los campos marcados en la respuesta del proveedor.','warning');return;}
     const file=el('respuestaDocumento').files[0]||null;
-    const payload={clave_operacion:crypto.randomUUID(),importe_cotizado:el('respuestaImporte').value.trim(),fecha_respuesta:el('respuestaFecha').value,
+    const payload={clave_operacion:crypto.randomUUID(),importe_cotizado:importeNormalizado(el('respuestaImporte').value),fecha_respuesta:el('respuestaFecha').value,
       condiciones_comerciales_cotizadas:el('respuestaCondiciones').value.trim(),fecha_entrega_ofrecida:el('respuestaFechaEntrega').value||null,
       observaciones_cotizacion:el('respuestaObservaciones').value.trim()};
     const raw=file?await file.arrayBuffer():new Uint8Array();
@@ -301,12 +326,17 @@ export async function init() {
     }catch(error){el('respuestaCotizacionEstado').textContent=error.message;showToast(error.message,'error');}
     finally{form.querySelectorAll('input,textarea,button').forEach(n=>n.disabled=false);}
   });
+  for(const tipo of ['input','change']){
+    el('respuestaCotizacionForm').addEventListener(tipo,()=>revisarMarcados(CAMPOS_RESPUESTA,erroresRespuesta(valoresRespuesta())));
+    el('aceptarCotizacionForm').addEventListener(tipo,()=>revisarMarcados(CAMPOS_ACEPTACION,erroresAceptacion(valoresAceptacion())));
+  }
   el('aceptarCotizacionForm').addEventListener('input',actualizarSaldoConfiguracion);
   el('aceptarCotizacionForm').addEventListener('submit',async event=>{
     event.preventDefault();if(ocupado||!solicitudActiva)return;
-    const payload={importe_acordado:el('compraImporteAcordado').value.trim(),fecha_primer_lote:el('compraFechaPrimerLote').value,
+    if(!mostrarErrores(CAMPOS_ACEPTACION,erroresAceptacion(valoresAceptacion()))){el('aceptarCotizacionEstado').textContent='';showToast('Revisa los campos marcados en la configuración de la compra.','warning');return;}
+    const payload={importe_acordado:importeNormalizado(el('compraImporteAcordado').value),fecha_primer_lote:el('compraFechaPrimerLote').value,
       cantidad_primer_lote:el('compraCantidadPrimerLote').value,
-      adelanto_acordado:el('compraAdelanto').value.trim(),fecha_limite_pago:el('compraFechaLimite').value||null,observaciones_compra:el('compraObservaciones').value.trim()};
+      adelanto_acordado:importeNormalizado(el('compraAdelanto').value),fecha_limite_pago:el('compraFechaLimite').value||null,observaciones_compra:el('compraObservaciones').value.trim()};
     const form=el('aceptarCotizacionForm');form.querySelectorAll('input,textarea,button').forEach(n=>n.disabled=true);el('aceptarCotizacionEstado').textContent='Guardando configuración…';
     try{await http(`/api/compras-masivas/solicitudes/${solicitudActiva}/aceptar`,'PATCH',payload);cerrarModal('aceptarCotizacionModal');showToast('Cotización aceptada y compra configurada. Aún falta la aprobación gerencial.','success');await refrescar();}
     catch(error){el('aceptarCotizacionEstado').textContent=error.message;showToast(error.message,'error');}

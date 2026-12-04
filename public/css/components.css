@@ -556,18 +556,12 @@ body:has(.orden-confirmacion.open) { overflow: hidden; }
 .inventory-page .page-header { margin-bottom: 24px; }
 .inventory-page .page-title { font-size: 28px; letter-spacing: -.7px; }
 .inventory-page .page-subtitle { max-width: 620px; line-height: 1.55; }
-.inventory-page .inventory-stats { gap: 18px; }
-.inventory-page .stat-card {
-  min-width: 0;
-  min-height: 158px;
-  padding: 18px 20px;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-}
+/* Indicadores del catálogo: tarjeta horizontal compartida (.stat-card-inline), tres por fila. */
+.inventory-page .inventory-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.inventory-page .stat-card { box-shadow: var(--shadow-sm); }
 .inventory-page .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-.inventory-page .stat-icon { flex: 0 0 42px; width: 42px; height: 42px; }
-.inventory-page .stat-value { margin-top: 4px; font-size: 26px; }
-.inventory-page .stat-label { line-height: 1.4; }
+.inventory-page .stat-card-inline .stat-icon { width: 44px; height: 44px; font-size: 20px; }
+.inventory-page .stat-card-inline .stat-value { font-size: 24px; }
 .inventory-page .inventory-catalog { border-radius: var(--radius); box-shadow: var(--shadow-sm); }
 .inventory-panel-header { padding: 20px 24px; }
 .inventory-panel-header .panel-title { font-size: 16px; }
