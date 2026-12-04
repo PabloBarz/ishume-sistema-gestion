@@ -1,4 +1,4 @@
--- 32 tablas: 25 operativas y 7 de autenticacion/autorizacion.
+-- 34 tablas: 27 operativas y 7 de autenticacion/autorizacion.
 -- Esquema completo propuesto; las funcionalidades futuras aun requieren backend.
 -- Ejecutar solo en base vacia. Fuente unica del esquema de desarrollo.
 -- DB_NAME debe apuntar a bd_ishume al utilizar esta instalacion.
@@ -474,6 +474,69 @@ CREATE TABLE despacho_detalles (
     REFERENCES despachos(id_despacho) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT fk_dd_contrato_detalle FOREIGN KEY (id_detalle_contrato)
     REFERENCES contrato_detalles(id_detalle_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- 23.1 Seguimiento del despacho confirmado: Salida del almacen -> Llegada al colegio -> Recepcion.
+--      Cada acontecimiento se registra una sola vez (uq_ds_despacho_tipo) y el orden lo valida el backend.
+--      Historial inmutable (solo INSERT). El estado se calcula desde los acontecimientos; no se guarda.
+--      fecha_evento: cuando ocurrio (Lima, la indica el usuario). fecha_registro: cuando se registro (backend).
+--      id_usuario: quien lo registro (sesion). responsable: quien ejecuto la operacion (p. ej. el chofer).
+--      No genera movimientos de Kardex: la salida fisica ya se registro al confirmar el despacho.
+CREATE TABLE despacho_seguimientos (
+  id_seguimiento INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id_despacho INT UNSIGNED NOT NULL,
+  tipo ENUM('Salida','Llegada','Recepcion') NOT NULL,
+  fecha_evento DATETIME NOT NULL,
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id_usuario INT UNSIGNED NOT NULL,
+  responsable VARCHAR(120) NOT NULL,
+  receptor_nombre VARCHAR(120) NULL,
+  receptor_cargo VARCHAR(80) NULL,
+  receptor_documento VARCHAR(30) NULL,
+  conformidad ENUM('Conforme','Con observaciones') NULL,
+  observaciones VARCHAR(500) NULL,
+  clave_operacion CHAR(36) NOT NULL,
+  CONSTRAINT uq_ds_despacho_tipo UNIQUE (id_despacho, tipo),
+  CONSTRAINT uq_ds_clave_operacion UNIQUE (clave_operacion),
+  CONSTRAINT ck_ds_responsable CHECK (CHAR_LENGTH(TRIM(responsable)) > 0),
+  -- Solo la recepcion lleva receptor y conformidad, y en ella son obligatorios.
+  CONSTRAINT ck_ds_recepcion CHECK (
+    (tipo = 'Recepcion' AND receptor_nombre IS NOT NULL AND CHAR_LENGTH(TRIM(receptor_nombre)) > 0 AND conformidad IS NOT NULL)
+    OR (tipo <> 'Recepcion' AND receptor_nombre IS NULL AND receptor_cargo IS NULL
+        AND receptor_documento IS NULL AND conformidad IS NULL)
+  ),
+  -- «Con observaciones» exige registrar la observacion.
+  CONSTRAINT ck_ds_conformidad_observacion CHECK (
+    conformidad IS NULL OR conformidad = 'Conforme'
+    OR (observaciones IS NOT NULL AND CHAR_LENGTH(TRIM(observaciones)) > 0)
+  ),
+  CONSTRAINT fk_ds_despacho FOREIGN KEY (id_despacho)
+    REFERENCES despachos(id_despacho) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_ds_usuario FOREIGN KEY (id_usuario)
+    REFERENCES usuarios(id_usuario) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- 23.2 Evidencias de cada acontecimiento (JPG, PNG o PDF; hasta 5 por acontecimiento y 10 MB cada una).
+--      Los archivos se guardan fuera de public/ (storage/despachos) con nombre UUID y se descargan
+--      solo mediante una ruta autenticada. Se adjuntan al registrar el acontecimiento; no se editan ni eliminan.
+CREATE TABLE despacho_evidencias (
+  id_evidencia INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id_seguimiento INT UNSIGNED NOT NULL,
+  archivo_clave VARCHAR(100) NOT NULL,
+  archivo_nombre VARCHAR(255) NOT NULL,
+  archivo_mime VARCHAR(50) NOT NULL,
+  archivo_bytes INT UNSIGNED NOT NULL,
+  archivo_sha256 CHAR(64) NOT NULL,
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id_usuario INT UNSIGNED NOT NULL,
+  CONSTRAINT uq_de_archivo_clave UNIQUE (archivo_clave),
+  CONSTRAINT uq_de_seguimiento_archivo UNIQUE (id_seguimiento, archivo_sha256),
+  CONSTRAINT ck_de_mime CHECK (archivo_mime IN ('image/jpeg','image/png','application/pdf')),
+  CONSTRAINT ck_de_bytes CHECK (archivo_bytes BETWEEN 1 AND 10485760),
+  CONSTRAINT fk_de_seguimiento FOREIGN KEY (id_seguimiento)
+    REFERENCES despacho_seguimientos(id_seguimiento) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_de_usuario FOREIGN KEY (id_usuario)
+    REFERENCES usuarios(id_usuario) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- 24. Kardex: movimientos fisicos vinculados a su detalle de origen.

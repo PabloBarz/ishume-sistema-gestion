@@ -6,5 +6,6 @@ odd/
 .env
 /storage/pagos/
 /storage/ordenes/
+/storage/despachos/
 /storage/uploads/modelos/.gitkeep
 integration-tests/

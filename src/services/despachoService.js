@@ -105,7 +105,7 @@ async function cargarDespachos(conn, idContrato = null) {
   return new Map(filas.map(fila => [n(fila.id_contrato), fila]));
 }
 
-async function cargarLineasRegistradas(conn, idDespacho) {
+export async function cargarLineasRegistradas(conn, idDespacho) {
   const [filas] = await conn.query(`/* despacho:lineas_registradas */
     SELECT dd.id_despacho_detalle,dd.id_detalle_contrato,dd.cantidad_final,cd.id_modelo,m.nombre AS modelo,m.categoria,
       mi.id_movimiento,mi.fecha_movimiento

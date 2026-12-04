@@ -1,121 +1,245 @@
-import {consolidarOrden} from '../../public/js/shared/consolidacionProductos.js';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
+import { consolidarOrden } from '../../public/js/shared/consolidacionProductos.js';
+import { MAX_MODEL_IMAGE_BYTES, MODEL_IMAGE_PUBLIC_PATH, MODEL_IMAGE_STORAGE_DIRECTORY } from './modelImageService.js';
 
-const azul = [52, 69, 165];
-const tinta = [25, 36, 58];
-const gris = [99, 112, 134];
-const colorCorporativo = [91, 63, 249]; // #5B3FF9: solo ISHUME y la línea del PDF actual.
-const numero = (n) => new Intl.NumberFormat('es-PE').format(n);
-// RUC proporcionado por el usuario. Correo y celular son PROVISIONALES / FICTICIOS
-// para pruebas: reemplazarlos aquí cuando ISHUME confirme sus contactos reales.
-const emisorPdf = Object.freeze({ ruc: '10727174040', correo: 'compras@ishume.pe', celular: '+51 956 123 456' });
+// PDF de la orden de compra para el proveedor (A4 vertical, en puntos: 595 × 842).
+// Solo presentación: los datos llegan de compraMasivaService.obtenerOrden y no se modifican.
 
-// Conserva el nombre del servicio y la ruta existentes; solo cambia la presentación.
-export function generarOrdenCompraPdf(orden) {
-  const masiva = orden.version_documento >= 2;
-  const formal = orden.version_documento >= 3;
-  const actual = orden.version_documento >= 4;
-  const naranja = [255, 122, 0];
-  const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
-  doc.setProperties({ title: `${masiva ? 'Orden de compra' : 'Solicitud de cotización'} ${orden.codigo}`, author: 'ISHUME' });
-  const left = 46;
-  const width = doc.internal.pageSize.getWidth() - left * 2;
-  const bottom = doc.internal.pageSize.getHeight() - 60;
-  let y = 46;
-  const consolidado=consolidarOrden(orden);
+const NARANJA = [247, 147, 30]; // --brand-accent de la interfaz
+const NEGRO = [25, 19, 13]; // --brand-ink
+const TINTA = [33, 33, 33];
+const GRIS = [110, 110, 110];
+const LINEA = [218, 218, 218];
+const FONDO_ALTERNO = [255, 247, 238]; // naranja muy claro para filas alternas
+const MM = 72 / 25.4;
+const numero = n => new Intl.NumberFormat('es-PE').format(n);
 
-  function espacio(height) {
-    if (y + height > bottom) { doc.addPage(); y = 46; }
-  }
-  function texto(text, size = 11, bold = false, color = tinta) {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size);
-    const lines = doc.splitTextToSize(String(text), width);
-    const height = lines.length * size * 1.15;
-    espacio(height + 8);
-    doc.setTextColor(...color).text(lines, left, y + size);
-    y += height + 8;
-  }
-  function dato(etiqueta, valor) {
-    doc.setFont('helvetica','normal').setFontSize(11);
-    const lines=doc.splitTextToSize(String(valor),width-110);
-    const height=lines.length*12.65;
-    espacio(height+7);
-    doc.setFontSize(9).setTextColor(...gris).text(etiqueta,left,y+11);
-    doc.setFontSize(11).setTextColor(...tinta).text(lines,left+110,y+11);
-    y+=height+7;
-  }
-  if (formal) {
-    doc.setFont('helvetica','bold').setFontSize(25).setTextColor(...(actual ? colorCorporativo : naranja)).text('ISHUME',left,y+22);
-    if (!actual) doc.setFont('helvetica','normal').setFontSize(9).setTextColor(...gris).text('Gestión de compras',left,y+39);
-    doc.setFont('helvetica','bold').setFontSize(15).setTextColor(...tinta).text('ORDEN DE COMPRA',left+width,y+18,{align:'right'});
-    doc.setFontSize(10).text(orden.codigo,left+width,y+36,{align:'right'});
-    if (actual) {
-      doc.setFont('helvetica','normal').setFontSize(9).setTextColor(...gris);
-      doc.text(`RUC: ${emisorPdf.ruc}`,left,y+42);
-      doc.text(`Correo: ${emisorPdf.correo}`,left,y+56);
-      doc.text(`Celular: ${emisorPdf.celular}`,left,y+70);
+const publico = resolve(dirname(fileURLToPath(import.meta.url)), '../../public');
+// El logo oficial (public/img/logo_en_3d.png) tiene prioridad; el anterior solo se usa si el oficial no existe o no es válido.
+export const RUTAS_LOGO = Object.freeze([resolve(publico, 'img/logo_en_3d.png'), resolve(publico, 'img/ishume_logo.png')]);
+
+const ARCHIVO_MODELO = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp)$/i;
+const FIRMAS = [
+  ['PNG', b => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))],
+  ['JPEG', b => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['WEBP', b => b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'],
+];
+
+// Ruta en disco de la fotografía oficial del catálogo (imagen_path = /uploads/modelos/<uuid>.<ext>).
+// Mismo criterio que la pantalla: solo nombres generados por el sistema, nunca rutas arbitrarias.
+export function rutaImagenModelo(imagenPath, directorio = MODEL_IMAGE_STORAGE_DIRECTORY) {
+  if (typeof imagenPath !== 'string' || !imagenPath.startsWith(MODEL_IMAGE_PUBLIC_PATH)) return null;
+  const archivo = imagenPath.slice(MODEL_IMAGE_PUBLIC_PATH.length);
+  if (!ARCHIVO_MODELO.test(archivo)) return null;
+  const base = resolve(directorio);
+  const ruta = resolve(base, archivo);
+  return dirname(ruta) === base ? ruta : null;
+}
+
+// Lee una imagen y la valida con jsPDF. Si falta o no es válida devuelve null («Sin imagen»).
+async function cargarImagen(doc, ruta, leer, maximo = MAX_MODEL_IMAGE_BYTES) {
+  if (!ruta) return null;
+  try {
+    const buffer = await leer(ruta);
+    if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > maximo) return null;
+    const formato = FIRMAS.find(([, coincide]) => coincide(buffer))?.[0];
+    if (!formato) return null;
+    const datos = new Uint8Array(buffer);
+    const { width, height } = doc.getImageProperties(datos);
+    if (!(width > 0 && height > 0)) return null;
+    return { datos, formato, ancho: width, alto: height };
+  } catch { return null; }
+}
+
+// Reduce un PNG RGBA/RGB de 8 bits (sin entrelazado) para que su lado mayor no pase de `maxLado` px.
+// Promedia por área con alfa premultiplicado (sin halos oscuros en los bordes transparentes).
+// Solo usa zlib de Node; si el PNG tiene otro formato devuelve el original sin tocarlo.
+export function reducirPng(buffer, maxLado = 480) {
+  try {
+    const ancho = buffer.readUInt32BE(16), alto = buffer.readUInt32BE(20);
+    const [profundidad, tipo, , , entrelazado] = buffer.subarray(24, 29);
+    const canales = tipo === 6 ? 4 : tipo === 2 ? 3 : 0;
+    if (profundidad !== 8 || !canales || entrelazado || Math.max(ancho, alto) <= maxLado) return buffer;
+    const idat = [];
+    for (let i = 8; i < buffer.length;) {
+      const largo = buffer.readUInt32BE(i), nombre = buffer.toString('ascii', i + 4, i + 8);
+      if (nombre === 'IDAT') idat.push(buffer.subarray(i + 8, i + 8 + largo));
+      i += largo + 12;
     }
-    const linea=actual?86:54;
-    doc.setDrawColor(...(actual ? colorCorporativo : naranja)).setLineWidth(.8).line(left,y+linea,left+width,y+linea);
-    y+=linea+13;
-  } else {
-  doc.setFont('helvetica', 'bold').setFontSize(24).setTextColor(...azul).text('ISHUME', left, y + 20);
-  doc.setFontSize(14).setTextColor(...tinta).text(masiva ? 'ORDEN DE COMPRA' : 'SOLICITUD DE COTIZACIÓN', left + width, y + 18, { align: 'right' });
-  y += 43;
-  if (masiva) texto(`Código: ${orden.codigo}`, 10, true);
-  }
-  if (formal) {
-    if (!actual) dato('Fecha de emisión',orden.fecha);
-    dato('Proveedor',orden.proveedor);
-    if (actual) dato('Fecha de emisión',orden.fecha);
-  } else {
-  texto(`Fecha de emisión: ${orden.fecha}`, 10, false, gris);
-  if (!formal) {
-  doc.setDrawColor(210, 216, 228).setLineWidth(0.6).line(left, y + 3, left + width, y + 3);
-  y += 17;
-  }
-  texto(`Proveedor: ${orden.proveedor}`, 12, true);
-  }
-  y += 8;
-  texto('DETALLE DE PRODUCTOS SOLICITADOS', 11, true);
-  if (!formal) texto(masiva ? 'Documento enviado para cotización de precios y condiciones' : 'Solicitamos cotización de los siguientes modelos y cantidades', 10, false, gris);
-  y += 8;
+    const crudo = inflateSync(Buffer.concat(idat));
+    const fila = ancho * canales;
+    const px = Buffer.alloc(fila * alto);
+    for (let y = 0; y < alto; y++) {
+      const filtro = crudo[y * (fila + 1)], origen = y * (fila + 1) + 1, destino = y * fila;
+      for (let x = 0; x < fila; x++) {
+        const a = x >= canales ? px[destino + x - canales] : 0;
+        const b = y ? px[destino - fila + x] : 0;
+        const c = y && x >= canales ? px[destino - fila + x - canales] : 0;
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const prediccion = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filtro];
+        px[destino + x] = (crudo[origen + x] + prediccion) & 0xff;
+      }
+    }
+    // Recorta el margen totalmente transparente para que el logo visible ocupe su espacio.
+    let [ix, iy, fx, fy] = [0, 0, ancho, alto];
+    if (canales === 4) {
+      [ix, iy, fx, fy] = [ancho, alto, 0, 0];
+      for (let y = 0; y < alto; y++) for (let x = 0; x < ancho; x++) if (px[y * fila + x * 4 + 3] > 8) {
+        if (x < ix) ix = x; if (x >= fx) fx = x + 1; if (y < iy) iy = y; if (y >= fy) fy = y + 1;
+      }
+      if (fx <= ix || fy <= iy) return buffer;
+    }
+    const [anchoUtil, altoUtil] = [fx - ix, fy - iy];
+    const escala = Math.min(1, maxLado / Math.max(anchoUtil, altoUtil));
+    const nAncho = Math.max(1, Math.round(anchoUtil * escala)), nAlto = Math.max(1, Math.round(altoUtil * escala));
+    const salida = Buffer.alloc((nAncho * 4 + 1) * nAlto);
+    for (let ny = 0; ny < nAlto; ny++) {
+      const y0 = iy + Math.floor(ny * altoUtil / nAlto), y1 = Math.max(y0 + 1, iy + Math.floor((ny + 1) * altoUtil / nAlto));
+      for (let nx = 0; nx < nAncho; nx++) {
+        const x0 = ix + Math.floor(nx * anchoUtil / nAncho), x1 = Math.max(x0 + 1, ix + Math.floor((nx + 1) * anchoUtil / nAncho));
+        let r = 0, g = 0, b = 0, al = 0, n = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          const i = y * fila + x * canales, alfa = canales === 4 ? px[i + 3] : 255;
+          r += px[i] * alfa; g += px[i + 1] * alfa; b += px[i + 2] * alfa; al += alfa; n++;
+        }
+        const o = ny * (nAncho * 4 + 1) + 1 + nx * 4;
+        if (al) salida.set([Math.round(r / al), Math.round(g / al), Math.round(b / al), Math.round(al / n)], o);
+      }
+    }
+    const bloque = (nombre, datos) => {
+      const cuerpo = Buffer.concat([Buffer.from(nombre, 'ascii'), datos]);
+      const largo = Buffer.alloc(4); largo.writeUInt32BE(datos.length);
+      const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(cuerpo));
+      return Buffer.concat([largo, cuerpo, crc]);
+    };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(nAncho, 0); ihdr.writeUInt32BE(nAlto, 4); ihdr.set([8, 6, 0, 0, 0], 8);
+    return Buffer.concat([buffer.subarray(0, 8), bloque('IHDR', ihdr), bloque('IDAT', deflateSync(salida)), bloque('IEND', Buffer.alloc(0))]);
+  } catch { return buffer; }
+}
 
+// El logo reducido se guarda en memoria: se calcula una vez por archivo (si el archivo cambia, se recalcula).
+const logosReducidos = new Map();
+const leerLogoReducido = leer => async ruta => {
+  const original = await leer(ruta);
+  if (!Buffer.isBuffer(original)) return original;
+  const clave = `${ruta}:${original.length}:${crc32(original)}`;
+  if (!logosReducidos.has(clave)) logosReducidos.set(clave, reducirPng(original));
+  return logosReducidos.get(clave);
+};
+
+async function cargarLogo(doc, rutas, leer) {
+  for (const ruta of rutas) {
+    const logo = await cargarImagen(doc, ruta, leerLogoReducido(leer), 10 * 1024 * 1024);
+    if (logo?.formato === 'PNG') return logo;
+  }
+  return null;
+}
+
+// Ajuste proporcional dentro de una caja: nunca deforma ni recorta.
+export function ajustar(ancho, alto, maxAncho, maxAlto) {
+  const escala = Math.min(maxAncho / ancho, maxAlto / alto);
+  return { ancho: ancho * escala, alto: alto * escala };
+}
+
+export async function generarOrdenCompraPdf(orden, { leerArchivo = readFile, rutasLogo = RUTAS_LOGO, directorioImagenes = MODEL_IMAGE_STORAGE_DIRECTORY } = {}) {
+  // Un modelo por identificador oficial, con cantidades sumadas sin duplicar; valida proveedor y total.
+  const { productos, total } = consolidarOrden(orden);
+  const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
+  doc.setProperties({ title: `Orden de compra ${orden.codigo}`, author: 'ISHUME', subject: `Orden de compra para ${orden.proveedor}` });
+  const anchoPagina = doc.internal.pageSize.getWidth();
+  const altoPagina = doc.internal.pageSize.getHeight();
+  const margen = 36;
+  const ancho = anchoPagina - margen * 2;
+
+  const rutas = [...new Set(productos.map(p => rutaImagenModelo(p.imagen_path, directorioImagenes)).filter(Boolean))];
+  const [logo, ...imagenes] = await Promise.all([cargarLogo(doc, rutasLogo, leerArchivo),
+    ...rutas.map(ruta => cargarImagen(doc, ruta, leerArchivo))]);
+  const imagenPorRuta = new Map(rutas.map((ruta, i) => [ruta, imagenes[i] ? { ...imagenes[i], alias: `modelo-${i}` } : null]));
+  const imagenDe = p => imagenPorRuta.get(rutaImagenModelo(p.imagen_path, directorioImagenes)) || null;
+
+  // ── Cabecera: bloque negro con el logo y bloque naranja con el título ──
+  let y = margen;
+  const altoCabecera = 96;
+  const anchoLogo = Math.round(ancho * 0.38);
+  doc.setFillColor(...NEGRO).rect(margen, y, anchoLogo, altoCabecera, 'F');
+  doc.setFillColor(...NARANJA).rect(margen + anchoLogo, y, ancho - anchoLogo, altoCabecera, 'F');
+  if (logo) {
+    const caja = ajustar(logo.ancho, logo.alto, anchoLogo - 28, altoCabecera - 10);
+    doc.addImage(logo.datos, 'PNG', margen + (anchoLogo - caja.ancho) / 2, y + (altoCabecera - caja.alto) / 2, caja.ancho, caja.alto, 'logo-ishume', 'MEDIUM');
+  } else {
+    doc.setFont('helvetica', 'bold').setFontSize(20).setTextColor(255, 255, 255)
+      .text('ISHUME', margen + anchoLogo / 2, y + altoCabecera / 2 + 7, { align: 'center' });
+  }
+  const xTitulo = margen + anchoLogo + 22;
+  doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(255, 255, 255).text('ORDEN DE COMPRA', xTitulo, y + altoCabecera / 2 - 3);
+  doc.setFont('helvetica', 'normal').setFontSize(10.5).text(String(orden.codigo), xTitulo, y + altoCabecera / 2 + 15);
+  y += altoCabecera + 20;
+
+  // ── Proveedor y fecha de emisión en dos columnas ──
+  const columna = ancho / 2;
+  const dato = (etiqueta, valor, x) => {
+    doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...GRIS).text(etiqueta, x, y + 9);
+    const lineas = doc.setFont('helvetica', 'bold').setFontSize(10.5).splitTextToSize(String(valor ?? ''), columna - 16);
+    doc.setTextColor(...TINTA).text(lineas, x, y + 25);
+    return lineas.length;
+  };
+  const lineas = Math.max(dato('PROVEEDOR', orden.proveedor, margen), dato('FECHA DE EMISIÓN', orden.fecha, margen + columna));
+  y += 25 + (lineas - 1) * 12.5 + 12;
+  doc.setDrawColor(...LINEA).setLineWidth(0.6).line(margen, y, margen + ancho, y);
+  y += 22;
+
+  // ── Detalle de modelos ──
+  doc.setFont('helvetica', 'bold').setFontSize(11.5).setTextColor(...TINTA).text('DETALLE DE MODELOS SOLICITADOS', margen, y);
+  y += 10;
+
+  const altoImagen = 22 * MM; // fotografía de ~22 mm dentro de la celda
+  const anchoColImagen = 30 * MM;
   autoTable(doc, {
-    startY:y,margin:{top:46,left,right:left,bottom:110},
-    head:[['Modelo','Cantidad']],body:consolidado.productos.map(p=>[p.modelo,numero(p.cantidad)]),
-    theme:'grid',rowPageBreak:'avoid',showHead:'everyPage',
-    styles:{font:'helvetica',fontSize:10,cellPadding:{top:6,bottom:6,left:7,right:7},textColor:tinta,lineColor:[219,224,233],lineWidth:.25,overflow:'linebreak'},
-    headStyles:{fillColor:[248,249,251],textColor:tinta,fontStyle:'bold',halign:'left'},
-    columnStyles:{1:{halign:'right',cellWidth:80}},
-    didParseCell:cell=>{if(cell.column.index===1)cell.cell.styles.halign='right';},
+    startY: y,
+    margin: { top: margen, left: margen, right: margen, bottom: 56 },
+    head: [['IMAGEN', 'MODELO', 'CANTIDAD']],
+    body: productos.map(p => ['', p.modelo, numero(p.cantidad)]),
+    foot: [[{ content: 'TOTAL GENERAL', colSpan: 2 }, `${numero(total)} UNIDADES`]],
+    theme: 'grid', showHead: 'everyPage', showFoot: 'lastPage', rowPageBreak: 'avoid',
+    styles: { font: 'helvetica', fontSize: 9.5, textColor: TINTA, lineColor: LINEA, lineWidth: 0.5, valign: 'middle',
+      cellPadding: { top: 5, bottom: 5, left: 8, right: 8 }, overflow: 'linebreak' },
+    headStyles: { fillColor: NARANJA, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.5, halign: 'center', lineColor: NARANJA },
+    bodyStyles: { minCellHeight: altoImagen + 10, fillColor: [255, 255, 255] },
+    alternateRowStyles: { fillColor: FONDO_ALTERNO },
+    footStyles: { fillColor: NARANJA, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 11, lineColor: NARANJA, minCellHeight: 26 },
+    columnStyles: { 0: { cellWidth: anchoColImagen, halign: 'center' }, 1: { halign: 'left' }, 2: { cellWidth: 118, halign: 'center', fontSize: 10.5, fontStyle: 'bold' } },
+    didParseCell: (celda) => {
+      if (celda.section === 'head' && celda.column.index === 1) celda.cell.styles.halign = 'left';
+      if (celda.section === 'foot') celda.cell.styles.halign = celda.column.index === 0 ? 'right' : 'center';
+    },
+    didDrawCell: (celda) => {
+      if (celda.section !== 'body' || celda.column.index !== 0) return;
+      const producto = productos[celda.row.index];
+      const imagen = imagenDe(producto);
+      const { x, y: yCelda, width, height } = celda.cell;
+      if (!imagen) {
+        doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...GRIS).text('Sin imagen', x + width / 2, yCelda + height / 2 + 3, { align: 'center' });
+        return;
+      }
+      const caja = ajustar(imagen.ancho, imagen.alto, Math.min(width - 10, 24 * MM), Math.min(height - 10, altoImagen));
+      doc.addImage(imagen.datos, imagen.formato, x + (width - caja.ancho) / 2, yCelda + (height - caja.alto) / 2, caja.ancho, caja.alto, imagen.alias, 'MEDIUM');
+    },
   });
-  y=doc.lastAutoTable.finalY+14;
-  espacio(actual ? 55 : formal ? 95 : 55);
-  const boxWidth = formal ? 280 : 245;
-  const boxX = left + width - boxWidth;
-  doc.setFillColor(248, 249, 251).setDrawColor(210, 216, 228).setLineWidth(formal ? .4 : .6).roundedRect(boxX, y, boxWidth, formal ? 42 : 48, 3, 3, 'FD');
-  if (formal) {
-    doc.setFont('helvetica','bold').setFontSize(9).setTextColor(...gris).text('TOTAL GENERAL:',boxX+12,y+26);
-    doc.setFontSize(14).setTextColor(...tinta).text(`${numero(orden.total)} UNIDADES`,left+width-12,y+26,{align:'right'});
-  } else {
-  doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(...gris).text('TOTAL GENERAL DE UNIDADES', left + width - 12, y + 16, { align: 'right' });
-  doc.setFontSize(16).setTextColor(...tinta).text(`${numero(orden.total)} unidades`, left + width - 12, y + 36, { align: 'right' });
-  }
-  if (formal && !actual) {
-    y+=54;
-    texto('Precios y condiciones pendientes de cotización por el proveedor',9,false,gris);
-  }
 
+  // ── Pie de página en todas las hojas ──
   const paginas = doc.getNumberOfPages();
   for (let i = 1; i <= paginas; i++) {
     doc.setPage(i);
-    const footerY = doc.internal.pageSize.getHeight() - 28;
-    doc.setDrawColor(224, 228, 235).setLineWidth(0.4).line(left, footerY - 14, left + width, footerY - 14);
-    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...gris)
-      .text('ISHUME · Sistema de gestión de compras', left, footerY)
-      .text(`Página ${i} de ${paginas}`, left + width, footerY, { align: 'right' });
+    const yPie = altoPagina - 26;
+    doc.setDrawColor(...LINEA).setLineWidth(0.5).line(margen, yPie - 12, margen + ancho, yPie - 12);
+    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS)
+      .text(`ISHUME · Orden de compra ${orden.codigo}`, margen, yPie)
+      .text(`Página ${i} de ${paginas}`, margen + ancho, yPie, { align: 'right' });
   }
   return Buffer.from(doc.output('arraybuffer'));
 }

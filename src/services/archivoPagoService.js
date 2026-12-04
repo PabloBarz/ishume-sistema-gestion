@@ -45,15 +45,27 @@ export function validarContenidoArchivo(buffer,nombre,mime) {
   if(mime!==tipo||!patron.test(nombre))throw fallo('La extensión, el tipo y el contenido del archivo no coinciden.');
   return {tipo,extension,sha:createHash('sha256').update(buffer).digest('hex'),nombre,bytes:buffer.length};
 }
-export async function almacenarArchivo(buffer,meta) {
-  const directorio=directorioPagos();await mkdir(directorio,{recursive:true,mode:0o700});
-  const clave=randomUUID()+'.'+meta.extension;
-  await writeFile(join(directorio,clave),buffer,{flag:'wx',mode:0o600});
-  return clave;
+// Almacén privado de archivos validados: nombre UUID generado por el servidor, escritura exclusiva ('wx'),
+// permisos 0600 en carpeta 0700. Lo usan Pagos (storage/pagos) y Seguimiento (storage/despachos).
+export function crearAlmacenArchivos(directorio) {
+  const ruta=(clave)=>{
+    if(typeof clave!=='string'||!/^[a-f0-9-]{36}\.(?:jpg|png|pdf)$/.test(clave))throw fallo('Referencia de archivo inválida.',500);
+    return join(directorio(),clave);
+  };
+  return {
+    ruta,
+    async almacenar(buffer,meta){
+      const carpeta=directorio();await mkdir(carpeta,{recursive:true,mode:0o700});
+      const clave=randomUUID()+'.'+meta.extension;
+      await writeFile(join(carpeta,clave),buffer,{flag:'wx',mode:0o600});
+      return clave;
+    },
+    async borrar(clave){if(clave)await unlink(ruta(clave)).catch(e=>{if(e.code!=='ENOENT')throw e;});},
+    async comprobar(clave){const destino=ruta(clave);try{await stat(destino);}catch{throw fallo('El archivo no está disponible en el servidor.',404);}return destino;},
+  };
 }
-export async function borrarArchivo(clave){if(clave)await unlink(rutaArchivo(clave)).catch(e=>{if(e.code!=='ENOENT')throw e;});}
-export function rutaArchivo(clave) {
-  if(typeof clave!=='string'||!/^[a-f0-9-]{36}\.(?:jpg|png|pdf)$/.test(clave))throw fallo('Referencia de archivo inválida.',500);
-  return join(directorioPagos(),clave);
-}
-export async function comprobarArchivo(clave){const ruta=rutaArchivo(clave);try{await stat(ruta);}catch{throw fallo('El archivo no está disponible en el servidor.',404);}return ruta;}
+const almacenPagos=crearAlmacenArchivos(directorioPagos);
+export const almacenarArchivo=(buffer,meta)=>almacenPagos.almacenar(buffer,meta);
+export const borrarArchivo=clave=>almacenPagos.borrar(clave);
+export const rutaArchivo=clave=>almacenPagos.ruta(clave);
+export const comprobarArchivo=clave=>almacenPagos.comprobar(clave);

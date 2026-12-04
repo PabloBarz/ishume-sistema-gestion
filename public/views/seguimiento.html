@@ -1,0 +1,24 @@
+<section class="distribucion-page seguimiento-page" id="seguimientoModulo" aria-labelledby="seguimientoTitulo">
+<header class="page-header"><div><h1 class="page-title" id="seguimientoTitulo">Seguimiento</h1><p class="distribucion-subtitulo">Registra la salida del almacén, la llegada al colegio y la recepción de cada despacho confirmado, con sus evidencias.</p></div></header>
+
+<section class="distribucion-vista" data-vista="contratos" hidden aria-label="Despachos en seguimiento">
+<p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando despachos...</p>
+<div class="distribucion-bloque" data-contenido-contratos hidden>
+<div class="distribucion-filtros" role="search" aria-label="Filtrar despachos"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-contrato maxlength="200" placeholder="Buscar colegio, contrato o código" aria-label="Buscar despachos" autocomplete="off"></label><select class="filter-select" data-filtro-estado aria-label="Filtrar por estado de seguimiento"><option value="">Todos los estados</option></select></div>
+<div class="table-scroll card-panel" data-tabla-contratos></div>
+<p class="distribucion-vacio" data-vacio-contratos hidden>Aún no hay despachos confirmados.</p>
+</div></section>
+
+<section class="distribucion-vista" data-vista="contrato" hidden aria-labelledby="seguimientoContratoTitulo">
+<button class="btn-cancel distribucion-volver" type="button" data-volver><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a seguimiento</button>
+<header class="distribucion-encabezado"><div><h2 id="seguimientoContratoTitulo"><span data-contrato-colegio>Contrato</span> <span class="badge" data-contrato-estado hidden></span></h2><p data-contrato-subtitulo></p></div><a class="btn-secondary-action distribucion-link" data-ir-despacho href="#/despacho"><i class="bi bi-truck" aria-hidden="true"></i> Ver despacho</a></header>
+<p class="distribucion-mensaje" data-estado-contrato role="status" aria-live="polite">Cargando seguimiento...</p>
+<div class="distribucion-bloque" data-contenido-contrato hidden>
+<section class="distribucion-resumen" aria-label="Resumen del seguimiento" data-resumen-contrato></section>
+<p class="distribucion-nota" data-nota-contrato></p>
+<section class="card-panel" aria-labelledby="seguimientoLineaTitulo"><div class="panel-header"><h3 class="panel-title" id="seguimientoLineaTitulo">Línea de tiempo</h3><span class="cell-secondary" data-linea-conteo></span></div><ol class="seguimiento-linea" data-linea-tiempo></ol>
+<p class="distribucion-nota distribucion-vacio-panel">Cada acontecimiento se registra una sola vez y en orden. El historial es definitivo: no se puede editar ni eliminar, y las evidencias se adjuntan al registrarlo.</p></section>
+<section class="card-panel" aria-labelledby="seguimientoDespachoTitulo"><div class="panel-header"><h3 class="panel-title" id="seguimientoDespachoTitulo">Datos del despacho</h3><span class="cell-secondary" data-despacho-codigo></span></div><div class="distribucion-vacio-panel"><dl class="distribucion-ficha" data-despacho-ficha></dl></div></section>
+<section class="card-panel" aria-labelledby="seguimientoModelosTitulo"><div class="panel-header"><h3 class="panel-title" id="seguimientoModelosTitulo">Modelos despachados</h3><span class="cell-secondary" data-modelos-conteo></span></div><div class="table-scroll" data-tabla-modelos></div></section>
+</div></section>
+</section>

@@ -15,7 +15,7 @@ function disponibilidad(productos) {
     : Array.isArray(productos) && productos.length === 0 ? 'Este contrato aún no tiene modelos asignados' : 'Modelos incompletos o cantidades inválidas' };
 }
 
-async function consultarApi(params) {
+async function consultarApi(params, timeoutMs = 10000) {
     let url;
     try {
       url = new URL(process.env.CONTRATOS_API_URL);
@@ -31,7 +31,7 @@ async function consultarApi(params) {
     let response;
     let data;
     try {
-      response = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json' } });
+      response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { Accept: 'application/json' } });
       if (response.status === 404) {
         let detail;
         try { detail = await response.json(); } catch { /* Apache puede devolver HTML. */ }
@@ -52,6 +52,17 @@ async function consultarApi(params) {
 }
 
 export const contratoService = {
+  // Dirección del colegio solo para mostrarla en Seguimiento: si la API no la entrega, no responde
+  // o falla, devuelve null. Nunca lanza error, no se guarda y no impide registrar el seguimiento.
+  async consultarDireccion(idContratoApi, { timeoutMs = 4000 } = {}) {
+    if (!Number.isSafeInteger(idContratoApi) || idContratoApi < 1) return null;
+    try {
+      const data = await consultarApi({ id: idContratoApi }, timeoutMs);
+      if (!data || String(data.id_contrato) !== String(idContratoApi) || typeof data.direccion !== 'string') return null;
+      const direccion = data.direccion.replace(/\s+/g, ' ').trim();
+      return direccion && direccion.length <= 255 ? direccion : null;
+    } catch { return null; }
+  },
   async listarEscolares() {
     // La API existente admite estos tres estados. No usar el filtro de compras nuevas.
     const listas=await Promise.all(['pendiente','en_proceso','entregado'].map(estado_trabajo=>consultarApi({estado_trabajo})));

@@ -59,6 +59,10 @@ const routes = {
     title: 'Despacho por contrato', permission: 'compras.consultar', view: '/views/despacho.html',
     loadModule: () => import('./module_compras/despacho.js'),
   },
+  seguimiento: {
+    title: 'Seguimiento del despacho', permission: 'compras.consultar', view: '/views/seguimiento.html',
+    loadModule: () => import('./module_compras/seguimiento.js'),
+  },
   dashboard: {
     title: 'Dashboard', permission: 'dashboard.consultar',
     view: '/views/dashboard.html',

@@ -26,7 +26,7 @@ export const compraMasivaController = {
       const id = req.params.id;
       if (!/^\d+$/.test(id)) return res.status(400).json({ success: false, message: 'Ingresa un ID válido.' });
       const orden = await compraMasivaService.obtenerOrden(Number(id));
-      const pdf = generarOrdenCompraPdf(orden);
+      const pdf = await generarOrdenCompraPdf(orden);
       const codigo = orden.codigo.replace(/[^a-zA-Z0-9_-]/g, '_');
       const proveedor = orden.proveedor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80) || 'Proveedor';
       const nombre = orden.version_documento >= 3 ? `${codigo}_${proveedor}`

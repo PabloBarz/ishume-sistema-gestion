@@ -19,6 +19,7 @@ import dashboardRouter from './routes/dashboardRouter.js';
 import distribucionRouter from './routes/distribucionRouter.js';
 import preparacionRouter from './routes/preparacionRouter.js';
 import despachoRouter from './routes/despachoRouter.js';
+import seguimientoRouter from './routes/seguimientoRouter.js';
 import { createModelImageStaticMiddleware } from './services/modelImageService.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +51,7 @@ app.use('/api/dashboard', dashboardRouter);
 app.use('/api/distribuciones', distribucionRouter);
 app.use('/api/preparaciones', preparacionRouter);
 app.use('/api/despachos', despachoRouter);
+app.use('/api/seguimientos', seguimientoRouter);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Ruta de API no encontrada.' });

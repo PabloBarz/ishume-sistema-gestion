@@ -17,7 +17,7 @@ function contenido(pdf) {
   // Inspecciona los streams FlateDecode y el texto WinAnsi de los documentos generados.
   const text = pdf.toString('latin1');
   const streams = [];
-  for (const match of text.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+  for (const match of text.matchAll(/stream\n([\s\S]*?)\nendstream/g)) {
     try { streams.push(inflateSync(Buffer.from(match[1], 'latin1')).toString('latin1')); } catch { /* No es un stream de texto. */ }
   }
   return streams.join('\n').replace(/\[([^\]]*)\]\s*TJ/g, (_, array) =>
@@ -27,21 +27,21 @@ function contenido(pdf) {
 const orden={id_orden:12,codigo:'ORDEN-MAS-LAL-123',version_documento:4,fecha:'31/10/2026',proveedor:'LALO',id_proveedor:1,total:23,
   productos:[{id_modelo:1,modelo:'Modelo A',cantidad:19},{id_modelo:2,modelo:'Modelo B',cantidad:4}],
   distribuciones:[{id_modelo:1,id_contrato:1,colegio:'Colegio A',modelo:'Modelo A',cantidad:5},{id_modelo:1,id_contrato:2,colegio:'Colegio B',modelo:'Modelo A',cantidad:11},{id_modelo:1,id_contrato:3,colegio:'Colegio C',modelo:'Modelo A',cantidad:3},{id_modelo:2,id_contrato:1,colegio:'Colegio A',modelo:'Modelo B',cantidad:4}]};
-test('PDF consolidado: una tabla por identidad, sin colegios y sin modificar datos',()=>{
-  const antes=JSON.stringify(orden),texto=contenido(generarOrdenCompraPdf(orden));
-  for(const dato of ['ISHUME',orden.codigo,'LALO','31/10/2026','Modelo A','Modelo B','19','23 UNIDADES'])assert.ok(texto.includes(dato),dato);
+test('PDF consolidado: una tabla por identidad, sin colegios y sin modificar datos',async()=>{
+  const antes=JSON.stringify(orden),texto=contenido(await generarOrdenCompraPdf(orden));
+  for(const dato of ['ORDEN DE COMPRA','PROVEEDOR','FECHA DE EMISIÓN','TOTAL GENERAL',orden.codigo,'LALO','31/10/2026','Modelo A','Modelo B','19','23 UNIDADES'])assert.ok(texto.includes(dato),dato);
   for(const dato of ['Colegio A','Colegio B','Colegios','Total del colegio','Precio unitario'])assert.ok(!texto.includes(dato),dato);
   assert.equal(texto.split('Modelo A').length-1,1);assert.equal(JSON.stringify(orden),antes);
-  assert.throws(()=>generarOrdenCompraPdf({...orden,total:22}),/total/);
-  assert.throws(()=>generarOrdenCompraPdf({...orden,distribuciones:[{...orden.distribuciones[0],cantidad:30}]}),/distribuci/);
+  await assert.rejects(generarOrdenCompraPdf({...orden,total:22}),/total/);
+  await assert.rejects(generarOrdenCompraPdf({...orden,distribuciones:[{...orden.distribuciones[0],cantidad:30}]}),/distribuci/);
 });
-test('PDF consolidado multipagina: todos los modelos una vez y una cabecera principal',()=>{
+test('PDF consolidado multipagina: todos los modelos una vez y una cabecera principal',async()=>{
   const productos=Array.from({length:110},(_,i)=>({id_modelo:i+1,modelo:'MODELO-'+String(i).padStart(3,'0'),cantidad:i+1}));
   const total=productos.reduce((n,p)=>n+p.cantidad,0);
   const data={...orden,productos,total,distribuciones:productos.map(p=>({...p,id_contrato:1,colegio:'No debe mostrarse'}))};
-  const pdf=generarOrdenCompraPdf(data),texto=contenido(pdf);assert.ok([...pdf.toString('latin1').matchAll(/\/Type \/Page\b/g)].length>1);
+  const pdf=await generarOrdenCompraPdf(data),texto=contenido(pdf);assert.ok([...pdf.toString('latin1').matchAll(/\/Type \/Page\b/g)].length>1);
   for(const p of productos)assert.equal(texto.split(p.modelo).length-1,1,p.modelo);
-  assert.equal(texto.split('ORDEN DE COMPRA').length-1,1);assert.equal(texto.split('TOTAL GENERAL:').length-1,1);
+  assert.equal(texto.split('ORDEN DE COMPRA').length-1,1);assert.equal(texto.split('TOTAL GENERAL').length-1,1);
 });
 
 test('HTTP: descarga repetible y errores sin llamar al guardado', async () => {

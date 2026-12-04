@@ -3,6 +3,7 @@ import { createInventoryModal } from '../components/inventoryModal.js';
 import { esc } from './ordenesCompraUi.js';
 import { ESTADOS_DESPACHO, rutaDespachoContrato } from '../shared/despachoCalculos.js';
 import { rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
+import { rutaSeguimientoContrato } from '../shared/seguimientoCalculos.js';
 import { fechaCorta, fechaHora, kpi, etiquetar, tabla } from './distribucion.js';
 
 // Despacho: un único despacho completo por contrato, confirmado en un solo paso.
@@ -189,6 +190,7 @@ export async function init() {
         : 'El botón se habilita cuando se cumplen todos los requisitos.';
       if (registrado) {
         get('[data-registro-codigo]').textContent = registrado.codigo;
+        get('[data-ir-seguimiento]').href = rutaSeguimientoContrato(c.id_contrato);
         get('[data-registro-ficha]').innerHTML = [['Código', registrado.codigo], ['Estado', registrado.estado],
           ['Fecha de despacho', fechaHora(registrado.fecha_despacho)], ['Responsable', registrado.responsable || '—'],
           ['Observación', registrado.observaciones || '—']].map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join('');

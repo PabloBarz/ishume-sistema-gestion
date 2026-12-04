@@ -1,0 +1,47 @@
+/* ══════════════════════════════════════════
+   SEGUIMIENTO
+   Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom, .badge-*,
+   los campos de formulario y el modal compartido #inventoryModal. Aquí solo va la línea de tiempo,
+   la lista de archivos elegidos y las miniaturas de evidencias.
+══════════════════════════════════════════ */
+#seguimientoModulo .category-confirm-message { white-space: pre-line; }
+
+.seguimiento-linea { list-style: none; margin: 0; padding: 4px 18px 8px; }
+.seguimiento-paso { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
+/* Conector vertical entre pasos. */
+.seguimiento-paso:not(:last-child)::before { content: ''; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--border); }
+.seguimiento-paso.is-hecho:not(:last-child)::before { background: var(--success, #10b981); }
+.seguimiento-marca { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 15px; }
+.seguimiento-paso.is-hecho .seguimiento-marca { border-color: var(--success, #10b981); background: rgba(16,185,129,.13); color: #047857; }
+.seguimiento-paso.is-siguiente .seguimiento-marca { border-color: var(--primary); background: var(--primary-light); color: var(--primary-dark); }
+.seguimiento-contenido { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.seguimiento-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px; }
+.seguimiento-cabecera h4 { margin: 0; font-size: 15px; }
+.seguimiento-contenido .distribucion-ficha { padding: 10px 12px; }
+.seguimiento-texto { margin: 0; color: var(--text-muted); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+.seguimiento-contenido > .btn-primary-action { align-self: flex-start; }
+
+/* Evidencias registradas: miniaturas para imágenes y enlace para PDF (endpoint protegido). */
+.seguimiento-evidencias { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.seguimiento-evidencia { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 4px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font-size: 12px; text-decoration: none; }
+.seguimiento-evidencia:hover, .seguimiento-evidencia:focus-visible { border-color: var(--primary); }
+.seguimiento-evidencia img { width: 64px; height: 64px; object-fit: cover; border-radius: calc(var(--radius-sm) - 2px); background: var(--surface-2); }
+.seguimiento-evidencia span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seguimiento-evidencia .bi { font-size: 20px; color: var(--danger); }
+
+/* Formulario del acontecimiento (dentro del modal compartido). */
+.seguimiento-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.seguimiento-form-grid > .seguimiento-ancho { grid-column: 1 / -1; }
+.seguimiento-ayuda { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+.seguimiento-archivos { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.seguimiento-archivos li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px;
+  border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13px; }
+.seguimiento-archivos li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seguimiento-archivos button { flex: none; }
+
+@media (max-width: 640px) {
+  .seguimiento-linea { padding: 4px 12px 8px; }
+  .seguimiento-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
