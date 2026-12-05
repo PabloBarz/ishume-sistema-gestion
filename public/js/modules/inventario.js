@@ -2,6 +2,7 @@ import { formatNumber } from '../utils.js';
 import { appState } from '../appState.js';
 import { hasPermission } from '../auth.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
+import { createPagination } from '../components/dataTable.js';
 import { createCategoriesModule } from './inventario/categorias.js';
 import { createDesignsModule } from './inventario/disenios.js';
 import { createModelsModule } from './inventario/modelos.js';
@@ -19,6 +20,7 @@ const catalogCaptions = {
 };
 
 let activeCatalog = 'modelos';
+let catalogPagination = null;
 
 function renderStats(root) {
   for (const [stat, catalog] of [['models', 'modelos'], ['categories', 'categorias'], ['designs', 'disenios']]) {
@@ -97,10 +99,17 @@ function renderCatalog(root, catalog, categoriesModule, designsModule, modelsMod
   panel.setAttribute('aria-labelledby', `tab-${catalog}`);
   root.querySelector('#inventory-caption').textContent = catalogCaptions[catalog];
   panel.replaceChildren();
+  // El pie de paginación solo se muestra junto a una tabla con filas.
+  catalogPagination.element.hidden = true;
   if (renderCatalogState(panel, catalog, status, () => loadCatalog(catalog, root, categoriesModule, designsModule, modelsModule))) return;
+  const paginate = (rows, key) => catalogPagination.paginate(rows, `${catalog}:${key}`);
+  const showTable = (table) => {
+    panel.append(table);
+    catalogPagination.element.hidden = false;
+  };
 
   if (catalog === 'categorias') {
-    const filtered = categoriesModule.render();
+    const filtered = categoriesModule.render(paginate);
     if (!filtered.querySelector('tbody tr')) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
@@ -111,11 +120,11 @@ function renderCatalog(root, catalog, categoriesModule, designsModule, modelsMod
       panel.append(empty);
       return;
     }
-    panel.append(filtered);
+    showTable(filtered);
     return;
   }
   if (catalog === 'disenios') {
-    const filtered = designsModule.render();
+    const filtered = designsModule.render(paginate);
     if (!filtered.querySelector('tbody tr')) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
@@ -126,11 +135,11 @@ function renderCatalog(root, catalog, categoriesModule, designsModule, modelsMod
       panel.append(empty);
       return;
     }
-    panel.append(filtered);
+    showTable(filtered);
     return;
   }
   if (catalog === 'modelos') {
-    const filtered = modelsModule.render();
+    const filtered = modelsModule.render(paginate);
     if (!filtered.querySelector('tbody tr')) {
       const empty = document.createElement('div');
       empty.className = 'empty-state';
@@ -141,7 +150,7 @@ function renderCatalog(root, catalog, categoriesModule, designsModule, modelsMod
       panel.append(empty);
       return;
     }
-    panel.append(filtered);
+    showTable(filtered);
     return;
   }
 }
@@ -192,6 +201,10 @@ export async function init() {
     else void loadCatalog(activeCatalog, root, categoriesModule, designsModule, modelsModule);
   }
 
+  catalogPagination = createPagination(root.querySelector('#inventoryPagination'), {
+    label: 'Paginación del catálogo',
+    onChange: () => updateActiveCatalog({ renderOnly: true }),
+  });
   const modal = createInventoryModal(root);
   const categoriesModule = createCategoriesModule(root, {
     isActive: () => activeCatalog === 'categorias',

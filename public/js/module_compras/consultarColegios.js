@@ -1,10 +1,11 @@
 import {http,formatNumber,openOverlay,closeOverlay} from '../utils.js';
 import {esc} from './ordenesCompraUi.js';
+import {createPagination} from '../components/dataTable.js';
 
 export async function init(){
   const root=document.getElementById('consultarColegios'),el=id=>root.querySelector('#'+id);
   const input=el('colegiosConsultaBusqueda'),resultados=el('colegiosConsultaResultados'),estado=el('colegiosConsultaEstado');
-  let consulta=0,seleccion=0,timer,pagina=1,filtro='todos',paginas=1,totalResultados=0;
+  let consulta=0,seleccion=0,timer,pagina=1,filtro='todos',totalResultados=0;
   // El detalle se muestra en un modal centrado (patrón .modal-overlay + openOverlay/closeOverlay de utils.js).
   const modal=el('colegiosConsultaModal'),detalle=el('colegiosConsultaDetalle'),estadoDetalle=el('colegiosConsultaDetalleEstado');
   const tituloModal=el('colegiosConsultaModalTitulo'),contratoModal=el('colegiosConsultaModalContrato');
@@ -48,23 +49,24 @@ export async function init(){
     try{sessionStorage.setItem(claveListado,JSON.stringify({q:input.value,filtro,pagina,scroll:window.scrollY}));}catch{}
   }
   const vigente=turno=>root.isConnected&&turno===consulta;
+  // Tamaño fijo de 20 en el servidor: sin selector de registros por página.
+  const paginacion=createPagination(el('colegiosConsultaPaginacion'),{pageSizes:null,unit:['contrato','contratos'],label:'Páginas de contratos',
+    ids:{info:'colegiosConsultaPagina',previous:'colegiosConsultaAnterior',next:'colegiosConsultaSiguiente'},onChange:({page})=>{pagina=page;void buscar();}});
   async function buscar(){
     if(!root.isConnected)return;
     cerrarDetalle();
     const turno=++consulta;
-    estado.textContent='Consultando colegios…';resultados.setAttribute('aria-busy','true');
+    estado.textContent='Consultando colegios…';resultados.setAttribute('aria-busy','true');paginacion.setBusy(true);
     try{
       const params=new URLSearchParams({listado:'1',q:input.value.trim(),filtro,pagina:String(pagina)});
       const {data}=await http('/api/colegios-compras?'+params);
       if(!vigente(turno))return;
       if(!Array.isArray(data.colegios))throw Error('No se pudo leer el listado de colegios.');
-      pagina=data.pagina??1;paginas=data.paginas??1;
+      pagina=data.pagina??1;
       resultados.innerHTML=data.colegios.map(c=>`<tr><td><strong>${esc(c.colegio)}</strong><span class="colegio-lista-contrato">Contrato ${esc(c.id_contrato_api??c.id_contrato)}</span></td><td>${formatNumber(c.modelos??0)}</td><td><span class="colegio-modelo-estado" title="${esc((c.situaciones||[]).join(' / '))}">${esc(c.situaciones?.length>1?'Situación mixta':c.situaciones?.[0]||'Sin pedido')}</span></td><td><button type="button" class="colegio-lista-seleccion" data-colegio-consulta="${esc(c.id_contrato_api)}" aria-haspopup="dialog" aria-expanded="false" aria-controls="colegiosConsultaModal" aria-label="Ver detalle de ${esc(c.colegio)}, contrato ${esc(c.id_contrato_api)}">Ver detalle</button></td></tr>`).join('');
       totalResultados=data.total;estado.textContent=formatNumber(totalResultados)+' resultados';
-      el('colegiosConsultaPagina').textContent='Página '+pagina+' de '+paginas;
-      el('colegiosConsultaAnterior').disabled=pagina<=1;
-      el('colegiosConsultaSiguiente').disabled=pagina>=paginas;
-    }catch(e){if(vigente(turno)){resultados.replaceChildren();estado.textContent=e.message;el('colegiosConsultaPagina').textContent='';el('colegiosConsultaAnterior').disabled=true;el('colegiosConsultaSiguiente').disabled=true;}}
+      paginacion.setBusy(false);paginacion.update({page:pagina,pages:data.paginas??1,total:Number(totalResultados)||0});
+    }catch(e){if(vigente(turno)){resultados.replaceChildren();estado.textContent=e.message;paginacion.setBusy(false);paginacion.setUnavailable('');}}
     finally{if(vigente(turno))resultados.removeAttribute('aria-busy');}
   }
   function reiniciarBusqueda(){++consulta;++seleccion;clearTimeout(timer);pagina=1;cerrarDetalle();resultados.replaceChildren();}
@@ -76,8 +78,6 @@ export async function init(){
     el('colegiosConsultaFiltros').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===boton)));
     reiniciarBusqueda();void buscar();
   });
-  el('colegiosConsultaAnterior').addEventListener('click',()=>{if(pagina>1){pagina--;void buscar();}});
-  el('colegiosConsultaSiguiente').addEventListener('click',()=>{if(pagina<paginas){pagina++;void buscar();}});
   async function consultar(id,boton){
     if(modal.classList.contains('open'))return;
     limpiarDetalle();guardarListado();

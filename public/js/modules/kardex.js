@@ -1,5 +1,6 @@
 import { http, formatNumber } from '../utils.js';
 import { createCell, createNumericCell, createTable } from '../components/inventoryTable.js';
+import { createPagination } from '../components/dataTable.js';
 
 const dateTimeFormatter = new Intl.DateTimeFormat('es-PE', {
   dateStyle: 'medium',
@@ -61,20 +62,22 @@ export async function init() {
   const typeFilter = root.querySelector('#kardexTypeFilter');
   const dateFrom = root.querySelector('#kardexDateFrom');
   const dateTo = root.querySelector('#kardexDateTo');
-  const pageSize = root.querySelector('#kardexPageSize');
   const tablePanel = root.querySelector('#kardexTablePanel');
   const state = root.querySelector('#kardexState');
   const filterError = root.querySelector('#kardexFilterError');
-  const pageInfo = root.querySelector('#kardexPageInfo');
-  const previous = root.querySelector('#kardexPrevious');
-  const next = root.querySelector('#kardexNext');
   const pageTotals = {
     entradas: root.querySelector('[data-kardex-total="entradas"]'),
     salidas: root.querySelector('[data-kardex-total="salidas"]'),
   };
 
-  let pagina = 1;
-  let totalPaginas = 0;
+  const pagination = createPagination(root.querySelector('#kardexPagination'), {
+    label: 'Paginación de movimientos',
+    ids: { size: 'kardexPageSize', info: 'kardexPageInfo', previous: 'kardexPrevious', next: 'kardexNext' },
+    onChange: () => {
+      invalidatePendingRequest();
+      void loadMovements();
+    },
+  });
   let latestRequest = 0;
   let pendingRequest = null;
   let searchTimer;
@@ -98,8 +101,8 @@ export async function init() {
       tipo: typeFilter.value,
       fecha_desde: dateFrom.value,
       fecha_hasta: dateTo.value,
-      pagina: String(pagina),
-      limite: pageSize.value,
+      pagina: String(pagination.page),
+      limite: String(pagination.pageSize),
     };
     Object.entries(values).forEach(([key, value]) => {
       if (value) params.set(key, value);
@@ -115,8 +118,7 @@ export async function init() {
     tablePanel.setAttribute('aria-busy', 'true');
     pageTotals.entradas.textContent = 'Cargando…';
     pageTotals.salidas.textContent = 'Cargando…';
-    previous.disabled = true;
-    next.disabled = true;
+    pagination.setBusy(true);
   }
 
   function setFailure(error) {
@@ -127,9 +129,8 @@ export async function init() {
     tablePanel.setAttribute('aria-busy', 'false');
     pageTotals.entradas.textContent = '—';
     pageTotals.salidas.textContent = '—';
-    pageInfo.textContent = 'No disponible';
-    previous.disabled = true;
-    next.disabled = true;
+    pagination.setBusy(false);
+    pagination.setUnavailable('No disponible');
   }
 
   function renderEmpty() {
@@ -142,15 +143,13 @@ export async function init() {
     tablePanel.replaceChildren(empty);
   }
 
-  function updatePagination(pagination) {
-    pagina = Number(pagination.pagina);
-    totalPaginas = Number(pagination.total_paginas);
-    const total = Number(pagination.total_registros);
-    pageInfo.textContent = totalPaginas
-      ? `Página ${pagina} de ${totalPaginas} · ${formatUnits(total)} registros`
-      : `0 páginas · ${formatUnits(total)} registros`;
-    previous.disabled = pagina <= 1;
-    next.disabled = totalPaginas === 0 || pagina >= totalPaginas;
+  function updatePagination(paginacion) {
+    pagination.setBusy(false);
+    pagination.update({
+      page: Number(paginacion.pagina),
+      pages: Number(paginacion.total_paginas),
+      total: Number(paginacion.total_registros),
+    });
   }
 
   function invalidatePendingRequest() {
@@ -169,9 +168,8 @@ export async function init() {
       tablePanel.setAttribute('aria-busy', 'false');
       pageTotals.entradas.textContent = '—';
       pageTotals.salidas.textContent = '—';
-      pageInfo.textContent = 'Rango de fechas inválido';
-      previous.disabled = true;
-      next.disabled = true;
+      pagination.setBusy(false);
+      pagination.setUnavailable('Rango de fechas inválido');
       return;
     }
 
@@ -242,14 +240,14 @@ export async function init() {
   }
 
   function filtersChanged() {
-    pagina = 1;
+    pagination.reset();
     clearTimeout(searchTimer);
     invalidatePendingRequest();
     void loadMovements();
   }
 
   search.addEventListener('input', () => {
-    pagina = 1;
+    pagination.reset();
     clearTimeout(searchTimer);
     invalidatePendingRequest();
     if (!validateDates()) {
@@ -265,11 +263,6 @@ export async function init() {
   [modelFilter, typeFilter, dateFrom, dateTo].forEach((control) => {
     control.addEventListener('change', filtersChanged);
   });
-  pageSize.addEventListener('change', () => {
-    pagina = 1;
-    invalidatePendingRequest();
-    void loadMovements();
-  });
   root.querySelector('#kardexClear').addEventListener('click', () => {
     search.value = '';
     modelFilter.value = '';
@@ -277,20 +270,6 @@ export async function init() {
     dateFrom.value = '';
     dateTo.value = '';
     filtersChanged();
-  });
-  previous.addEventListener('click', () => {
-    if (pagina > 1) {
-      pagina -= 1;
-      invalidatePendingRequest();
-      void loadMovements();
-    }
-  });
-  next.addEventListener('click', () => {
-    if (pagina < totalPaginas) {
-      pagina += 1;
-      invalidatePendingRequest();
-      void loadMovements();
-    }
   });
 
   await Promise.all([loadModels(), loadMovements()]);

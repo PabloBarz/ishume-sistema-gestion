@@ -112,7 +112,10 @@ a { text-decoration: none; color: inherit; }
   flex: 1;
   padding: 20px 12px;
   overflow-y: auto;
+  /* Barra de desplazamiento oculta; la rueda, el táctil y el teclado siguen desplazando. */
+  scrollbar-width: none;
 }
+.sidebar-nav::-webkit-scrollbar { display: none; }
 
 .nav-section-label {
   font-size: 11px;

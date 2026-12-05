@@ -4,6 +4,7 @@ import { esc } from './ordenesCompraUi.js';
 import { ESTADOS_PREPARACION, maximoPreparable, rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
 import { rutaDespachoContrato } from '../shared/despachoCalculos.js';
 import { leerCantidad, fechaCorta, fechaHora, kpi, barra, etiquetar, tabla } from './distribucion.js';
+import { createPagination } from '../components/dataTable.js';
 
 // Preparación: avance progresivo del armado por contrato sobre lo ya distribuido (extras incluidas).
 // El registro usa el modal compartido (#inventoryModal); la validación definitiva
@@ -103,15 +104,18 @@ export async function init() {
     const buscar = get('[data-buscar-contrato]');
     const filtro = get('[data-filtro-estado]');
     filtro.insertAdjacentHTML('beforeend', ESTADOS_PREPARACION.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join(''));
+    // Paginación compartida (dataTable.js) sobre las filas ya filtradas por búsqueda y estado.
+    const paginacionContratos = createPagination(get('[data-paginacion-contratos]'), { unit: ['contrato', 'contratos'], label: 'Paginación de contratos', onChange: () => render() });
     const render = () => {
       const texto = normalizar(buscar.value.trim());
       const visibles = contratos.filter(c => (!filtro.value || c.estado === filtro.value)
         && (!texto || normalizar(`${c.colegio} ${c.id_contrato_api ?? ''}`).includes(texto)));
       get('[data-vacio-contratos]').hidden = visibles.length > 0;
       get('[data-vacio-contratos]').textContent = contratos.length ? 'Ningún contrato coincide con los filtros.' : 'No hay contratos registrados.';
-      get('[data-tabla-contratos]').hidden = !visibles.length;
+      get('[data-lista-contratos]').hidden = !visibles.length;
+      const filasPagina = paginacionContratos.paginate(visibles, `${filtro.value}|${texto}`);
       get('[data-tabla-contratos]').innerHTML = visibles.length ? tabla([['Contrato'], ['Distribuido', 1], ['Preparado', 1], ['Pendiente', 1], ['Avance'], ['Estado'], ['<span class="visually-hidden">Acciones</span>']],
-        visibles.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc(contratoSubtitulo(c))}</span></td>
+        filasPagina.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc(contratoSubtitulo(c))}</span></td>
           <td class="num">${num(c.cantidad_distribuida)}</td><td class="num">${num(c.cantidad_preparada)}</td><td class="num">${num(c.cantidad_pendiente)}</td>
           <td>${barra(c.porcentaje_avance, `Preparación de ${c.colegio}`)}</td><td>${badge(c.estado)}</td>
           <td class="distribucion-accion"><a class="btn-secondary-action distribucion-link" href="${rutaPreparacionContrato(c.id_contrato)}">Abrir</a></td></tr>`).join(''), 'distribucion-tabla-apilable') : '';

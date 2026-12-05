@@ -35,21 +35,6 @@
 .kardex-quantity-exit { color: var(--danger); font-weight: 700; }
 .kardex-balance { font-weight: 700; }
 .kardex-empty-state { margin: 0; padding: 42px 20px; text-align: center; }
-.kardex-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-  padding: 16px 22px;
-  border-top: 1px solid var(--border);
-}
-.kardex-page-size { display: inline-flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 12px; }
-.kardex-page-size select { min-width: 78px; }
-.kardex-page-info { color: var(--text-muted); font-size: 12px; text-align: center; }
-.kardex-page-actions { display: flex; gap: 8px; }
-.kardex-page-actions button { min-width: 90px; }
-.kardex-page-actions button:disabled { opacity: .55; cursor: not-allowed; }
 
 @media (max-width: 1080px) {
   .kardex-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -62,8 +47,6 @@
   .kardex-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; }
   .kardex-search-field { grid-column: 1 / -1; }
   .kardex-clear { width: 100%; }
-  .kardex-pagination { justify-content: center; padding: 14px 16px; }
-  .kardex-page-info { order: -1; flex-basis: 100%; }
 }
 
 @media (max-width: 480px) {
@@ -71,7 +54,4 @@
   .kardex-filters { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .kardex-search-field { grid-column: auto; }
   .kardex-panel-header { padding: 16px; }
-  .kardex-page-size { width: 100%; justify-content: space-between; }
-  .kardex-page-actions { width: 100%; }
-  .kardex-page-actions button { flex: 1; }
 }

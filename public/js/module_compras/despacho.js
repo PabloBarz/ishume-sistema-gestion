@@ -5,6 +5,7 @@ import { ESTADOS_DESPACHO, rutaDespachoContrato } from '../shared/despachoCalcul
 import { rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
 import { rutaSeguimientoContrato } from '../shared/seguimientoCalculos.js';
 import { fechaCorta, fechaHora, kpi, etiquetar, tabla } from './distribucion.js';
+import { createPagination } from '../components/dataTable.js';
 
 // Despacho: un único despacho completo por contrato, confirmado en un solo paso.
 // La confirmación usa modal.confirm() del modal compartido (#inventoryModal); la validación definitiva
@@ -77,15 +78,18 @@ export async function init() {
     const buscar = get('[data-buscar-contrato]');
     const filtro = get('[data-filtro-estado]');
     filtro.insertAdjacentHTML('beforeend', ESTADOS_DESPACHO.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join(''));
+    // Paginación compartida (dataTable.js) sobre las filas ya filtradas por búsqueda y estado.
+    const paginacionContratos = createPagination(get('[data-paginacion-contratos]'), { unit: ['contrato', 'contratos'], label: 'Paginación de contratos', onChange: () => render() });
     const render = () => {
       const texto = normalizar(buscar.value.trim());
       const visibles = contratos.filter(c => (!filtro.value || c.estado === filtro.value)
         && (!texto || normalizar(`${c.colegio} ${c.id_contrato_api ?? ''} ${c.codigo}`).includes(texto)));
       get('[data-vacio-contratos]').hidden = visibles.length > 0;
       get('[data-vacio-contratos]').textContent = contratos.length ? 'Ningún contrato coincide con los filtros.' : 'No hay contratos registrados.';
-      get('[data-tabla-contratos]').hidden = !visibles.length;
+      get('[data-lista-contratos]').hidden = !visibles.length;
+      const filasPagina = paginacionContratos.paginate(visibles, `${filtro.value}|${texto}`);
       get('[data-tabla-contratos]').innerHTML = visibles.length ? tabla([['Contrato'], ['Unidades', 1], ['Preparación'], ['Despacho'], ['Detalle'], ['<span class="visually-hidden">Acciones</span>']],
-        visibles.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc(contratoSubtitulo(c))}</span></td>
+        filasPagina.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc(contratoSubtitulo(c))}</span></td>
           <td class="num">${num(c.estado === 'Despachado' ? c.cantidad_total : c.cantidad_preparada)}</td>
           <td><span class="cell-secondary">${esc(c.estado_preparacion)}</span></td><td>${badge(c.estado)}</td>
           <td><span class="cell-secondary">${esc(c.estado === 'Despachado' ? `${c.codigo} · ${fechaHora(c.fecha_despacho)}` : c.estado === 'Lista para despacho' ? `${c.codigo} · lista para confirmar` : c.motivo || '—')}</span></td>

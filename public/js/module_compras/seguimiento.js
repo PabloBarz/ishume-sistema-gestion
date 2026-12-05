@@ -10,6 +10,7 @@ import {
   MAX_EVIDENCIAS, MAX_OBSERVACION, MAX_RECEPTOR, MAX_RESPONSABLE, TIPOS_ARCHIVO_EVIDENCIA, evidenciaObligatoria,
   fechaEventoPorDefecto, normalizarFechaEvento, rutaSeguimientoContrato, validarFechaEvento,
 } from '../shared/seguimientoCalculos.js';
+import { createPagination } from '../components/dataTable.js';
 
 // Seguimiento: línea de tiempo Salida → Llegada → Recepción de cada despacho confirmado.
 // El formulario usa el modal compartido (#inventoryModal) y se revisa con modal.confirm() antes de enviar.
@@ -125,15 +126,18 @@ export async function init() {
     const buscar = get('[data-buscar-contrato]');
     const filtro = get('[data-filtro-estado]');
     filtro.insertAdjacentHTML('beforeend', ESTADOS_SEGUIMIENTO.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join(''));
+    // Paginación compartida (dataTable.js) sobre las filas ya filtradas por búsqueda y estado.
+    const paginacionContratos = createPagination(get('[data-paginacion-contratos]'), { unit: ['contrato', 'contratos'], label: 'Paginación de contratos', onChange: () => render() });
     const render = () => {
       const texto = normalizar(buscar.value.trim());
       const visibles = contratos.filter(c => (!filtro.value || c.estado === filtro.value)
         && (!texto || normalizar(`${c.colegio} ${c.id_contrato_api ?? ''} ${c.codigo}`).includes(texto)));
       get('[data-vacio-contratos]').hidden = visibles.length > 0;
       get('[data-vacio-contratos]').textContent = contratos.length ? 'Ningún despacho coincide con los filtros.' : 'Aún no hay despachos confirmados.';
-      get('[data-tabla-contratos]').hidden = !visibles.length;
+      get('[data-lista-contratos]').hidden = !visibles.length;
+      const filasPagina = paginacionContratos.paginate(visibles, `${filtro.value}|${texto}`);
       get('[data-tabla-contratos]').innerHTML = visibles.length ? tabla([['Contrato'], ['Despacho'], ['Unidades', 1], ['Último acontecimiento'], ['Estado'], ['<span class="visually-hidden">Acciones</span>']],
-        visibles.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc(contratoSubtitulo(c))}</span></td>
+        filasPagina.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc(contratoSubtitulo(c))}</span></td>
           <td><span class="cell-primary">${esc(c.codigo)}</span><span class="cell-secondary">${esc(fechaHora(c.fecha_despacho))}</span></td>
           <td class="num">${num(c.cantidad_total)}</td>
           <td>${c.ultimo_evento ? `<span class="cell-primary">${esc(c.ultimo_evento.etiqueta)}</span><span class="cell-secondary">${esc(fechaHora(c.ultimo_evento.fecha_evento))}</span>` : '<span class="cell-secondary">Sin acontecimientos</span>'}</td>

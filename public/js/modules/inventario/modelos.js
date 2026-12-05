@@ -557,12 +557,13 @@ export function createModelsModule(root, { isActive, onChanged, modal }) {
     getSearch() { return modelSearch; },
     setSearch(value) { modelSearch = value; },
     handleAction,
-    render() {
+    render(paginate = (rows) => rows) {
       syncFilters();
-      return renderModels(filterModels(cached('modelos'), {
+      const filters = {
         search: modelSearch, categoryId: modelCategoryFilter, providerId: modelProviderFilter, designId: modelDesignFilter,
         level: modelLevelFilter, state: modelStateFilter,
-      }));
+      };
+      return renderModels(paginate(filterModels(cached('modelos'), filters), JSON.stringify(filters)));
     },
   };
 }

@@ -233,7 +233,8 @@ export function createCategoriesModule(root, { isActive, onChanged, modal }) {
     getSearch() { return categorySearch; },
     setSearch(value) { categorySearch = value; },
     handleAction: handleCategoryAction,
-    render() {
+    // `paginate` (dataTable.js) recorta las filas filtradas; la clave reinicia la página al cambiar los filtros.
+    render(paginate = (rows) => rows) {
       const { data = [] } = appState.catalogos.getStatus('categorias');
       const hasInvalidCounts = data.some((category) =>
         relationshipCount(category.total_disenios) === null || relationshipCount(category.total_modelos) === null);
@@ -241,7 +242,8 @@ export function createCategoriesModule(root, { isActive, onChanged, modal }) {
         showToast('La API de categorías no devolvió conteos válidos; revisa el servicio antes de confiar en esos valores.', 'error');
       }
       countFieldsWarningShown = hasInvalidCounts;
-      return renderCategoryTable(filterCategories(data, categorySearch, categoryStateFilter));
+      const filtered = filterCategories(data, categorySearch, categoryStateFilter);
+      return renderCategoryTable(paginate(filtered, JSON.stringify([categorySearch, categoryStateFilter])));
     },
   };
 }

@@ -5,11 +5,15 @@ import { esc, conectarTarjetas, claseEstado } from './ordenesCompraUi.js';
 import { etapaCompra, paymentEligible } from './workflowRules.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { hoyLimaIso, isoAFechaManual } from '../shared/fechaManual.js';
+import { createPagination } from '../components/dataTable.js';
 
 export async function init() {
   const root = document.getElementById('ordenesGuardadas');
   const el = id => root.querySelector(`#${id}`);
   const results = el('ordenConsultada');
+  // Tamaño fijo en el servidor: sin selector de registros por página.
+  const paginacion = createPagination(el('ordenesPaginacion'), { pageSizes: null, unit: ['orden', 'órdenes'], label: 'Páginas de órdenes',
+    ids: { info: 'ordenesPagina', previous: 'ordenesAnterior', next: 'ordenesSiguiente' }, onChange: ({ page }) => void cargar(page) });
   const estado = el('solicitudEstado');
   const tabs = [el('tabPendientes'), el('tabRealizados')];
   let tab = 'pendientes';
@@ -87,8 +91,7 @@ export async function init() {
     el('ordenesBuscador').querySelectorAll('input, button').forEach(n=>{n.disabled=value&&!permitirBusqueda;});
     tabs.forEach(n=>{n.disabled=value||!!revision||vistaAbierta;});
     results.querySelectorAll('input, button').forEach(n=>{n.disabled=value;});
-    el('ordenesAnterior').disabled=value||pagina<=1;
-    el('ordenesSiguiente').disabled=value||!hayMas;
+    paginacion.setBusy(value);
     if(!value&&tab==='pendientes')actualizarSeleccion();
   }
   function abrirModal(id){const modal=el(id);modal.hidden=false;openOverlay(id);}
@@ -205,11 +208,9 @@ export async function init() {
         const fila=tab==='pendientes'?results.querySelector('[data-orden="'+id+'"]')?.closest('.solicitud-pedido'):results.querySelector('[data-orden-generada="'+id+'"]');
         if(fila){fila.classList.add('colegio-orden-localizada');fila.scrollIntoView({block:'nearest'});}
       }
-      el('ordenesPaginacion').hidden=pagina===1&&!hayMas;
-      el('ordenesPagina').textContent=tab==='realizadas'&&paginas
-        ?`Página ${pagina} de ${paginas} · ${formatNumber(totalResultados)} ${totalResultados===1?'orden':'órdenes'}`
-        :`Página ${pagina}`;
-    }catch(error){if(root.isConnected&&version===versionBusqueda){el('ordenesEstado').textContent=error.message;results.replaceChildren();showToast(error.message,'error');}}
+      // Pendientes solo informa si hay más páginas; Realizadas también informa el total.
+      paginacion.update(tab==='realizadas'&&paginas?{page:pagina,pages:paginas,total:totalResultados,hasMore:hayMas}:{page:pagina,hasMore:hayMas});
+    }catch(error){if(root.isConnected&&version===versionBusqueda){el('ordenesEstado').textContent=error.message;results.replaceChildren();paginacion.update({page:pagina,hasMore:hayMas});showToast(error.message,'error');}}
     finally{
       controles(false);el('ordenesBuscador').setAttribute('aria-busy','false');
       if(busquedaEnCola&&root.isConnected){busquedaEnCola=false;void cargar();}
@@ -406,7 +407,7 @@ export async function init() {
   });
   function buscarAutomatico(inmediato=false){
     filtro=el('ordenesFiltro').value.trim();estadoFiltro=el('ordenesEstadoFiltro').value;versionBusqueda++;
-    el('ordenesAnterior').disabled=true;el('ordenesSiguiente').disabled=true;
+    paginacion.setBusy(true);
     actualizarLimpiar();
     clearTimeout(temporizadorBusqueda);
     temporizadorBusqueda=setTimeout(()=>{if(!root.isConnected||revision||vistaAbierta)return;if(ocupado)busquedaEnCola=true;else void cargar();},inmediato?0:300);
@@ -458,8 +459,6 @@ export async function init() {
   el('registrarCotizacionModal').querySelector('[data-cerrar-cotizacion]').addEventListener('click',cerrarCotizacion);
   el('registrarCotizacionModal').addEventListener('click',event=>{if(event.target===el('registrarCotizacionModal'))cerrarCotizacion();});
   el('registrarCotizacionModal').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cerrarCotizacion();}});
-  el('ordenesAnterior').addEventListener('click',()=>void cargar(pagina-1));
-  el('ordenesSiguiente').addEventListener('click',()=>void cargar(pagina+1));
   if(new URLSearchParams(location.hash.split('?')[1]||'').get('vista')==='generadas')activarTab('realizadas');
   const destino=new URLSearchParams(location.hash.split('?')[1]||'');
   if(destino.get('codigo')&&/^\d+$/.test(destino.get('localizar')||'')){

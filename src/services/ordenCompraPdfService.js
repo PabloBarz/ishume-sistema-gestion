@@ -10,12 +10,14 @@ import { MAX_MODEL_IMAGE_BYTES, MODEL_IMAGE_PUBLIC_PATH, MODEL_IMAGE_STORAGE_DIR
 // PDF de la orden de compra para el proveedor (A4 vertical, en puntos: 595 × 842).
 // Solo presentación: los datos llegan de compraMasivaService.obtenerOrden y no se modifican.
 
-const NARANJA = [247, 147, 30]; // --brand-accent de la interfaz
-const NEGRO = [25, 19, 13]; // --brand-ink
+// Naranja corporativo sobrio: algo más oscuro que el del logo (≈ #F08200) para fondos con texto blanco.
+const NARANJA = [212, 104, 16];
+const NEGRO = [20, 16, 12];
 const TINTA = [33, 33, 33];
-const GRIS = [110, 110, 110];
-const LINEA = [218, 218, 218];
-const FONDO_ALTERNO = [255, 247, 238]; // naranja muy claro para filas alternas
+const GRIS = [112, 112, 112];
+const LINEA = [210, 210, 210];
+const FONDO_ALTERNO = [252, 249, 246]; // tono alterno muy suave
+const FONDO_TOTAL = [244, 241, 237]; // fila TOTAL GENERAL: fondo muy claro, texto oscuro
 const MM = 72 / 25.4;
 const numero = n => new Intl.NumberFormat('es-PE').format(n);
 
@@ -162,57 +164,79 @@ export async function generarOrdenCompraPdf(orden, { leerArchivo = readFile, rut
   const imagenPorRuta = new Map(rutas.map((ruta, i) => [ruta, imagenes[i] ? { ...imagenes[i], alias: `modelo-${i}` } : null]));
   const imagenDe = p => imagenPorRuta.get(rutaImagenModelo(p.imagen_path, directorioImagenes)) || null;
 
-  // ── Cabecera: bloque negro con el logo y bloque naranja con el título ──
+  // ── Cabecera (≈26 mm): bloque negro con el logo y bloque naranja con el título y el código ──
   let y = margen;
-  const altoCabecera = 96;
-  const anchoLogo = Math.round(ancho * 0.38);
+  const altoCabecera = 26 * MM;
+  const anchoLogo = Math.round(ancho * 0.36);
   doc.setFillColor(...NEGRO).rect(margen, y, anchoLogo, altoCabecera, 'F');
   doc.setFillColor(...NARANJA).rect(margen + anchoLogo, y, ancho - anchoLogo, altoCabecera, 'F');
   if (logo) {
-    const caja = ajustar(logo.ancho, logo.alto, anchoLogo - 28, altoCabecera - 10);
+    const caja = ajustar(logo.ancho, logo.alto, anchoLogo - 24, altoCabecera - 12);
     doc.addImage(logo.datos, 'PNG', margen + (anchoLogo - caja.ancho) / 2, y + (altoCabecera - caja.alto) / 2, caja.ancho, caja.alto, 'logo-ishume', 'MEDIUM');
   } else {
-    doc.setFont('helvetica', 'bold').setFontSize(20).setTextColor(255, 255, 255)
-      .text('ISHUME', margen + anchoLogo / 2, y + altoCabecera / 2 + 7, { align: 'center' });
+    doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(255, 255, 255)
+      .text('ISHUME', margen + anchoLogo / 2, y + altoCabecera / 2 + 5.5, { align: 'center' });
   }
-  const xTitulo = margen + anchoLogo + 22;
-  doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(255, 255, 255).text('ORDEN DE COMPRA', xTitulo, y + altoCabecera / 2 - 3);
-  doc.setFont('helvetica', 'normal').setFontSize(10.5).text(String(orden.codigo), xTitulo, y + altoCabecera / 2 + 15);
-  y += altoCabecera + 20;
+  const xTitulo = margen + anchoLogo + 20;
+  doc.setFont('helvetica', 'bold').setFontSize(15).setTextColor(255, 255, 255).text('ORDEN DE COMPRA', xTitulo, y + altoCabecera / 2 - 1);
+  doc.setFont('helvetica', 'normal').setFontSize(9.5).text(String(orden.codigo), xTitulo, y + altoCabecera / 2 + 13);
+  y += altoCabecera + 10;
 
-  // ── Proveedor y fecha de emisión en dos columnas ──
+  // ── Proveedor y fecha de emisión en una franja horizontal con divisores finos ──
   const columna = ancho / 2;
-  const dato = (etiqueta, valor, x) => {
-    doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...GRIS).text(etiqueta, x, y + 9);
-    const lineas = doc.setFont('helvetica', 'bold').setFontSize(10.5).splitTextToSize(String(valor ?? ''), columna - 16);
-    doc.setTextColor(...TINTA).text(lineas, x, y + 25);
-    return lineas.length;
+  const interlinea = 9.5 * doc.getLineHeightFactor();
+  const dato = (etiqueta, valor, x, anchoColumna) => {
+    doc.setFont('helvetica', 'bold').setFontSize(8.5);
+    const anchoEtiqueta = doc.getTextWidth(etiqueta) + 5;
+    doc.setFontSize(9.5);
+    return { etiqueta, x, anchoEtiqueta, lineas: doc.splitTextToSize(String(valor ?? ''), anchoColumna - anchoEtiqueta) };
   };
-  const lineas = Math.max(dato('PROVEEDOR', orden.proveedor, margen), dato('FECHA DE EMISIÓN', orden.fecha, margen + columna));
-  y += 25 + (lineas - 1) * 12.5 + 12;
-  doc.setDrawColor(...LINEA).setLineWidth(0.6).line(margen, y, margen + ancho, y);
-  y += 22;
+  const datos = [dato('PROVEEDOR:', orden.proveedor, margen, columna - 14), dato('FECHA DE EMISIÓN:', orden.fecha, margen + columna + 12, columna - 12)];
+  const altoDatos = 12 + Math.max(...datos.map(d => d.lineas.length)) * interlinea;
+  for (const d of datos) {
+    doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...GRIS).text(d.etiqueta, d.x, y + 14.5);
+    doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...TINTA).text(d.lineas, d.x + d.anchoEtiqueta, y + 14.5);
+  }
+  doc.setDrawColor(...LINEA).setLineWidth(0.4)
+    .line(margen, y, margen + ancho, y)
+    .line(margen + columna, y + 4, margen + columna, y + altoDatos - 4)
+    .line(margen, y + altoDatos, margen + ancho, y + altoDatos);
+  y += altoDatos + 16;
 
-  // ── Detalle de modelos ──
-  doc.setFont('helvetica', 'bold').setFontSize(11.5).setTextColor(...TINTA).text('DETALLE DE MODELOS SOLICITADOS', margen, y);
-  y += 10;
+  // ── Título de sección con su barra naranja ──
+  doc.setFillColor(...NARANJA).rect(margen, y, 3, 12, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(10.5).setTextColor(...TINTA).text('DETALLE DE MODELOS SOLICITADOS', margen + 9, y + 9.5);
+  y += 12 + 7;
 
-  const altoImagen = 22 * MM; // fotografía de ~22 mm dentro de la celda
-  const anchoColImagen = 30 * MM;
+  // ── Tabla: AutoTable calcula la altura de cada fila (texto en varias líneas o la fotografía, lo que sea mayor)
+  // y, con rowPageBreak «avoid», pasa la fila completa a la página siguiente si no cabe. ──
+  const altoImagen = 18 * MM;
+  const anchoImagen = 24 * MM;
+  const referencia = `Orden de compra ${orden.codigo}`;
+  const proveedorBreve = doc.setFont('helvetica', 'normal').setFontSize(8).splitTextToSize(`Proveedor: ${orden.proveedor}`, ancho * 0.6)[0];
   autoTable(doc, {
     startY: y,
-    margin: { top: margen, left: margen, right: margen, bottom: 56 },
+    // En las páginas siguientes el margen superior deja sitio para la referencia breve de la orden.
+    margin: { top: margen + 22, left: margen, right: margen, bottom: 50 },
     head: [['IMAGEN', 'MODELO', 'CANTIDAD']],
     body: productos.map(p => ['', p.modelo, numero(p.cantidad)]),
     foot: [[{ content: 'TOTAL GENERAL', colSpan: 2 }, `${numero(total)} UNIDADES`]],
     theme: 'grid', showHead: 'everyPage', showFoot: 'lastPage', rowPageBreak: 'avoid',
-    styles: { font: 'helvetica', fontSize: 9.5, textColor: TINTA, lineColor: LINEA, lineWidth: 0.5, valign: 'middle',
+    styles: { font: 'helvetica', fontSize: 9.5, textColor: TINTA, lineColor: LINEA, lineWidth: 0.4, valign: 'middle',
       cellPadding: { top: 5, bottom: 5, left: 8, right: 8 }, overflow: 'linebreak' },
-    headStyles: { fillColor: NARANJA, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.5, halign: 'center', lineColor: NARANJA },
-    bodyStyles: { minCellHeight: altoImagen + 10, fillColor: [255, 255, 255] },
+    headStyles: { fillColor: NARANJA, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5, halign: 'center', lineColor: NARANJA,
+      cellPadding: { top: 4, bottom: 4, left: 8, right: 8 } },
+    bodyStyles: { minCellHeight: altoImagen + 8, fillColor: [255, 255, 255] },
     alternateRowStyles: { fillColor: FONDO_ALTERNO },
-    footStyles: { fillColor: NARANJA, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 11, lineColor: NARANJA, minCellHeight: 26 },
-    columnStyles: { 0: { cellWidth: anchoColImagen, halign: 'center' }, 1: { halign: 'left' }, 2: { cellWidth: 118, halign: 'center', fontSize: 10.5, fontStyle: 'bold' } },
+    footStyles: { fillColor: FONDO_TOTAL, textColor: TINTA, fontStyle: 'bold', fontSize: 10, lineColor: LINEA,
+      cellPadding: { top: 6, bottom: 6, left: 8, right: 8 } },
+    columnStyles: { 0: { cellWidth: 30 * MM, halign: 'center' }, 1: { halign: 'left' }, 2: { cellWidth: 34 * MM, halign: 'center', fontSize: 10, fontStyle: 'bold' } },
+    willDrawPage: (datosPagina) => {
+      if (datosPagina.pageNumber < 2) return;
+      doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...TINTA).text(referencia, margen, margen + 8);
+      doc.setFont('helvetica', 'normal').setTextColor(...GRIS).text(proveedorBreve, margen + ancho, margen + 8, { align: 'right' });
+      doc.setDrawColor(...NARANJA).setLineWidth(0.6).line(margen, margen + 13, margen + ancho, margen + 13);
+    },
     didParseCell: (celda) => {
       if (celda.section === 'head' && celda.column.index === 1) celda.cell.styles.halign = 'left';
       if (celda.section === 'foot') celda.cell.styles.halign = celda.column.index === 0 ? 'right' : 'center';
@@ -223,10 +247,11 @@ export async function generarOrdenCompraPdf(orden, { leerArchivo = readFile, rut
       const imagen = imagenDe(producto);
       const { x, y: yCelda, width, height } = celda.cell;
       if (!imagen) {
-        doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(...GRIS).text('Sin imagen', x + width / 2, yCelda + height / 2 + 3, { align: 'center' });
+        doc.setFont('helvetica', 'italic').setFontSize(7.5).setTextColor(...GRIS).text('Sin imagen', x + width / 2, yCelda + height / 2 + 2.5, { align: 'center' });
         return;
       }
-      const caja = ajustar(imagen.ancho, imagen.alto, Math.min(width - 10, 24 * MM), Math.min(height - 10, altoImagen));
+      // Misma caja para todas las filas (≈18 × 24 mm), proporcional y centrada: horizontales y verticales sin deformar.
+      const caja = ajustar(imagen.ancho, imagen.alto, Math.min(width - 10, anchoImagen), Math.min(height - 8, altoImagen));
       doc.addImage(imagen.datos, imagen.formato, x + (width - caja.ancho) / 2, yCelda + (height - caja.alto) / 2, caja.ancho, caja.alto, imagen.alias, 'MEDIUM');
     },
   });
@@ -236,7 +261,7 @@ export async function generarOrdenCompraPdf(orden, { leerArchivo = readFile, rut
   for (let i = 1; i <= paginas; i++) {
     doc.setPage(i);
     const yPie = altoPagina - 26;
-    doc.setDrawColor(...LINEA).setLineWidth(0.5).line(margen, yPie - 12, margen + ancho, yPie - 12);
+    doc.setDrawColor(...LINEA).setLineWidth(0.4).line(margen, yPie - 12, margen + ancho, yPie - 12);
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS)
       .text(`ISHUME · Orden de compra ${orden.codigo}`, margen, yPie)
       .text(`Página ${i} de ${paginas}`, margen + ancho, yPie, { align: 'right' });

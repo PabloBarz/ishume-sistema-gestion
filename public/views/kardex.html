@@ -67,20 +67,6 @@
     <div class="kardex-state" id="kardexState" role="status" aria-live="polite" hidden></div>
     <div class="kardex-table-panel" id="kardexTablePanel" aria-busy="false"></div>
 
-    <footer class="kardex-pagination" id="kardexPagination" aria-label="Paginación de movimientos">
-      <label class="kardex-page-size">
-        <span>Registros por página</span>
-        <select class="filter-select" id="kardexPageSize" aria-label="Registros por página">
-          <option value="20" selected>20</option>
-          <option value="50">50</option>
-          <option value="100">100</option>
-        </select>
-      </label>
-      <span class="kardex-page-info" id="kardexPageInfo">Página 1 de 0 · 0 registros</span>
-      <div class="kardex-page-actions">
-        <button class="btn-cancel" id="kardexPrevious" type="button" disabled>Anterior</button>
-        <button class="btn-cancel" id="kardexNext" type="button" disabled>Siguiente</button>
-      </div>
-    </footer>
+    <footer id="kardexPagination"></footer>
   </section>
 </section>

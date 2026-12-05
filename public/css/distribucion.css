@@ -78,6 +78,8 @@
   /* Apilada en tarjetas (reglas compartidas en recepciones.css): sin ancho mínimo ni fondo de tabla. */
   .distribucion-tabla-apilable { min-width: 0; }
   .card-panel > .table-scroll:has(> .distribucion-tabla-apilable), .table-scroll.card-panel:has(> .distribucion-tabla-apilable) { padding: 12px; border: 0; background: transparent; }
+  /* Listado con paginación: la tarjeta contenedora también queda transparente al apilar las filas. */
+  .distribucion-lista:has(.distribucion-tabla-apilable) { border: 0; background: transparent; box-shadow: none; }
   .distribucion-tabla-apilable .distribucion-accion { grid-column: 1 / -1; }
   .distribucion-tabla-apilable .distribucion-accion > * { width: 100%; justify-content: center; }
   .distribucion-tabla-apilable .distribucion-campo-cantidad { grid-column: 1 / -1; }

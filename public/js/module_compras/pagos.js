@@ -1,5 +1,6 @@
 import { http, formatCurrencyPEN, formatDate, clearErrors, setError, openOverlay, closeOverlay, showToast, openImageLightbox, closeImageLightbox } from '../utils.js';
 import { esc } from './ordenesCompraUi.js';
+import { createPagination } from '../components/dataTable.js';
 
 // DECIMAL(12,2): cálculo previo en céntimos enteros, sin persistencia.
 export function centimos(valor, permitirCero = false) {
@@ -51,6 +52,9 @@ export async function init() {
   const agruparPorProveedor=false;
   const gruposAbiertos=new Map();
   let paginaGeneral = 1, hayMasGeneral = false, versionGeneral = 0, temporizadorBusqueda;
+  // Tamaño fijo en el servidor: sin selector de registros por página.
+  const paginacion = createPagination(el('pagosPaginacion'), { pageSizes: null, unit: ['orden', 'órdenes'], label: 'Páginas de órdenes',
+    ids: { info: 'pagosPagina', previous: 'pagosAnterior', next: 'pagosSiguiente' }, onChange: ({ page }) => void cargarGeneral(page) });
   const estado = texto => { el('pagosEstado').textContent = texto; };
   function soltarArchivo() {
     if (archivoUrl) URL.revokeObjectURL(archivoUrl);
@@ -124,7 +128,7 @@ export async function init() {
     const turno = ++versionGeneral;
     el('pagosReintentar').hidden = true;
     el('pagosResultados').setAttribute('aria-busy','true');
-    el('pagosAnterior').disabled = el('pagosSiguiente').disabled = true;
+    paginacion.setBusy(true);
     estado('Buscando órdenes…');
     try {
       // Estado y vencidas se filtran en el servidor antes de paginar, junto con la búsqueda.
@@ -156,18 +160,14 @@ export async function init() {
         el('pagosResultados').innerHTML=filas.length?'<div class="card-panel table-scroll"><table class="table-custom pagos-lista"><thead><tr><th scope="col">Proveedor / Orden</th><th scope="col">Total</th><th scope="col">Fecha límite</th><th scope="col">Abonado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody>'+filas.map(o=>'<tr data-pago-orden="'+o.id_solicitud+'"><td><div class="pagos-proveedor-celda"><span class="proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><div><strong class="cell-primary">'+esc(o.proveedor)+'</strong><span class="cell-secondary">'+esc(o.codigo)+(o.importe==null?' · Sin cotización':'')+'</span></div></div></td><td>'+moneda(o.importe)+'</td><td>'+fechaLimiteMostrar(o.fecha_limite_pago)+'</td><td>'+moneda(o.abonado)+'</td><td>'+moneda(o.saldo)+'</td><td><div class="pagos-fila-acciones">'+accionesPago(o)+'</div></td></tr>').join('')+'</tbody></table></div>':'';
       }
       paginaGeneral = data.pagina; hayMasGeneral = data.hayMas;
-      el('pagosPaginacion').hidden = paginaGeneral === 1 && !hayMasGeneral;
-      el('pagosPagina').textContent = Number.isInteger(data.paginas) && Number.isInteger(data.total)
-        ? 'Página ' + paginaGeneral + ' de ' + data.paginas + ' · ' + data.total + (data.total === 1 ? ' orden' : ' órdenes')
-        : 'Página ' + paginaGeneral;
+      paginacion.update({ page: paginaGeneral, pages: data.paginas, total: data.total, hasMore: hayMasGeneral });
       estado(filas.length ? '' : filtrosPago.estado !== 'todos' || filtrosPago.vencidas ? 'No hay órdenes que coincidan con los filtros seleccionados.' : 'No se encontraron órdenes');
     } catch (error) {
-      if (activo && turno === versionGeneral) { el('pagosResultados').replaceChildren(); estado(error.message); showToast(error.message,'error'); el('pagosReintentar').hidden = false; el('pagosPaginacion').hidden = true; }
+      if (activo && turno === versionGeneral) { el('pagosResultados').replaceChildren(); estado(error.message); showToast(error.message,'error'); el('pagosReintentar').hidden = false; paginacion.setUnavailable('No disponible'); }
     } finally {
       if (activo && turno === versionGeneral) {
         el('pagosResultados').setAttribute('aria-busy','false');
-        el('pagosAnterior').disabled = paginaGeneral <= 1;
-        el('pagosSiguiente').disabled = !hayMasGeneral;
+        paginacion.setBusy(false);
       }
     }
   }
@@ -285,8 +285,6 @@ export async function init() {
     el('pagosBusqueda').value = ''; el('pagosEstadoFiltro').value = 'todos';
     actualizarLimpiarPagos(); recargarFiltros(); el('pagosBusqueda').focus();
   });
-  el('pagosAnterior').addEventListener('click', () => { if (paginaGeneral > 1) void cargarGeneral(paginaGeneral-1); });
-  el('pagosSiguiente').addEventListener('click', () => { if (hayMasGeneral) void cargarGeneral(paginaGeneral+1); });
   el('pagosAdjuntar').addEventListener('click', () => el('pagosArchivo').click());
   el('pagosImporte').addEventListener('input', calcular);
   el('pagosAdelanto').addEventListener('input', calcular);

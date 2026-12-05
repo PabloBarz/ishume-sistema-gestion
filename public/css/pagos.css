@@ -55,7 +55,6 @@ body:has(#pagosProductos.open) { overflow: hidden; }
 #pagos .pagos-lista :is(th,td):first-child { text-align: left; }
 #pagos .pagos-volver { display: inline-block; margin: 0 0 16px; }
 #pagos .pagos-volver[hidden] { display: none; }
-#pagos .pagos-paginacion { margin-top: 16px; gap: 12px; }
 #pagos .pagos-adjuntar { display: inline-flex; align-items: center; cursor: pointer; margin-bottom: 6px; }
 #pagos #pagosArchivoAyuda { display: block; }
 @media(max-width:600px) { #pagos .pagos-general-busqueda .filter-select { max-width: none; } }

@@ -3,6 +3,7 @@ import { createInventoryModal } from '../components/inventoryModal.js';
 import { esc, claseEstado } from './ordenesCompraUi.js';
 import { ESTADOS_DISTRIBUCION } from '../shared/distribucionCalculos.js';
 import { rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
+import { createPagination } from '../components/dataTable.js';
 
 // Distribución física: el usuario elige un lote confirmado y reparte sus unidades conformes en el modal
 // compartido (#inventoryModal). Las vistas por orden y por contrato son de consulta.
@@ -159,15 +160,18 @@ export async function init() {
     const buscar = get('[data-buscar-orden]');
     const filtro = get('[data-filtro-estado-orden]');
     estadoSelect(filtro);
+    // Paginación compartida (dataTable.js) sobre las filas ya filtradas por búsqueda y estado.
+    const paginacionOrdenes = createPagination(get('[data-paginacion-ordenes]'), { unit: ['orden', 'órdenes'], label: 'Paginación de órdenes', onChange: () => render() });
     const render = () => {
       const texto = normalizar(buscar.value.trim());
       const visibles = ordenes.filter(o => (!filtro.value || o.estado_distribucion === filtro.value)
         && (!texto || normalizar(`${o.codigo_orden} ${o.proveedor} ${o.colegios} ${o.codigo_solicitud}`).includes(texto)));
       get('[data-vacio-ordenes]').hidden = visibles.length > 0;
       get('[data-vacio-ordenes]').textContent = ordenes.length ? 'Ninguna orden coincide con los filtros.' : 'No hay órdenes aprobadas para distribuir.';
-      get('[data-tabla-ordenes]').hidden = !visibles.length;
+      get('[data-lista-ordenes]').hidden = !visibles.length;
+      const filasPagina = paginacionOrdenes.paginate(visibles, `${filtro.value}|${texto}`);
       get('[data-tabla-ordenes]').innerHTML = visibles.length ? tabla([['Orden'], ['Proveedor'], ['Conforme recibido', 1], ['Distribuido', 1], ['Pendiente', 1], ['Estado'], ['<span class="visually-hidden">Acciones</span>']],
-        visibles.map(o => `<tr><td><span class="cell-primary">${esc(o.codigo_orden)}</span><span class="cell-secondary">${esc(fechaCorta(o.fecha_emision))}${o.colegios ? ` · ${esc(o.colegios)}` : ''}</span></td>
+        filasPagina.map(o => `<tr><td><span class="cell-primary">${esc(o.codigo_orden)}</span><span class="cell-secondary">${esc(fechaCorta(o.fecha_emision))}${o.colegios ? ` · ${esc(o.colegios)}` : ''}</span></td>
           <td>${esc(o.proveedor)}</td><td class="num">${num(o.cantidad_conforme)}</td><td class="num">${num(o.cantidad_distribuida)}</td><td class="num">${num(o.cantidad_pendiente)}</td>
           <td>${badge(o.estado_distribucion)}</td><td class="distribucion-accion"><a class="btn-secondary-action distribucion-link" href="#/distribucion?orden=${o.id_orden}">Abrir</a></td></tr>`).join(''), 'distribucion-tabla-apilable') : '';
       etiquetar(get('[data-tabla-ordenes]'));
@@ -420,15 +424,18 @@ export async function init() {
     const filtro = get('[data-filtro-estado-contrato]');
     estadoSelect(filtro);
     const estadoContrato = c => (c.distribucion_completa ? badge('Lista para Preparación', 'badge-success') : badge(c.estado));
+    // Paginación compartida (dataTable.js) sobre las filas ya filtradas por búsqueda y estado.
+    const paginacionContratos = createPagination(get('[data-paginacion-contratos]'), { unit: ['contrato', 'contratos'], label: 'Paginación de contratos', onChange: () => render() });
     const render = () => {
       const texto = normalizar(buscar.value.trim());
       const visibles = contratos.filter(c => (!filtro.value || c.estado === filtro.value)
         && (!texto || normalizar(`${c.colegio} ${c.id_contrato_api ?? ''}`).includes(texto)));
       get('[data-vacio-contratos]').hidden = visibles.length > 0;
       get('[data-vacio-contratos]').textContent = contratos.length ? 'Ningún contrato coincide con los filtros.' : 'No hay contratos registrados.';
-      get('[data-tabla-contratos]').hidden = !visibles.length;
+      get('[data-lista-contratos]').hidden = !visibles.length;
+      const filasPagina = paginacionContratos.paginate(visibles, `${filtro.value}|${texto}`);
       get('[data-tabla-contratos]').innerHTML = visibles.length ? tabla([['Contrato'], ['Asignado', 1], ['Distribuido', 1], ['Pendiente', 1], ['Avance'], ['Estado'], ['<span class="visually-hidden">Consultar</span>']],
-        visibles.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio)}</span><span class="cell-secondary">${c.id_contrato_api ? `Contrato ${esc(c.id_contrato_api)}` : 'Contrato manual'}${c.fecha_entrega ? ` · Entrega ${esc(fechaCorta(c.fecha_entrega))}` : ''}</span></td>
+        filasPagina.map(c => `<tr><td><span class="cell-primary">${esc(c.colegio)}</span><span class="cell-secondary">${c.id_contrato_api ? `Contrato ${esc(c.id_contrato_api)}` : 'Contrato manual'}${c.fecha_entrega ? ` · Entrega ${esc(fechaCorta(c.fecha_entrega))}` : ''}</span></td>
           <td class="num">${num(c.cantidad_asignada)}</td><td class="num">${num(c.cantidad_distribuida)}</td><td class="num">${num(c.cantidad_pendiente)}</td>
           <td>${barra(c.porcentaje_avance, `Avance de ${c.colegio}`)}</td><td>${estadoContrato(c)}</td>
           <td class="distribucion-accion"><button class="btn-secondary-action" type="button" data-ver-contrato="${c.id_contrato}">Ver detalle</button>${c.cantidad_distribuida > 0 ? ` <a class="btn-secondary-action distribucion-link" href="${rutaPreparacionContrato(c.id_contrato)}">Ver en Preparación</a>` : ''}</td></tr>`).join(''), 'distribucion-tabla-apilable') : '';

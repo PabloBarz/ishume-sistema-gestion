@@ -2,6 +2,7 @@ import { appState } from '../appState.js';
 import { clearAuthContext } from '../auth.js';
 import { clearErrors, closeOverlay, formatDate, http, openOverlay, setError, showToast } from '../utils.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
+import { createPagination } from '../components/dataTable.js';
 
 const MODULE_NAMES = {
   dashboard: 'Panel', inventario: 'Inventario', categorias: 'Categorías', disenios: 'Diseños',
@@ -32,6 +33,13 @@ export async function init() {
   const roleSelect = document.getElementById('userRoleSelect');
   const listBody = document.getElementById('usersTableBody');
   const listStatus = document.getElementById('usersTableStatus');
+  let usersShown = [];
+  let usersKey = '';
+  const pagination = createPagination(document.getElementById('usersPagination'), {
+    unit: ['usuario', 'usuarios'],
+    label: 'Paginación de usuarios',
+    onChange: () => renderUsers(usersShown, usersKey),
+  });
   const createPasswordFields = document.getElementById('userCreatePasswordFields');
   const roleFilter = document.getElementById('usersRoleFilter');
   const search = document.getElementById('usersSearch');
@@ -252,9 +260,13 @@ export async function init() {
     return button;
   }
 
-  function renderUsers(users) {
+  // `key` identifica la búsqueda y los filtros: si cambian, la paginación vuelve a la página 1.
+  function renderUsers(users, key = usersKey) {
+    usersShown = users;
+    usersKey = key;
     usersById = new Map(users.map((user) => [user.id_usuario, user]));
     listBody.replaceChildren();
+    const pageUsers = pagination.paginate(users, key);
     if (!users.length) {
       const row = document.createElement('tr');
       const cell = document.createElement('td');
@@ -266,7 +278,7 @@ export async function init() {
       return;
     }
 
-    for (const user of users) {
+    for (const user of pageUsers) {
       const row = document.createElement('tr');
       const name = document.createElement('td');
       const fullName = document.createElement('span');
@@ -323,10 +335,11 @@ export async function init() {
     if (statusFilter.value !== 'todos') params.set('estado', statusFilter.value);
     try {
       const users = await http(`/api/usuarios?${params.toString()}`);
-      renderUsers(users);
+      renderUsers(users, params.toString());
       listStatus.textContent = users.length === 1 ? '1 usuario' : `${users.length} usuarios`;
     } catch (error) {
       listBody.replaceChildren();
+      pagination.setUnavailable('No disponible');
       listStatus.textContent = error.message || 'No se pudo cargar la lista de usuarios.';
     } finally {
       loading = false;

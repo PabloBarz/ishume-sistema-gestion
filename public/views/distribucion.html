@@ -7,7 +7,7 @@
 <div class="distribucion-bloque" data-contenido-ordenes hidden>
 <section class="distribucion-resumen" aria-label="Resumen"><article class="stat-card stat-card-inline distribucion-kpi-primario"><span class="stat-icon" aria-hidden="true"><i class="bi bi-receipt"></i></span><span class="stat-label">&Oacute;rdenes con distribuci&oacute;n pendiente</span><strong data-kpi-ordenes>0</strong></article><article class="stat-card stat-card-inline distribucion-kpi-exito"><span class="stat-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span><span class="stat-label">Conformes listas para distribuir</span><strong data-kpi-disponibles>0</strong></article><article class="stat-card stat-card-inline distribucion-kpi-alerta"><span class="stat-icon" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span><span class="stat-label">Unidades pendientes de distribuir</span><strong data-kpi-pendientes>0</strong></article></section>
 <div class="distribucion-filtros" role="search" aria-label="Filtrar órdenes"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-orden maxlength="200" placeholder="Buscar orden, proveedor o colegio" aria-label="Buscar órdenes" autocomplete="off"></label><select class="filter-select" data-filtro-estado-orden aria-label="Filtrar por estado de distribución"><option value="">Todos los estados</option></select></div>
-<div class="table-scroll card-panel" data-tabla-ordenes></div>
+<div class="card-panel distribucion-lista" data-lista-ordenes hidden><div class="table-scroll" data-tabla-ordenes></div><footer data-paginacion-ordenes></footer></div>
 <p class="distribucion-vacio" data-vacio-ordenes hidden>No hay órdenes aprobadas para distribuir.</p>
 </div></section>
 
@@ -30,7 +30,7 @@
 <p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando contratos...</p>
 <div class="distribucion-bloque" data-contenido-contratos hidden>
 <div class="distribucion-filtros" role="search" aria-label="Filtrar contratos"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-contrato maxlength="200" placeholder="Buscar colegio o contrato" aria-label="Buscar contratos" autocomplete="off"></label><select class="filter-select" data-filtro-estado-contrato aria-label="Filtrar por estado de distribución"><option value="">Todos los estados</option></select></div>
-<div class="table-scroll card-panel" data-tabla-contratos></div>
+<div class="card-panel distribucion-lista" data-lista-contratos hidden><div class="table-scroll" data-tabla-contratos></div><footer data-paginacion-contratos></footer></div>
 <p class="distribucion-vacio" data-vacio-contratos hidden>No hay contratos registrados.</p>
 </div></section>
 </section>

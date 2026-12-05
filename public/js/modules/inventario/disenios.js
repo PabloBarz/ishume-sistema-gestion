@@ -440,7 +440,7 @@ export function createDesignsModule(root, { isActive, onChanged, modal }) {
     getSearch() { return designSearch; },
     setSearch(value) { designSearch = value; },
     handleAction: handleDesignAction,
-    render() {
+    render(paginate = (rows) => rows) {
       syncCategoryFilterOptions();
       const { data = [] } = appState.catalogos.getStatus('disenios');
       const hasInvalidCounts = data.some((design) => modelCount(design.total_modelos) === null);
@@ -448,11 +448,8 @@ export function createDesignsModule(root, { isActive, onChanged, modal }) {
         showToast('La API de diseños no devolvió el conteo de modelos esperado; los valores se muestran como no disponibles.', 'error');
       }
       modelCountsWarningShown = hasInvalidCounts;
-      return renderDesignTable(filterDesigns(data, {
-        search: designSearch,
-        categoryId: designCategoryFilter,
-        state: designStateFilter,
-      }));
+      const filters = { search: designSearch, categoryId: designCategoryFilter, state: designStateFilter };
+      return renderDesignTable(paginate(filterDesigns(data, filters), JSON.stringify(filters)));
     },
   };
 }

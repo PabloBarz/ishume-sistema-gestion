@@ -174,6 +174,13 @@ function applyNavigationPermissions() {
   });
 }
 
+const NAV_GROUPS = [
+  ['ordenesMenu', (route) => route.startsWith('ordenes/') || route === 'pagos' || route === 'compras/colegios'],
+  ['recepcionesMenu', (route) => route === 'recepciones' || route.startsWith('recepciones/')],
+  ['distribucionMenu', (route) => route === 'distribucion' || route.startsWith('distribucion/')],
+  ['operacionesMenu', (route) => /^(?:preparacion|despacho|seguimiento)(?:\/|$)/.test(route)],
+];
+
 function updateShell(routeName, title) {
   applyNavigationPermissions();
   document.querySelectorAll('.nav-item[data-page]').forEach((link) => {
@@ -189,22 +196,14 @@ function updateShell(routeName, title) {
   document.getElementById('sidebarUserName').textContent = fullName;
   document.getElementById('sidebarUserRole').textContent = appState.auth.user?.rol || 'Sesión activa';
 
-  const orders = document.getElementById('ordenesMenu');
-  const ordersActive = routeName.startsWith('ordenes/') || routeName === 'pagos' || routeName === 'compras/colegios';
-  orders.querySelector('summary').classList.toggle('active', ordersActive);
-  if (ordersActive) orders.open = true;
-
-  const receptions = document.getElementById('recepcionesMenu');
-  const receptionsActive = routeName === 'recepciones' || routeName.startsWith('recepciones/');
-  receptions.querySelector('summary').classList.toggle('active', receptionsActive);
-  if (receptionsActive) receptions.open = true;
-
-  const distribution = document.getElementById('distribucionMenu');
-  if (distribution) {
-    const distributionActive = routeName === 'distribucion' || routeName.startsWith('distribucion/');
-    distribution.querySelector('summary').classList.toggle('active', distributionActive);
-    if (distributionActive) distribution.open = true;
-  }
+  // El desplegable que contiene la ruta actual se resalta y se abre; los demás conservan su estado.
+  NAV_GROUPS.forEach(([id, matches]) => {
+    const group = document.getElementById(id);
+    if (!group) return;
+    const active = matches(routeName);
+    group.querySelector('summary').classList.toggle('active', active);
+    if (active) group.open = true;
+  });
 }
 
 function showPageError(message, status = 'alert') {
