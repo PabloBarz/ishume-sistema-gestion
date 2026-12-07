@@ -16,7 +16,7 @@
   </section>
   <div class="modal-overlay orden-confirmacion compras-modal" id="solicitudRevision" aria-hidden="true" hidden>
   <section class="card-panel modal-panel" aria-labelledby="solicitud-revision-title">
-    <div class="modal-header-custom"><h2 class="modal-title-custom" id="solicitud-revision-title">Confirmar orden de compra masiva</h2></div>
+    <div class="modal-header-custom solicitud-revision-header"><div><h2 class="modal-title-custom" id="solicitud-revision-title">Confirmar orden de compra</h2><p class="modal-subtitle">Revisa los modelos antes de generar la orden.</p></div><button class="btn-modal-close" id="solicitudCerrar" type="button" aria-label="Cerrar ventana"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
     <div class="panel-body" id="solicitudRevisionContenido"></div>
     <p class="orden-modal-estado" id="solicitudRevisionEstado" role="status" aria-live="polite"></p>
     <div class="panel-body compra-totals"><button class="btn-cancel" id="solicitudVolver" type="button">Volver</button><button class="btn-primary-action" id="solicitudConfirmar" type="button" data-requires-permission="compras.confirmar">Confirmar</button></div>
@@ -35,10 +35,18 @@
       <form class="modal-body-custom cotizacion-unica" id="registrarCotizacionForm" novalidate>
         <div><label class="form-label-custom" for="cotizacionArchivo">Cotización del proveedor (JPG, PNG o PDF)</label><input class="input-custom" id="cotizacionArchivo" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" aria-describedby="err-cotizacionArchivo"><p class="field-error" id="err-cotizacionArchivo" aria-live="polite"></p></div>
         <div><label class="form-label-custom" for="cotizacionImporte">Importe total acordado (S/)</label><input class="input-custom" id="cotizacionImporte" type="text" inputmode="decimal" maxlength="13" placeholder="0.00" autocomplete="off" aria-describedby="err-cotizacionImporte"><p class="field-error" id="err-cotizacionImporte" aria-live="polite"></p></div>
-        <div><label class="form-label-custom" for="cotizacionFechaEntrega">Fecha límite de entrega</label><input class="input-custom" id="cotizacionFechaEntrega" type="date" max="9999-12-31" required aria-describedby="err-cotizacionFechaEntrega"><p class="field-error" id="err-cotizacionFechaEntrega" aria-live="polite"></p></div>
+        <div><label class="form-label-custom" for="cotizacionFechaEntrega">Fecha estimada de entrega (opcional)</label><input class="input-custom" id="cotizacionFechaEntrega" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" autocomplete="off" aria-describedby="err-cotizacionFechaEntrega"><p class="field-error" id="err-cotizacionFechaEntrega" aria-live="polite"></p></div>
+        <div><label class="form-label-custom" for="cotizacionFechaPago">Fecha límite de pago</label><input class="input-custom" id="cotizacionFechaPago" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" autocomplete="off" aria-describedby="err-cotizacionFechaPago"><p class="field-error" id="err-cotizacionFechaPago" aria-live="polite"></p></div>
+        <div class="cotizacion-archivo-preview" id="cotizacionArchivoPreview" aria-live="polite" hidden></div>
         <p class="orden-modal-estado" id="registrarCotizacionEstado" role="status" aria-live="polite"></p>
       </form>
       <div class="panel-body compra-totals"><button class="btn-cancel" type="button" data-cerrar-cotizacion>Cancelar</button><button class="btn-primary-action" type="submit" form="registrarCotizacionForm" id="cotizacionGuardar" data-requires-permission="compras.revisar compras.confirmar">Guardar cotización</button></div>
+    </section>
+  </div>
+  <div class="modal-overlay compras-modal cotizacion-pdf-modal" id="cotizacionPdfModal" aria-hidden="true" hidden>
+    <section class="modal-panel" aria-labelledby="cotizacionPdfTitulo">
+      <header class="modal-header-custom"><div><h2 class="modal-title-custom" id="cotizacionPdfTitulo">Cotización del proveedor</h2><p class="modal-subtitle" id="cotizacionPdfNombre"></p></div><button class="btn-modal-close" type="button" id="cotizacionPdfCerrar" aria-label="Cerrar PDF"><i class="bi bi-x-lg" aria-hidden="true"></i></button></header>
+      <div class="cotizacion-pdf-contenido"><iframe id="cotizacionPdfFrame" title="Vista previa de la cotización en PDF"></iframe></div>
     </section>
   </div>
   <p id="solicitudEstado" class="text-sm" role="status" aria-live="polite"></p>

@@ -105,13 +105,13 @@ export const compraMasivaService = {
     try {
       await conn.beginTransaction();
       const [[orden]] = await conn.query(`SELECT o.id_orden,o.estado,s.estado AS estado_solicitud,
-        s.importe_acordado,s.fecha_primer_lote,s.cantidad_primer_lote,s.adelanto_acordado
+        s.importe_acordado,s.adelanto_acordado
         FROM ordenes_compra o JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
         JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud
         WHERE o.id_orden=? FOR UPDATE`, [Number(id)]);
       if (!orden) throw fail('Orden no encontrada.', 404);
       validarEnvioAprobacion(orden.estado, orden.estado_solicitud,
-        orden.importe_acordado!=null&&orden.fecha_primer_lote!=null&&Number(orden.cantidad_primer_lote)>0&&
+        orden.importe_acordado!=null&&
         (orden.adelanto_acordado==null||Number(orden.adelanto_acordado)<=Number(orden.importe_acordado)));
       await conn.query("UPDATE ordenes_compra SET estado='Pendiente de aprobación' WHERE id_orden=? AND estado='Borrador'", [Number(id)]);
       await conn.commit();
@@ -125,12 +125,12 @@ export const compraMasivaService = {
     try {
       await conn.beginTransaction();
       const [[orden]] = await conn.query(`SELECT o.id_orden,o.estado,s.estado AS estado_solicitud,
-        s.importe_acordado,s.fecha_primer_lote,s.cantidad_primer_lote
+        s.importe_acordado
         FROM ordenes_compra o JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
         JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud WHERE o.id_orden=? FOR UPDATE`, [Number(id)]);
       if (!orden) throw fail('Orden no encontrada.', 404);
-      if(orden.estado_solicitud!=='Cerrada'||orden.importe_acordado==null||orden.fecha_primer_lote==null||Number(orden.cantidad_primer_lote)<=0)
-        throw fail('La orden no tiene una cotización aceptada y configurada.',409);
+      if(orden.estado_solicitud!=='Cerrada'||orden.importe_acordado==null)
+        throw fail('La orden no tiene una cotización aceptada.',409);
       validarAprobacionOrden(orden.estado);
       await conn.query("UPDATE ordenes_compra SET estado='Aprobada' WHERE id_orden=?", [Number(id)]);
       await conn.commit();
@@ -146,13 +146,13 @@ export const compraMasivaService = {
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      const [[solicitud]] = await conn.query(`SELECT estado,importe_acordado,fecha_primer_lote,cantidad_primer_lote
+      const [[solicitud]] = await conn.query(`SELECT estado,importe_acordado
         FROM solicitudes_cotizacion WHERE id_solicitud=? FOR UPDATE`, [Number(idSolicitud)]);
       if (!solicitud) throw fail('Orden consolidada no encontrada.', 404);
       const [ordenes] = await conn.query(`SELECT o.id_orden,o.codigo,o.estado FROM solicitud_ordenes so
         JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`, [Number(idSolicitud)]);
       if (!ordenes.length) throw fail('La orden consolidada no tiene pedidos internos.', 409);
-      if (solicitud.estado !== 'Cerrada' || solicitud.importe_acordado == null || solicitud.fecha_primer_lote == null || Number(solicitud.cantidad_primer_lote) <= 0)
+      if (solicitud.estado !== 'Cerrada' || solicitud.importe_acordado == null)
         throw fail('La orden no tiene una cotización registrada.', 409);
       const pendientes = ordenes.filter(o => o.estado === 'Pendiente de aprobación');
       if (!pendientes.length) {

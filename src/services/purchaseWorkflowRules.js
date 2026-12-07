@@ -130,10 +130,9 @@ export function normalizeSupplierResponseDate(value, dispatchDate) {
 
 // Registro único de la cotización (Compras simplificado). En ISHUME el importe que envía el
 // proveedor ya es el acordado: se guarda una sola vez como importe cotizado y acordado.
-// Las fechas llegan escritas como DD/MM/AAAA y se guardan como AAAA-MM-DD. Los datos del
-// primer lote que exige la aprobación salen de la fecha límite de entrega y del total de unidades.
-// Reutiliza normalizePurchaseConfiguration para no duplicar las reglas de la compra.
-export function normalizeQuoteRegistration(input = {}, totalUnits) {
+// Las fechas llegan escritas como DD/MM/AAAA y se guardan como AAAA-MM-DD. La fecha general
+// ofrecida por el proveedor es opcional; las llegadas físicas se registran desde Recepciones.
+export function normalizeQuoteRegistration(input = {}) {
   const error = (message) => Object.assign(new Error(message), { status: 400 });
   const fecha = (valor, etiqueta, opcional = false) => {
     if (valor == null || String(valor).trim() === "") {
@@ -148,20 +147,24 @@ export function normalizeQuoteRegistration(input = {}, totalUnits) {
   // La fecha límite de pago es opcional y nunca se deriva de la entrega: si no llega queda null
   // y registrarCotizacion conserva el valor que ya tuviera la solicitud (o la deja sin definir).
   const fecha_limite_pago = fecha(input.fecha_limite_pago, "fecha límite de pago", true);
-  const fecha_entrega = fecha(input.fecha_entrega, "fecha límite de entrega");
+  const fecha_entrega = Object.hasOwn(input, "fecha_entrega")
+    ? fecha(input.fecha_entrega, "fecha estimada de entrega", true)
+    : undefined;
+  const total = decimalCents(input.importe_acordado, "El importe acordado");
+  if (total <= 0) throw error("El importe acordado debe ser mayor que cero.");
   const documento = typeof input.numero_documento === "string" ? input.numero_documento.trim() : "";
   if (input.numero_documento != null && typeof input.numero_documento !== "string") throw error("El número de documento no es válido.");
   if (documento.length > 100 || /[\x00-\x1f]/.test(documento)) throw error("El número de documento admite hasta 100 caracteres.");
   if (input.observaciones != null && typeof input.observaciones !== "string") throw error("Las observaciones no son válidas.");
-  const config = normalizePurchaseConfiguration({
-    importe_acordado: input.importe_acordado,
-    adelanto_acordado: "0",
-    cantidad_primer_lote: totalUnits,
-    fecha_primer_lote: fecha_entrega,
+  return {
+    importe_acordado: (total / 100).toFixed(2),
+    adelanto_acordado: "0.00",
+    saldo_pendiente: (total / 100).toFixed(2),
     fecha_limite_pago,
-    observaciones_compra: input.observaciones,
-  }, totalUnits);
-  return { ...config, fecha_entrega, numero_documento: documento || null };
+    fecha_entrega,
+    numero_documento: documento || null,
+    observaciones_compra: typeof input.observaciones === "string" ? input.observaciones.trim() || null : null,
+  };
 }
 
 export function normalizePurchaseConfiguration(input = {}, totalUnits) {

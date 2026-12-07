@@ -9,20 +9,20 @@ WHERE NOT EXISTS (
 );
 
 INSERT INTO proveedores (razon_social, estado)
-SELECT 'Joselito', 'Activo'
+SELECT 'JOSELITO', 'Activo'
 WHERE NOT EXISTS (
   SELECT 1 FROM proveedores WHERE LOWER(TRIM(razon_social)) = 'joselito'
 );
 
 INSERT INTO proveedores (razon_social, estado)
-SELECT 'LiderBook', 'Activo'
+SELECT 'LIDERBOOK', 'Activo'
 WHERE NOT EXISTS (
   SELECT 1 FROM proveedores WHERE LOWER(TRIM(razon_social)) = 'liderbook'
 );
 
 -- BIA identifica las órdenes masivas de Bianca; no depende de un ID fijo.
 INSERT INTO proveedores (razon_social, estado, prefijo_orden_masiva)
-SELECT 'Bianca', 'Activo', 'BIA'
+SELECT 'BIANCA', 'Activo', 'BIA'
 WHERE NOT EXISTS (
   SELECT 1 FROM proveedores WHERE LOWER(TRIM(razon_social)) = 'bianca'
 )

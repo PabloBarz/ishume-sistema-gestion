@@ -943,10 +943,60 @@ body.image-lightbox-open { overflow: hidden; }
 #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-total { margin: 16px 0 0; text-align: right; font-size: 13px; color: var(--text); }
 #ordenesGuardadas #solicitudConfirmar { margin-left: auto; }
 #ordenesGuardadas #pedidoVistaCerrar { margin-left: auto; }
+#ordenesGuardadas .solicitud-revision-header { align-items: center; }
+#ordenesGuardadas .solicitud-revision-header > div { min-width: 0; }
+#ordenesGuardadas .solicitud-revision-header .modal-title-custom { margin: 0; }
+#ordenesGuardadas .solicitud-revision-header .modal-subtitle { margin: 3px 0 0; }
+#ordenesGuardadas #solicitudCerrar { width: 36px; height: 36px; display: grid; place-items: center; }
+#ordenesGuardadas #solicitudRevisionContenido .table-scroll { max-height: min(38vh,330px); overflow: auto; border: 1px solid var(--border); border-radius: 8px; overscroll-behavior: contain; }
+#ordenesGuardadas #solicitudRevisionContenido .solicitud-tabla thead { position: sticky; top: 0; z-index: 1; }
+#ordenesGuardadas .orden-revision-metricas,
+#ordenesGuardadas .orden-envio-metricas { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; margin: 0 0 18px; }
+#ordenesGuardadas .orden-revision-metricas > div,
+#ordenesGuardadas .orden-envio-metricas > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; background: #f8f9fc; }
+#ordenesGuardadas .orden-revision-metricas dt,
+#ordenesGuardadas .orden-envio-metricas dt { color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+#ordenesGuardadas .orden-revision-metricas dd,
+#ordenesGuardadas .orden-envio-metricas dd { margin: 5px 0 0; color: var(--text); font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-revision-metricas dt i,
+#ordenesGuardadas .orden-envio-metricas dt i { margin-right: 4px; color: var(--primary); }
+#ordenesGuardadas .orden-revision-metricas > div:first-child dd,
+#ordenesGuardadas .orden-envio-metricas > div:first-child dd { text-transform: uppercase; }
+#ordenesGuardadas .orden-consulta-pedidos { margin: 0 0 16px; }
+#ordenesGuardadas .orden-consulta-pedidos .orden-consulta-etiqueta { display: block; margin-bottom: 7px; font-weight: 600; }
+#ordenesGuardadas .orden-revision-metricas + .orden-consulta-pedidos .orden-consulta-codigos { margin-top: 0; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .modal-panel { width: min(680px,100%); }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .modal-body-custom { padding: 18px 22px; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-modal-contenido { display: grid; gap: 18px; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-metricas { grid-template-columns: repeat(2,minmax(0,1fr)); margin: 0; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-resumen,
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pasos { min-width: 0; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal :is(.orden-envio-resumen,.orden-envio-pasos) h3 { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .table-scroll { max-height: min(36vh,300px); overflow: auto; border: 1px solid var(--border); border-radius: 8px; overscroll-behavior: contain; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .solicitud-tabla thead { position: sticky; top: 0; z-index: 1; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-consulta-total { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; padding: 11px 13px; border-radius: 8px; background: #f6f7fa; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-consulta-total strong { font-size: 15px; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdfs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdfs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdfs li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdfs .badge { margin-left: 6px; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdf-acciones { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdf-acciones :is(a,button) { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .panel-note { margin: 10px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .modal-footer-custom { flex-wrap: wrap; }
+#ordenesGuardadas #inventoryModal.orden-envio-modal .modal-footer-custom > button:last-child { margin-left: auto; }
 @media(max-width:480px) {
   #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .orden-consulta-datos { gap: 10px 14px; }
   #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td) { padding-inline: 8px; }
   #ordenesGuardadas :is(#pedidoVista,#solicitudRevision,#inventoryModal) .solicitud-tabla :is(th,td):last-child { width: 96px; }
+  #ordenesGuardadas .orden-revision-metricas { grid-template-columns: 1fr 1fr; }
+  #ordenesGuardadas .orden-revision-metricas > div:first-child { grid-column: 1 / -1; }
+  #ordenesGuardadas #inventoryModal.orden-envio-modal .modal-body-custom { padding: 14px; }
+  #ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdfs li { align-items: flex-start; flex-direction: column; }
+  #ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdf-acciones { width: 100%; justify-content: flex-start; }
+  #ordenesGuardadas #inventoryModal.orden-envio-modal .orden-envio-pdf-acciones :is(a,button) { flex: 1 1 90px; }
+  #ordenesGuardadas #inventoryModal.orden-envio-modal .modal-footer-custom > button { flex: 1 1 auto; }
+  #ordenesGuardadas #inventoryModal.orden-envio-modal .modal-footer-custom > button:last-child { margin-left: 0; }
 }
 
 /* Consulta de compras por contrato/colegio: exclusivamente de lectura. */

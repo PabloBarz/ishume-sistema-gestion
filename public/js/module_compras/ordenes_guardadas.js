@@ -1,5 +1,5 @@
 import {consolidarOrden} from '../shared/consolidacionProductos.js';
-import { http, formatNumber, formatCurrencyPEN, openOverlay, closeOverlay, showToast, setError, clearErrors } from '../utils.js';
+import { http, formatNumber, formatCurrencyPEN, openOverlay, closeOverlay, showToast, setError, clearErrors, openImageLightbox } from '../utils.js';
 import { CAMPOS_COTIZACION, erroresCotizacion, importeNormalizado } from './validacionesCotizacion.js';
 import { esc, conectarTarjetas, claseEstado } from './ordenesCompraUi.js';
 import { etapaCompra, paymentEligible } from './workflowRules.js';
@@ -34,6 +34,8 @@ export async function init() {
   // Formulario de cotización: la clave se conserva entre reintentos para no duplicar el registro.
   let claveCotizacion = null;
   let archivoGuardado = false;
+  let vistaPreviaLocal = null;
+  let pdfTemporal = null;
   let vistaAbierta = false;
   let consultaVista = 0;
   let versionBusqueda = 0;
@@ -54,8 +56,8 @@ export async function init() {
     const multiple=revisar===true||revisar==='proveedor';
     let informacion;
     if(multiple){
-      informacion='<dl class="orden-consulta-datos"><div><dt>Proveedor</dt><dd>'+esc(data.proveedor)+'</dd></div><div><dt>Pedidos incluidos</dt><dd>'+formatNumber(ordenes.length)+'</dd></div></dl>'+ 
-        '<div class="orden-consulta-pedidos"><span class="orden-consulta-etiqueta">Códigos de los pedidos</span><ul class="orden-consulta-codigos">'+ordenes.map(o=>'<li>'+esc(o.codigo)+'</li>').join('')+'</ul></div>';
+      informacion='<dl class="orden-revision-metricas"><div><dt><i class="bi bi-shop" aria-hidden="true"></i> Proveedor</dt><dd>'+esc(data.proveedor)+'</dd></div><div><dt><i class="bi bi-receipt" aria-hidden="true"></i> Pedidos incluidos</dt><dd>'+formatNumber(ordenes.length)+'</dd></div><div><dt><i class="bi bi-box-seam" aria-hidden="true"></i> Total de unidades</dt><dd>'+formatNumber(consolidado.total)+'</dd></div></dl>'+ 
+        '<div class="orden-consulta-pedidos"><span class="orden-consulta-etiqueta">Órdenes internas incluidas</span><ul class="orden-consulta-codigos">'+ordenes.map(o=>'<li>'+esc(o.codigo)+'</li>').join('')+'</ul></div>';
     }else{
       const generada=revisar==='orden';
       const codigo=generada?data.codigo:ordenes[0]?.codigo??data.codigo;
@@ -63,7 +65,7 @@ export async function init() {
       informacion='<dl class="orden-consulta-datos"><div><dt>'+ (generada?'Orden':'Pedido')+'</dt><dd>'+esc(codigo)+'</dd></div><div><dt>Proveedor</dt><dd>'+esc(data.proveedor)+'</dd></div>'+(fecha?'<div><dt>Fecha '+(generada?'de emisión':'del pedido')+'</dt><dd>'+esc(fecha)+'</dd></div>':'')+'</dl>';
     }
     if(!multiple&&(data.importe_cotizado!=null||data.importe_acordado!=null))informacion+=cotizacionRegistrada(data);
-    return informacion+tabla(consolidado.productos)+'<p class="orden-consulta-total">Total de unidades: <strong>'+formatNumber(consolidado.total)+' unidades</strong></p>';
+    return informacion+tabla(consolidado.productos)+(multiple?'':'<p class="orden-consulta-total">Total de unidades: <strong>'+formatNumber(consolidado.total)+' unidades</strong></p>');
   }
   const fecha = valor => isoAFechaManual(valor) || 'No indicada';
   const moneda = valor => valor == null ? '—' : formatCurrencyPEN(Number(valor));
@@ -73,14 +75,18 @@ export async function init() {
       data.importe_acordado != null ? ['Importe acordado', moneda(data.importe_acordado)] : ['Importe cotizado (sin acuerdo)', moneda(data.importe_cotizado)],
       // Vencimiento de pago: solo el guardado; nunca se reemplaza por la fecha de entrega.
       ['Fecha límite de pago', data.fecha_limite_pago ? fecha(data.fecha_limite_pago) : 'Sin definir'],
-      ['Fecha límite de entrega', fecha(data.fecha_primer_lote || data.fecha_entrega_ofrecida)],
+      ['Fecha estimada de entrega', data.fecha_entrega_ofrecida ? fecha(data.fecha_entrega_ofrecida) : 'No indicada'],
+      ...(data.fecha_primer_lote ? [['Fecha estimada del primer lote', fecha(data.fecha_primer_lote)]] : []),
+      ...(data.cantidad_primer_lote != null ? [['Unidades previstas para el primer lote', formatNumber(data.cantidad_primer_lote)]] : []),
       ...(Number(data.adelanto_acordado) > 0 ? [['Adelanto acordado', moneda(data.adelanto_acordado)]] : []),
       ...(data.condiciones_comerciales_cotizadas ? [['Condiciones', data.condiciones_comerciales_cotizadas]] : []),
       ...(data.observaciones_cotizacion ? [['Documento', data.observaciones_cotizacion]] : []),
       ...(data.observaciones_compra ? [['Observaciones', data.observaciones_compra]] : []),
     ];
-    return '<section class="orden-consulta-cotizacion"><h4>Cotización registrada</h4>'+filas.map(([dt,dd])=>'<p>'+esc(dt)+': '+esc(dd)+'</p>').join('')
-      +(data.archivo_cotizacion_url?'<a class="btn-link" target="_blank" rel="noopener" href="'+esc(data.archivo_cotizacion_url)+'">Ver cotización del proveedor</a>':'<p>Sin documento adjunto</p>')+'</section>';
+    const documento=data.archivo_cotizacion_url
+      ? `<div class="cotizacion-documento-guardado">${data.archivo_cotizacion_mime?.startsWith('image/')?`<img class="cotizacion-documento-miniatura" src="${esc(data.archivo_cotizacion_url)}" alt="Vista previa de ${esc(data.archivo_cotizacion_nombre||'la cotización')}" loading="lazy">`:''}<div><strong>${esc(data.archivo_cotizacion_nombre||'Documento del proveedor')}</strong><button class="btn-cancel" type="button" data-cotizacion-preview="${esc(data.archivo_cotizacion_url)}" data-cotizacion-mime="${esc(data.archivo_cotizacion_mime||'')}" data-cotizacion-nombre="${esc(data.archivo_cotizacion_nombre||'Cotización del proveedor')}">Ver cotización</button><span class="cotizacion-documento-error" hidden>El archivo ya no está disponible en el servidor.</span></div></div>`
+      : '<p>Sin documento adjunto</p>';
+    return '<section class="orden-consulta-cotizacion"><h4>Cotización registrada</h4>'+filas.map(([dt,dd])=>'<p>'+esc(dt)+': '+esc(dd)+'</p>').join('')+documento+'</section>';
   }
   function vistaOrdenCompra(data) {
     const consolidado=consolidarOrden(data);
@@ -98,9 +104,74 @@ export async function init() {
   function cerrarModal(id){closeOverlay(id);el(id).hidden=true;}
   // Validación visual con los helpers compartidos de utils.js (borde rojo y mensaje bajo el campo).
   const valoresCotizacion=()=>({archivo:el('cotizacionArchivo').files[0]||null,archivoGuardado,
-    importe:el('cotizacionImporte').value,fechaEntrega:fechaEntregaElegida(),hoy:hoyLimaIso()});
-  // Calendario nativo: entrega AAAA-MM-DD; si lo escrito está incompleto (badInput) se marca inválido.
-  function fechaEntregaElegida(){const campo=el('cotizacionFechaEntrega');return campo.validity.badInput?'invalida':campo.value;}
+    importe:el('cotizacionImporte').value,fechaEntrega:el('cotizacionFechaEntrega').value,
+    fechaPago:el('cotizacionFechaPago').value,hoy:hoyLimaIso()});
+  function aplicarMascaraFecha(campo){
+    const posicion=campo.selectionStart??campo.value.length;
+    const digitosAntes=campo.value.slice(0,posicion).replace(/\D/g,'').length;
+    const digitos=campo.value.replace(/\D/g,'').slice(0,8);
+    let texto=digitos.slice(0,2);
+    if(digitos.length>2)texto+='/'+digitos.slice(2,4);
+    if(digitos.length>4)texto+='/'+digitos.slice(4);
+    campo.value=texto;
+    const nuevaPosicion=digitosAntes+(digitosAntes>=3?1:0)+(digitosAntes>=5?1:0);
+    campo.setSelectionRange(Math.min(nuevaPosicion,texto.length),Math.min(nuevaPosicion,texto.length));
+  }
+  function limpiarVistaPreviaLocal(){
+    if(vistaPreviaLocal?.url)URL.revokeObjectURL(vistaPreviaLocal.url);
+    vistaPreviaLocal=null;el('cotizacionArchivoPreview').replaceChildren();el('cotizacionArchivoPreview').hidden=true;
+  }
+  function mostrarVistaPreviaLocal(archivo){
+    limpiarVistaPreviaLocal();if(!archivo)return;
+    const url=URL.createObjectURL(archivo),mime=archivo.type;
+    vistaPreviaLocal={url,mime,nombre:archivo.name};
+    const caja=el('cotizacionArchivoPreview');caja.hidden=false;
+    if(!['image/jpeg','image/png','application/pdf'].includes(mime)){
+      URL.revokeObjectURL(url);vistaPreviaLocal=null;caja.textContent='Formato no compatible. Adjunta una imagen JPG/PNG o un PDF.';return;
+    }
+    if(mime.startsWith('image/')){
+      const imagen=document.createElement('img');imagen.className='cotizacion-documento-miniatura';imagen.src=url;imagen.alt=`Vista previa de ${archivo.name}`;
+      const boton=document.createElement('button');boton.type='button';boton.className='btn-cancel';boton.textContent='Ver imagen';boton.dataset.cotizacionLocal='true';boton.dataset.cotizacionPreview=url;boton.dataset.cotizacionMime=mime;boton.dataset.cotizacionNombre=archivo.name;
+      const datos=document.createElement('div'),nombre=document.createElement('strong');nombre.textContent=archivo.name;datos.append(nombre,boton);caja.append(imagen,datos);
+    }else{
+      const nombre=document.createElement('strong');nombre.textContent=archivo.name;
+      const boton=document.createElement('button');boton.type='button';boton.className='btn-cancel';boton.textContent='Ver PDF';boton.dataset.cotizacionLocal='true';boton.dataset.cotizacionPreview=url;boton.dataset.cotizacionMime=mime;boton.dataset.cotizacionNombre=archivo.name;
+      caja.append(nombre,boton);
+    }
+  }
+  function cerrarPdf(){
+    closeOverlay('cotizacionPdfModal');el('cotizacionPdfModal').hidden=true;el('cotizacionPdfFrame').src='about:blank';
+    if(pdfTemporal){URL.revokeObjectURL(pdfTemporal);pdfTemporal=null;}
+  }
+  async function abrirDocumentoCotizacion(boton){
+    const url=boton.dataset.cotizacionPreview,mimeEsperado=boton.dataset.cotizacionMime,nombre=boton.dataset.cotizacionNombre||'Cotización del proveedor';
+    try{
+      let blobUrl=url,mime=mimeEsperado;
+      if(boton.dataset.cotizacionLocal!=='true'){
+        const respuesta=await fetch(url,{credentials:'include',headers:{Accept:'image/jpeg,image/png,application/pdf'}});
+        if(!respuesta.ok)throw Error(respuesta.status===404?'El archivo ya no está disponible en el servidor.':'No se pudo abrir el documento.');
+        const blob=await respuesta.blob();mime=(respuesta.headers.get('Content-Type')||blob.type||'').split(';')[0].toLowerCase();
+        if(!['image/jpeg','image/png','application/pdf'].includes(mime))throw Error('El formato del documento no es compatible.');
+        blobUrl=URL.createObjectURL(blob);
+      }
+      if(mime.startsWith('image/')){
+        const lightbox=openImageLightbox(blobUrl,{trigger:boton,alt:nombre});
+        if(boton.dataset.cotizacionLocal!=='true'){
+          const observador=new MutationObserver(()=>{if(!lightbox.isConnected){observador.disconnect();URL.revokeObjectURL(blobUrl);}});
+          observador.observe(document.body,{childList:true});
+        }
+        return;
+      }
+      if(mime!=='application/pdf')throw Error('El archivo no es una imagen ni un PDF válido.');
+      cerrarPdf();pdfTemporal=boton.dataset.cotizacionLocal==='true'?null:blobUrl;
+      el('cotizacionPdfNombre').textContent=nombre;el('cotizacionPdfFrame').src=blobUrl;
+      el('cotizacionPdfModal').hidden=false;openOverlay('cotizacionPdfModal');
+    }catch(error){
+      const aviso=boton.parentElement?.querySelector('.cotizacion-documento-error');
+      if(aviso){aviso.hidden=false;boton.disabled=true;boton.textContent='Documento no disponible';}
+      showToast(error.message,'error');
+    }
+  }
   function mostrarErrores(campos,errores){
     clearErrors(campos.filter(id=>!errores[id]));
     for(const id of campos)if(errores[id])setError(id,`err-${id}`,errores[id]);
@@ -257,17 +328,20 @@ export async function init() {
   // Abre el modal compartido mientras se consulta la orden consolidada; descarta respuestas viejas.
   async function cargarEnModal(row,titulo){
     const turno=++consultaModal;
-    modal.open(titulo,`${row.proveedor} · ${row.codigo}`,parrafo('Cargando orden…'),[cerrarBoton()]);
+    const esEnvio=titulo==='Orden lista para enviar';
+    const subtitulo=esEnvio?row.codigo:`${row.proveedor} · ${row.codigo}`;
+    el('inventoryModal').classList.toggle('orden-envio-modal',esEnvio);
+    modal.open(titulo,subtitulo,parrafo('Cargando orden…'),[cerrarBoton()]);
     try{const {data}=await http(`/api/compras-masivas/solicitudes/${row.id_solicitud}`);return turno===consultaModal&&root.isConnected?data:null;}
-    catch(error){if(turno===consultaModal){modal.open(titulo,`${row.proveedor} · ${row.codigo}`,parrafo(error.message),[cerrarBoton()]);showToast(error.message,'error');}return null;}
+    catch(error){if(turno===consultaModal){modal.open(titulo,subtitulo,parrafo(error.message),[cerrarBoton()]);showToast(error.message,'error');}return null;}
   }
   // «Ver orden para enviar»: datos de la orden, PDF y un solo botón para registrar que se envió.
   async function abrirEnvio(row){
-    const data=await cargarEnModal(row,'Orden para enviar');
+    const data=await cargarEnModal(row,'Orden lista para enviar');
     if(!data)return;
     const consolidado=consolidarOrden(data);
-    const cuerpo=bloque(`<dl class="orden-consulta-datos"><div><dt>Proveedor</dt><dd>${esc(data.proveedor)}</dd></div><div><dt>Orden</dt><dd>${esc(data.codigo)}</dd></div><div><dt>Fecha de emisión</dt><dd>${esc(data.fecha)}</dd></div></dl>${tabla(consolidado.productos)}<p class="orden-consulta-total">Total de unidades: <strong>${formatNumber(consolidado.total)} unidades</strong></p>
-      <section class="orden-envio-pasos"><h4>PDF para el proveedor</h4>${pdfsOrden(data.ordenes||[])}<p class="panel-note">Descarga el PDF y compártelo con el proveedor por WhatsApp desde tu teléfono o WhatsApp Web. El sistema no envía mensajes: «Ya la envié por WhatsApp» solo registra que la orden fue enviada.</p></section>`);
+    const cuerpo=bloque(`<dl class="orden-envio-metricas"><div><dt><i class="bi bi-shop" aria-hidden="true"></i> Proveedor</dt><dd>${esc(data.proveedor)}</dd></div><div><dt><i class="bi bi-calendar3" aria-hidden="true"></i> Fecha de emisión</dt><dd>${esc(data.fecha)}</dd></div></dl><section class="orden-envio-resumen"><h3>Resumen del pedido</h3>${tabla(consolidado.productos)}<p class="orden-consulta-total"><span>Total</span><strong>${formatNumber(consolidado.total)} unidades</strong></p></section>
+      <section class="orden-envio-pasos"><h3>PDF de la orden</h3>${pdfsOrden(data.ordenes||[])}<p class="panel-note">Comparte el PDF con el proveedor y confirma el envío.</p></section>`);
     const botones=[cerrarBoton()];
     if(data.estado==='Generada'){
       const enviada=modal.createButton('Ya la envié por WhatsApp','btn-primary-action',async()=>{
@@ -278,7 +352,7 @@ export async function init() {
       enviada.dataset.requiresPermission='compras.confirmar';
       botones.push(enviada);
     }else cuerpo.append(parrafo(`Esta orden ya figura como ${data.estado==='Enviada'?'enviada al proveedor':'atendida por el proveedor'}.`));
-    modal.open('Orden para enviar',`${row.proveedor} · ${row.codigo}`,cuerpo,botones);
+    modal.open('Orden lista para enviar',row.codigo,cuerpo,botones);
   }
   async function abrirDetalle(row){
     const data=await cargarEnModal(row,'Detalle de la orden');
@@ -287,9 +361,10 @@ export async function init() {
   }
   // Ventana única de aprobación: muestra lo que se aprueba y respeta las reglas del backend.
   function abrirAprobacion(row){
+    el('inventoryModal').classList.remove('orden-envio-modal');
     const pendientes=(row.ordenes||[]).filter(x=>x.estado==='Pendiente de aprobación');
-    const cuerpo=bloque(`<dl class="orden-consulta-datos"><div><dt>Proveedor</dt><dd>${esc(row.proveedor)}</dd></div><div><dt>Orden</dt><dd>${esc(row.codigo)}</dd></div><div><dt>Importe acordado</dt><dd>${esc(moneda(row.importe_acordado))}</dd></div><div><dt>Fecha límite de entrega</dt><dd>${esc(fecha(row.fecha_primer_lote||row.fecha_entrega_ofrecida))}</dd></div><div><dt>Unidades</dt><dd>${formatNumber(row.total)}</dd></div></dl>
-      <p>Órdenes internas que se aprobarán: <strong>${pendientes.map(x=>esc(x.codigo)).join(', ')}</strong></p>${row.archivo_cotizacion_url?`<p><a class="btn-link" target="_blank" rel="noopener" href="${esc(row.archivo_cotizacion_url)}">Ver cotización del proveedor</a></p>`:''}
+    const cuerpo=bloque(`<dl class="orden-consulta-datos"><div><dt>Proveedor</dt><dd>${esc(row.proveedor)}</dd></div><div><dt>Orden</dt><dd>${esc(row.codigo)}</dd></div><div><dt>Importe acordado</dt><dd>${esc(moneda(row.importe_acordado))}</dd></div><div><dt>Fecha estimada de entrega</dt><dd>${esc(row.fecha_entrega_ofrecida?fecha(row.fecha_entrega_ofrecida):'No indicada')}</dd></div><div><dt>Primer lote previsto</dt><dd>${formatNumber(row.cantidad_primer_lote||0)} unidades · ${esc(fecha(row.fecha_primer_lote))}</dd></div><div><dt>Unidades</dt><dd>${formatNumber(row.total)}</dd></div></dl>
+      <p>Órdenes internas que se aprobarán: <strong>${pendientes.map(x=>esc(x.codigo)).join(', ')}</strong></p>${row.archivo_cotizacion_url?`<p><button class="btn-cancel" type="button" data-cotizacion-preview="${esc(row.archivo_cotizacion_url)}" data-cotizacion-mime="${esc(row.archivo_cotizacion_mime||'')}" data-cotizacion-nombre="${esc(row.archivo_cotizacion_nombre||'Cotización del proveedor')}">Ver cotización</button></p>`:''}
       <p class="panel-note">Al aprobar, la orden queda disponible en Recepciones y se habilitan los abonos en Pagos. No registra recepciones ni pagos.</p>`);
     const aprobar=modal.createButton('Aprobar orden','btn-primary-action',async()=>{
       aprobar.disabled=true;
@@ -303,10 +378,11 @@ export async function init() {
   }
   function abrirCotizacion(row){
     solicitudActiva=Number(row.id_solicitud);archivoGuardado=Boolean(row.archivo_cotizacion_url);claveCotizacion=crypto.randomUUID();
-    el('registrarCotizacionForm').reset();clearErrors(CAMPOS_COTIZACION);
-    el('cotizacionFechaEntrega').min=hoyLimaIso(); // hoy en Lima: el calendario no ofrece días anteriores
+    limpiarVistaPreviaLocal();el('registrarCotizacionForm').reset();clearErrors(CAMPOS_COTIZACION);
     el('registrarCotizacionContexto').textContent=`${row.proveedor} · ${row.codigo}`;
     el('cotizacionImporte').value=row.importe_cotizado??'';
+    el('cotizacionFechaEntrega').value=isoAFechaManual(row.fecha_entrega_ofrecida);
+    el('cotizacionFechaPago').value=isoAFechaManual(row.fecha_limite_pago);
     el('registrarCotizacionEstado').textContent=archivoGuardado?'Ya hay un documento del proveedor guardado; adjunta otro solo si quieres reemplazarlo.':'';
     abrirModal('registrarCotizacionModal');el('cotizacionArchivo').focus();
   }
@@ -379,6 +455,7 @@ export async function init() {
     revision=null;el('pedidosPanel').inert=false;controles(false);closeOverlay('solicitudRevision');el('solicitudRevision').hidden=true;estado.textContent='Puedes cambiar las órdenes seleccionadas.';
     if(claveConsulta()!==filtroMostrado)void cargar();
   });
+  el('solicitudCerrar').addEventListener('click',()=>{if(!ocupado)el('solicitudVolver').click();});
   el('solicitudRevision').addEventListener('keydown',event=>{
     if(event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!ocupado)el('solicitudVolver').click();}
     if(event.key==='Tab'){
@@ -433,14 +510,15 @@ export async function init() {
   el('ordenesLimpiarFiltros').addEventListener('click',()=>{
     el('ordenesFiltro').value='';el('ordenesEstadoFiltro').value='todas';buscarAutomatico(true);el('ordenesFiltro').focus();
   });
-  // Registro único de la cotización: archivo, importe acordado y fecha límite de entrega.
-  // No se envía fecha límite de pago: el backend conserva la que ya exista y no la deduce de la entrega.
+  // Registro único de la cotización. El importe acordado no crea abonos; el backend conserva
+  // la aprobación como paso separado y valida ambas fechas antes de guardar.
   el('registrarCotizacionForm').addEventListener('submit',async event=>{
     event.preventDefault();if(ocupado||!solicitudActiva||!claveCotizacion)return;
     if(!mostrarErrores(CAMPOS_COTIZACION,erroresCotizacion(valoresCotizacion()))){showToast('Revisa los campos marcados.','warning');return;}
     const file=el('cotizacionArchivo').files[0]||null;
     const payload={clave_operacion:claveCotizacion,importe_acordado:importeNormalizado(el('cotizacionImporte').value),
-      fecha_entrega:isoAFechaManual(el('cotizacionFechaEntrega').value)}; // el backend recibe DD/MM/AAAA, como antes
+      fecha_entrega:el('cotizacionFechaEntrega').value.trim(),
+      fecha_limite_pago:el('cotizacionFechaPago').value.trim()||null};
     const raw=file?await file.arrayBuffer():new Uint8Array();
     const controlesForm=[...el('registrarCotizacionForm').querySelectorAll('input'),el('cotizacionGuardar'),el('registrarCotizacionModal').querySelector('[data-cerrar-cotizacion]')];
     controlesForm.forEach(n=>{n.disabled=true;});
@@ -448,17 +526,33 @@ export async function init() {
     try{
       const response=await fetch(`/api/compras-masivas/solicitudes/${solicitudActiva}/cotizacion`,{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/octet-stream','X-Cotizacion-Datos':encodeURIComponent(JSON.stringify(payload)),'X-Cotizacion-Nombre':encodeURIComponent(file?.name||''),'X-Cotizacion-Mime':file?.type||''},body:raw,signal:AbortSignal.timeout(30000)});
       const result=await response.json().catch(()=>({}));if(!response.ok)throw Error(result.message||result.error||'No se pudo guardar la cotización.');
-      claveCotizacion=null;cerrarModal('registrarCotizacionModal');
+      claveCotizacion=null;cerrarModal('registrarCotizacionModal');limpiarVistaPreviaLocal();
       showToast('Cotización registrada. La orden quedó pendiente de aprobación.','success');await refrescar();
     }catch(error){el('registrarCotizacionEstado').textContent=error.message;showToast(error.message,'error');}
     finally{controlesForm.forEach(n=>{n.disabled=false;});}
   });
+  // Las fechas se escriben con máscara DD/MM/AAAA y el parser compartido valida fechas reales.
+  for(const id of ['cotizacionFechaEntrega','cotizacionFechaPago'])el(id).addEventListener('input',event=>aplicarMascaraFecha(event.target));
+  el('cotizacionArchivo').addEventListener('change',()=>mostrarVistaPreviaLocal(el('cotizacionArchivo').files[0]||null));
   // Al corregir un campo marcado se actualiza o se quita su mensaje.
   for(const tipo of ['input','change'])el('registrarCotizacionForm').addEventListener(tipo,()=>revisarMarcados(CAMPOS_COTIZACION,erroresCotizacion(valoresCotizacion())));
-  const cerrarCotizacion=()=>{if(!el('cotizacionGuardar').disabled)cerrarModal('registrarCotizacionModal');};
+  const cerrarCotizacion=()=>{if(!el('cotizacionGuardar').disabled){cerrarModal('registrarCotizacionModal');limpiarVistaPreviaLocal();}};
   el('registrarCotizacionModal').querySelector('[data-cerrar-cotizacion]').addEventListener('click',cerrarCotizacion);
   el('registrarCotizacionModal').addEventListener('click',event=>{if(event.target===el('registrarCotizacionModal'))cerrarCotizacion();});
   el('registrarCotizacionModal').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cerrarCotizacion();}});
+  root.addEventListener('click',event=>{
+    const boton=event.target.closest('[data-cotizacion-preview]');
+    if(boton){event.preventDefault();void abrirDocumentoCotizacion(boton);}
+  });
+  root.addEventListener('error',event=>{
+    if(event.target.matches?.('.cotizacion-documento-miniatura')){
+      event.target.hidden=true;
+      const aviso=event.target.parentElement?.querySelector('.cotizacion-documento-error');if(aviso)aviso.hidden=false;
+    }
+  },true);
+  el('cotizacionPdfCerrar').addEventListener('click',cerrarPdf);
+  el('cotizacionPdfModal').addEventListener('click',event=>{if(event.target===el('cotizacionPdfModal'))cerrarPdf();});
+  el('cotizacionPdfModal').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cerrarPdf();}});
   if(new URLSearchParams(location.hash.split('?')[1]||'').get('vista')==='generadas')activarTab('realizadas');
   const destino=new URLSearchParams(location.hash.split('?')[1]||'');
   if(destino.get('codigo')&&/^\d+$/.test(destino.get('localizar')||'')){

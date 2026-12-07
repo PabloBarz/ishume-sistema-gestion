@@ -343,14 +343,17 @@ export const solicitudCotizacionService = {
     try {
       await conn.beginTransaction();
       const [[sol]] = await conn.query(`SELECT estado,DATE_FORMAT(COALESCE(fecha_envio,fecha_emision),'%Y-%m-%d') AS fecha_envio,
+        DATE_FORMAT(fecha_entrega_ofrecida,'%Y-%m-%d') AS fecha_entrega_ofrecida,
         archivo_clave,documento_operacion,documento_huella FROM solicitudes_cotizacion WHERE id_solicitud=? FOR UPDATE`, [Number(id)]);
       if (!sol) throw fail('Orden de compra no encontrada.', 404);
       const [ordenes] = await conn.query(`SELECT o.id_orden,o.estado FROM solicitud_ordenes so
         JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`, [Number(id)]);
       if (!ordenes.length) throw fail('La orden consolidada no tiene pedidos internos.', 409);
       const ids = ordenes.map(o => o.id_orden);
-      const [[totales]] = await conn.query('SELECT COALESCE(SUM(cantidad_pedida),0) AS unidades FROM orden_detalles WHERE id_orden IN (?)', [ids]);
-      const config = normalizeQuoteRegistration(datos, Number(totales.unidades));
+      const config = normalizeQuoteRegistration({
+        ...datos,
+        fecha_entrega: Object.hasOwn(datos, 'fecha_entrega') ? datos.fecha_entrega : sol.fecha_entrega_ofrecida,
+      });
       const huella = createHash('sha256').update(JSON.stringify({ id: Number(id), ...config, sha: meta?.sha ?? null })).digest('hex');
       if (sol.documento_operacion === clave) {
         if (sol.documento_huella !== huella) throw fail('La clave de operación ya corresponde a otra cotización.', 409);
@@ -369,14 +372,13 @@ export const solicitudCotizacionService = {
       const documento = config.numero_documento ? `N.° de documento del proveedor: ${config.numero_documento}` : null;
       await conn.query(`UPDATE solicitudes_cotizacion SET estado='Cerrada',importe_cotizado=?,importe_acordado=?,
         fecha_entrega_ofrecida=?,observaciones_cotizacion=COALESCE(?,observaciones_cotizacion),fecha_respuesta=?,
-        fecha_limite_pago=COALESCE(?,fecha_limite_pago),fecha_primer_lote=?,
-        cantidad_primer_lote=?,adelanto_acordado=?,observaciones_compra=COALESCE(?,observaciones_compra),
+        fecha_limite_pago=COALESCE(?,fecha_limite_pago),adelanto_acordado=?,observaciones_compra=COALESCE(?,observaciones_compra),
         archivo_clave=COALESCE(?,archivo_clave),archivo_nombre=COALESCE(?,archivo_nombre),archivo_mime=COALESCE(?,archivo_mime),
         documento_revision=documento_revision+IF(? IS NULL,0,1),documento_operacion=?,documento_huella=?,
         fecha_registro_documento=CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00')
         WHERE id_solicitud=? AND estado IN ('Enviada','Respondida')`,
         [config.importe_acordado, config.importe_acordado, config.fecha_entrega, documento, fechaRespuesta, config.fecha_limite_pago,
-          config.fecha_primer_lote, config.cantidad_primer_lote, config.adelanto_acordado, config.observaciones_compra,
+          config.adelanto_acordado, config.observaciones_compra,
           uploaded, meta?.nombre ?? null, meta?.tipo ?? null, uploaded, clave, huella, Number(id)]);
       // Mismo cambio que enviarOrdenAprobacion: Borrador → Pendiente de aprobación, nunca Aprobada.
       const [cambio] = await conn.query("UPDATE ordenes_compra SET estado='Pendiente de aprobación' WHERE id_orden IN (?) AND estado='Borrador'", [ids]);

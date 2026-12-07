@@ -17,37 +17,37 @@ INSERT INTO categorias (id_categoria, nombre_categoria, estado) VALUES
 -- 2. Dise?os, conservando su ID y resolviendo proveedor por nombre.
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 1, c.id_categoria, p.id_proveedor, _utf8mb4'BIO GLOSS', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 2, c.id_categoria, p.id_proveedor, _utf8mb4'BIO ACANALADOS', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 3, c.id_categoria, p.id_proveedor, _utf8mb4'ENCAJONADO D LUJO', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 4, c.id_categoria, p.id_proveedor, _utf8mb4'SUPER BIO MADERA', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 5, c.id_categoria, p.id_proveedor, _utf8mb4'ACANALADOS', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 6, c.id_categoria, p.id_proveedor, _utf8mb4'ENCAJONADO REFLEX', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 7, c.id_categoria, p.id_proveedor, _utf8mb4'BIO MADERA', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
@@ -72,32 +72,32 @@ WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 12, c.id_categoria, p.id_proveedor, _utf8mb4'REFLEX', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
 WHERE c.id_categoria = 1;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 13, c.id_categoria, p.id_proveedor, _utf8mb4'SECRET', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
 WHERE c.id_categoria = 2;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 14, c.id_categoria, p.id_proveedor, _utf8mb4'PREMIUM', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
 WHERE c.id_categoria = 2;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 15, c.id_categoria, p.id_proveedor, _utf8mb4'HOLOGRAFIADO', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
 WHERE c.id_categoria = 2;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 18, c.id_categoria, p.id_proveedor, _utf8mb4'BOOK', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
 WHERE c.id_categoria = 2;
 
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 20, c.id_categoria, p.id_proveedor, _utf8mb4'RESINADO', 1
-FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
 WHERE c.id_categoria = 1;
 
 -- 3. Modelos. Se conserva cada id_modelo del cat?logo vigente; 19 y 21 quedan como huecos deliberados.
@@ -106,203 +106,203 @@ INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_ed
 SELECT 1, d.id_diseno, _utf8mb4'AVENGERS', NULL, _utf8mb4'PRONOEI - Inicial', 57, _utf8mb4'/uploads/modelos/627a76d9-bf06-4f6f-be53-09a8b873a89f.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 1 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 1);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 2, d.id_diseno, _utf8mb4'AVENGERS', NULL, _utf8mb4'PRONOEI - Inicial', 64, _utf8mb4'/uploads/modelos/93107c48-87a6-4da7-8178-8cdd483187b8.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 2);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 3, d.id_diseno, _utf8mb4'UNICORNIO', NULL, _utf8mb4'PRONOEI - Inicial', 71, _utf8mb4'/uploads/modelos/7f65d735-1390-4f0a-a131-6eccc3934d2c.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 1 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 3);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 4, d.id_diseno, _utf8mb4'UNICORNIO HORIZONTAL', NULL, _utf8mb4'PRONOEI - Inicial', 78, _utf8mb4'/uploads/modelos/2b1871fd-5e72-4d4b-8d25-1cb5aa8c4e52.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 4);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 5, d.id_diseno, _utf8mb4'UNICORNIO VERTICAL', NULL, _utf8mb4'PRONOEI - Inicial', 80, _utf8mb4'/uploads/modelos/083c80ad-db29-4e9a-939d-4f0ab37f6531.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 5);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 6, d.id_diseno, _utf8mb4'ROBLOX HEROES', NULL, _utf8mb4'PRONOEI - Inicial', 85, _utf8mb4'/uploads/modelos/76263161-d451-4e8a-821d-9cd04345f5b3.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 2 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 6);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 7, d.id_diseno, _utf8mb4'ROBLOX HEROES', NULL, _utf8mb4'PRONOEI - Inicial', 51, _utf8mb4'/uploads/modelos/e5170b35-eb54-4e8c-ad4d-9915786aa6b5.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 7);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 8, d.id_diseno, _utf8mb4'GUERRERAS K – POP', NULL, _utf8mb4'PRONOEI - Inicial', 58, _utf8mb4'/uploads/modelos/e87438e8-21c0-467f-9a77-166949e39506.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 2 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 8);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 9, d.id_diseno, _utf8mb4'GUERRERAS K – POP', NULL, _utf8mb4'PRONOEI - Inicial', 65, _utf8mb4'/uploads/modelos/27ee74a0-5d18-4b98-9407-3f976afa80d6.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 9);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 10, d.id_diseno, _utf8mb4'GUERRERAS K – POP', NULL, _utf8mb4'PRONOEI - Inicial', 72, _utf8mb4'/uploads/modelos/3d570ce1-c250-4156-8b5c-fff29d2839e8.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 10);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 11, d.id_diseno, _utf8mb4'MÁRMOL CELESTE', NULL, _utf8mb4'PRONOEI - Inicial', 79, _utf8mb4'/uploads/modelos/f0ef3a38-0704-4e2b-8ff7-d967a39839ae.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 11);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 12, d.id_diseno, _utf8mb4'MÁRMOL ROSADO', NULL, _utf8mb4'PRONOEI - Inicial', 86, _utf8mb4'/uploads/modelos/30eb3767-493f-4fce-b780-0046e724ff3f.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 12);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 13, d.id_diseno, _utf8mb4'PRINCESAS DISNEY', NULL, _utf8mb4'PRONOEI - Inicial', 52, _utf8mb4'/uploads/modelos/cfddcae5-7bc0-4b2e-9e7e-3950beba7c23.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 13);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 14, d.id_diseno, _utf8mb4'ROBLOX CABALLEROS', NULL, _utf8mb4'PRONOEI - Inicial', 59, _utf8mb4'/uploads/modelos/170c529f-bf34-4a22-b3ee-800403a5dacf.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 14);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 15, d.id_diseno, _utf8mb4'PRINCIPES HORIZONTAL', NULL, _utf8mb4'PRONOEI - Inicial', 66, _utf8mb4'/uploads/modelos/9cb31142-fc23-4055-9ecb-1be1939685d4.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 15);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 16, d.id_diseno, _utf8mb4'SPIDERMAN HEROES', NULL, _utf8mb4'PRONOEI - Inicial', 73, _utf8mb4'/uploads/modelos/429699d9-28b5-41e9-a45b-8bac8eadd912.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 16);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 17, d.id_diseno, _utf8mb4'BARBY UNICORNIO', NULL, _utf8mb4'PRONOEI - Inicial', 80, _utf8mb4'/uploads/modelos/b3f8983c-28fb-425c-9542-86231b6097b4.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 17);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 18, d.id_diseno, _utf8mb4'PRINCIPES VERTICAL', NULL, _utf8mb4'PRONOEI - Inicial', 87, _utf8mb4'/uploads/modelos/412a2a86-f61b-4525-a061-9954ded785eb.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 18);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 20, d.id_diseno, _utf8mb4'MI PROMO', NULL, _utf8mb4'Primaria - Superior', 60, _utf8mb4'/uploads/modelos/3eb0b8df-008d-4fe5-afba-0e26abbb36b5.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 20);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 22, d.id_diseno, _utf8mb4'MÁRMOL WHITE', NULL, _utf8mb4'Primaria - Superior', 74, _utf8mb4'/uploads/modelos/98a42511-b782-4832-a563-a7d70a301952.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 22);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 23, d.id_diseno, _utf8mb4'MÁRMOL BLACK', NULL, _utf8mb4'Primaria - Superior', 81, _utf8mb4'/uploads/modelos/77c767b1-0274-4e0a-bb1e-10b143750fe4.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 3 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 23);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 24, d.id_diseno, _utf8mb4'RÉFLEX BLUE', NULL, _utf8mb4'Primaria - Superior', 88, _utf8mb4'/uploads/modelos/934c803c-c73d-44fb-bb42-be266606b35a.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 6 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 24);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 25, d.id_diseno, _utf8mb4'RÉFLEX WHITE', NULL, _utf8mb4'Primaria - Superior', 54, _utf8mb4'/uploads/modelos/0fe9ab24-ff20-4933-805d-eab175f22f27.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 6 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 25);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 26, d.id_diseno, _utf8mb4'BIO MÁRMOL WHITE', NULL, _utf8mb4'Primaria - Superior', 61, _utf8mb4'/uploads/modelos/be2dc938-86f5-4bb2-b0f8-09f1c07efd32.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 26);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 27, d.id_diseno, _utf8mb4'BIO MÁRMOL BLACK', NULL, _utf8mb4'Primaria - Superior', 68, _utf8mb4'/uploads/modelos/10c44110-9104-4c14-952f-b6be60993fbd.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 27);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 28, d.id_diseno, _utf8mb4'ACADÉMICO', NULL, _utf8mb4'Primaria - Superior', 75, _utf8mb4'/uploads/modelos/495dad24-0867-40bc-8de7-d3ae2028a4cc.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 28);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 29, d.id_diseno, _utf8mb4'MI GRADUACION', NULL, _utf8mb4'Primaria - Superior', 82, _utf8mb4'/uploads/modelos/ba55b733-705d-43b0-a833-77793280be9b.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 4 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 29);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 30, d.id_diseno, _utf8mb4'WHITE', NULL, _utf8mb4'Primaria - Superior', 89, _utf8mb4'/uploads/modelos/764a0a58-7def-431f-b641-60be10cdc7b9.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 7 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 30);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 31, d.id_diseno, _utf8mb4'BLACK', NULL, _utf8mb4'Primaria - Superior', 55, _utf8mb4'/uploads/modelos/7bbb617b-dd04-41cd-b2e1-dd20c9189edd.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 7 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 31);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
@@ -498,175 +498,175 @@ INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_ed
 SELECT 59, d.id_diseno, _utf8mb4'CUADRO DIAGON PINK', NULL, _utf8mb4'PRONOEI - Inicial', 87, _utf8mb4'/uploads/modelos/311cb08b-1eab-480a-bc18-0e96735374e8.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 12 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 59);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 60, d.id_diseno, _utf8mb4'CUADRO DIAGON BLUE', NULL, _utf8mb4'PRONOEI - Inicial', 53, _utf8mb4'/uploads/modelos/8651d06c-d440-4195-b97f-e0bb14510da9.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 12 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 60);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 61, d.id_diseno, _utf8mb4'CUADRO BOOK PINK', NULL, _utf8mb4'PRONOEI - Inicial', 60, _utf8mb4'/uploads/modelos/23817c2e-1f5c-4b38-9f12-3793347e77ae.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 13 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 61);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 62, d.id_diseno, _utf8mb4'CUADRO BOOK BLUE', NULL, _utf8mb4'PRONOEI - Inicial', 67, _utf8mb4'/uploads/modelos/40de5692-db3a-48ee-837d-62a99be02020.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 13 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 62);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 63, d.id_diseno, _utf8mb4'BOOK DIAGON PINK', NULL, _utf8mb4'PRONOEI - Inicial', 74, _utf8mb4'/uploads/modelos/16b17898-38b4-4ad0-8256-011bade0ba0c.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 14 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 63);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 64, d.id_diseno, _utf8mb4'BOOK DIAGON BLUE', NULL, _utf8mb4'PRONOEI - Inicial', 81, _utf8mb4'/uploads/modelos/7c1412a0-9431-4d62-a684-791f6da271bc.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 14 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 64);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 65, d.id_diseno, _utf8mb4'BOOK WHITE PINK', NULL, _utf8mb4'PRONOEI - Inicial', 88, _utf8mb4'/uploads/modelos/de75dd15-c4e8-4f7c-96f3-08fa07b6d6b8.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 65);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 66, d.id_diseno, _utf8mb4'BOOK WHITE BLUE', NULL, _utf8mb4'PRONOEI - Inicial', 54, _utf8mb4'/uploads/modelos/4eeee1eb-06e4-4cc0-b05a-d6890b6fa44a.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 66);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 67, d.id_diseno, _utf8mb4'BOOK PREMIUM PINK', NULL, _utf8mb4'PRONOEI - Inicial', 61, _utf8mb4'/uploads/modelos/1d57324c-1607-4d15-81ec-4d4848e85b14.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 67);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 68, d.id_diseno, _utf8mb4'BOOK PREMIUM BLUE', NULL, _utf8mb4'PRONOEI - Inicial', 68, _utf8mb4'/uploads/modelos/43084b66-d546-4b8c-8f4f-a9ec26ead6fb.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 68);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 69, d.id_diseno, _utf8mb4'CUADRO DIAGON BLACK', NULL, _utf8mb4'Primaria - Superior', 75, _utf8mb4'/uploads/modelos/bc839df7-3af2-4c76-848f-d6e71e7208f8.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 12 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 69);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 70, d.id_diseno, _utf8mb4'CUADRO BOOK BROWN', NULL, _utf8mb4'Primaria - Superior', 82, _utf8mb4'/uploads/modelos/a724866c-8050-49f6-9763-f7e715bfd7e1.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 13 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 70);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 71, d.id_diseno, _utf8mb4'BOOK DIAGON BLACK', NULL, _utf8mb4'Primaria - Superior', 89, _utf8mb4'/uploads/modelos/5e49f0e7-6c01-44cb-89dc-9d28b591c8a4.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 14 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 71);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 72, d.id_diseno, _utf8mb4'BOOK BLACK', NULL, _utf8mb4'Primaria - Superior', 55, _utf8mb4'/uploads/modelos/33150b2c-b215-4fe1-b376-9a8fec00ca27.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 72);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 73, d.id_diseno, _utf8mb4'BOOK WHITE', NULL, _utf8mb4'Primaria - Superior', 62, _utf8mb4'/uploads/modelos/8d285015-953b-451f-80bc-c069b8bb81bf.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 73);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 74, d.id_diseno, _utf8mb4'BOOK PREMIUM', NULL, _utf8mb4'Primaria - Superior', 65, _utf8mb4'/uploads/modelos/622e89c7-4b2e-42c7-afc5-32b421ad14c8.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 15 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 74);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 75, d.id_diseno, _utf8mb4'Maravillas Académico', _utf8mb4'Piezas 3D y fondo brillantes', _utf8mb4'Primaria - Superior', NULL, _utf8mb4'/uploads/modelos/3d2594ed-eb47-421f-b94f-2e0cc84e05af.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 5 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 75);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 76, d.id_diseno, _utf8mb4'Maravillas Académico', _utf8mb4'Canal con espejo réflex', _utf8mb4'Primaria - Superior', NULL, _utf8mb4'/uploads/modelos/5434b496-50df-44ad-90fa-7532e5a6829c.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 5 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 76);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 77, d.id_diseno, _utf8mb4'Mi Promo', _utf8mb4'Superficie acrílica cristalina', _utf8mb4'Primaria - Superior', NULL, _utf8mb4'/uploads/modelos/a61f1ca0-3088-4d5d-9420-c08d99ddee64.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 1 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 77);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 78, d.id_diseno, _utf8mb4'Mi Promo', _utf8mb4'Esquinas espejo réflex', _utf8mb4'Primaria - Superior', NULL, _utf8mb4'/uploads/modelos/5cfc2028-6f70-4d4f-b76f-2fa56b812b8c.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 1 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 78);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 79, d.id_diseno, _utf8mb4'Book Giratorio Negro', NULL, _utf8mb4'Primaria - Superior', NULL, _utf8mb4'/uploads/modelos/30da1e93-06a3-4d1c-9eb5-3398e2f0f4a6.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 18 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 79);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 80, d.id_diseno, _utf8mb4'Book Giratorio Rosado', NULL, _utf8mb4'PRONOEI - Inicial', NULL, _utf8mb4'/uploads/modelos/9a785bad-634e-4aed-866c-58e7b959d00d.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 18 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 80);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 81, d.id_diseno, _utf8mb4'Book Giratorio Azul', NULL, _utf8mb4'PRONOEI - Inicial', NULL, _utf8mb4'/uploads/modelos/45b7b50b-1e23-4a9c-9d4e-9d3deb0b5e79.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 18 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 81);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 82, d.id_diseno, _utf8mb4'Cuadro Book Secret Giratorio Lila', NULL, _utf8mb4'PRONOEI - Inicial', NULL, _utf8mb4'/uploads/modelos/b930c050-de97-486d-89cf-eeb3a5dc8f99.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 18 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 82);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 83, d.id_diseno, _utf8mb4'Cuadro Book Secret Giratorio Azul', NULL, _utf8mb4'PRONOEI - Inicial', NULL, _utf8mb4'/uploads/modelos/e3ef39f0-832d-46f2-8b66-439e9b1d70d1.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 18 AND c.id_categoria = 2
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 83);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
@@ -674,7 +674,7 @@ SELECT 84, d.id_diseno, _utf8mb4'Guerreras del futuro', NULL, _utf8mb4'PRONOEI -
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE LOWER(TRIM(d.nombre_diseno)) = LOWER(TRIM(_utf8mb4'RESINADO'))
   AND LOWER(TRIM(c.nombre_categoria)) = LOWER(TRIM(_utf8mb4'CUADROS'))
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 84);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
@@ -690,7 +690,7 @@ SELECT 86, d.id_diseno, _utf8mb4'Héroes kids', NULL, _utf8mb4'PRONOEI - Inicial
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE LOWER(TRIM(d.nombre_diseno)) = LOWER(TRIM(_utf8mb4'BIO GLOSS'))
   AND LOWER(TRIM(c.nombre_categoria)) = LOWER(TRIM(_utf8mb4'CUADROS'))
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Joselito'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 86);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
@@ -698,7 +698,7 @@ SELECT 87, d.id_diseno, _utf8mb4'Pequeños Guerreros', NULL, _utf8mb4'PRONOEI - 
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE LOWER(TRIM(d.nombre_diseno)) = LOWER(TRIM(_utf8mb4'RESINADO'))
   AND LOWER(TRIM(c.nombre_categoria)) = LOWER(TRIM(_utf8mb4'CUADROS'))
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 87);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
@@ -706,7 +706,7 @@ SELECT 88, d.id_diseno, _utf8mb4'Cuadro Book Secret Negro', NULL, _utf8mb4'Prima
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE LOWER(TRIM(d.nombre_diseno)) = LOWER(TRIM(_utf8mb4'SECRET'))
   AND LOWER(TRIM(c.nombre_categoria)) = LOWER(TRIM(_utf8mb4'ANUARIOS'))
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 88);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
@@ -714,21 +714,21 @@ SELECT 89, d.id_diseno, _utf8mb4'Cuadro mi firma', NULL, _utf8mb4'Primaria - Sup
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE LOWER(TRIM(d.nombre_diseno)) = LOWER(TRIM(_utf8mb4'RESINADO'))
   AND LOWER(TRIM(c.nombre_categoria)) = LOWER(TRIM(_utf8mb4'CUADROS'))
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 89);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 90, d.id_diseno, _utf8mb4'Cuadro Box Reflex White', NULL, _utf8mb4'Primaria - Superior', NULL, _utf8mb4'/uploads/modelos/814df249-d00b-4c87-9f90-22cd9bc784dd.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 12 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 90);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 91, d.id_diseno, _utf8mb4'Cuadro Duo Marmol Blue', NULL, _utf8mb4'PRONOEI - Inicial', NULL, _utf8mb4'/uploads/modelos/8dabc20e-0033-4c96-98d7-8bea87270c0e.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 12 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 91);
 
 COMMIT;
@@ -741,7 +741,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -755,7 +755,7 @@ SELECT 94, d.id_diseno, _utf8mb4'Cuadro Box Reflex Pink', NULL, _utf8mb4'PRONOEI
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -773,7 +773,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -787,7 +787,7 @@ SELECT 95, d.id_diseno, _utf8mb4'Cuadro Box Reflex Blue', NULL, _utf8mb4'PRONOEI
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -805,7 +805,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -819,7 +819,7 @@ SELECT 96, d.id_diseno, _utf8mb4'Duo Mármol Reflex', NULL, _utf8mb4'PRONOEI - I
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -837,7 +837,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -851,7 +851,7 @@ SELECT 97, d.id_diseno, _utf8mb4'Cuadro Box Reflex Blanco', NULL, _utf8mb4'Prima
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -869,7 +869,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -883,7 +883,7 @@ SELECT 98, d.id_diseno, _utf8mb4'Cuadro Box Reflex Black', NULL, _utf8mb4'PRONOE
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -901,7 +901,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -915,7 +915,7 @@ SELECT 99, d.id_diseno, _utf8mb4'Duo Marmol Reflex Blanco', NULL, _utf8mb4'Prima
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -933,7 +933,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'Holografiado', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -947,7 +947,7 @@ SELECT 100, d.id_diseno, _utf8mb4'Cuadro Box Reflex Black', NULL, _utf8mb4'Prima
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'Holografiado'))
   AND NOT EXISTS (
@@ -965,7 +965,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'SECRET', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'ANUARIOS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -979,7 +979,7 @@ SELECT 101, d.id_diseno, _utf8mb4'CUADRO BOOK SECRET BLACK', NULL, _utf8mb4'Prim
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LiderBook'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LIDERBOOK'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'ANUARIOS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'SECRET'))
   AND NOT EXISTS (
@@ -997,7 +997,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'RESINADO', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -1011,7 +1011,7 @@ SELECT 102, d.id_diseno, _utf8mb4'Mundo Arácnido', NULL, _utf8mb4'PRONOEI - Ini
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'RESINADO'))
   AND NOT EXISTS (
@@ -1029,7 +1029,7 @@ INSERT INTO disenios (id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT c.id_categoria, p.id_proveedor, _utf8mb4'RESINADO', 1
 FROM categorias c
 JOIN proveedores p ON p.estado = 'Activo'
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND c.estado = 1
   AND NOT EXISTS (
@@ -1043,7 +1043,7 @@ SELECT 103, d.id_diseno, _utf8mb4'Mundo Sonic', NULL, _utf8mb4'PRONOEI - Inicial
 FROM disenios d
 JOIN categorias c ON c.id_categoria = d.id_categoria
 JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'Bianca'))
+WHERE LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
   AND UPPER(TRIM(c.nombre_categoria)) = UPPER(TRIM(_utf8mb4'CUADROS'))
   AND UPPER(TRIM(d.nombre_diseno)) = UPPER(TRIM(_utf8mb4'RESINADO'))
   AND NOT EXISTS (

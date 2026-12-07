@@ -5,6 +5,13 @@
   </div></div>
   <p id="contratoEstado" role="status" aria-live="polite">Cargando proveedores…</p>
   <div id="ordenEditor">
+  <div class="ordenes-toolbar" id="colegioAcciones" aria-label="Acciones del pedido" hidden>
+    <button class="btn-cancel" id="colegioAgregar" type="button" data-requires-permission="compras.revisar" aria-expanded="false" aria-controls="colegioBuscadorPanel" hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar colegio</button>
+    <div class="ordenes-toolbar-grupo" id="colegioAccionesGrupo" aria-label="Organizar colegios" hidden>
+      <button class="btn-cancel" id="colegiosExpandirTodos" type="button"><i class="bi bi-arrows-expand" aria-hidden="true"></i> Expandir todos</button>
+      <button class="btn-cancel" id="colegiosColapsarTodos" type="button"><i class="bi bi-arrows-collapse" aria-hidden="true"></i> Contraer todos</button>
+    </div>
+  </div>
   <dl class="pedido-indicadores" aria-label="Resumen del pedido en preparación" aria-live="polite" aria-atomic="true">
     <div class="pedido-indicador"><dt>Colegios agregados</dt><dd id="pedidoIndicadorColegios">0</dd><i class="bi bi-building" aria-hidden="true"></i></div>
     <div class="pedido-indicador"><dt>Proveedores asignados</dt><dd id="pedidoIndicadorProveedores">0</dd><i class="bi bi-truck" aria-hidden="true"></i></div>
@@ -13,16 +20,6 @@
   <section class="colegios-agregados" aria-label="Colegios seleccionados" hidden>
     <div class="panel-stack" id="contratoColegios"></div>
   </section>
-  <div class="colegio-agregar-accion"><button class="btn-cancel" id="colegioAgregar" type="button" data-requires-permission="compras.revisar" aria-expanded="false" aria-controls="colegioBuscadorPanel" hidden>+ Agregar colegio</button></div>
-  <section class="card-panel" id="colegioBuscadorPanel" aria-label="Buscar colegio">
-    <form class="panel-body colegio-buscador" id="contratoForm" role="search">
-      <div class="colegio-buscador-header"><label class="form-label-custom" for="colegioBusqueda">Agregar pedido</label><button class="colegio-cancelar-busqueda" id="colegioCancelar" type="button" hidden>Cancelar</button></div>
-      <div class="colegio-buscador-campo"><i class="bi bi-search" aria-hidden="true"></i><input class="input-custom" id="colegioBusqueda" type="search" placeholder="Buscar colegio por nombre..." autocomplete="off" aria-controls="colegioResultados" aria-describedby="colegioBusquedaEstado" disabled></div>
-      <p class="text-sm text-muted" id="colegioBusquedaEstado" role="status" aria-live="polite">Cargando colegios…</p>
-      <button class="btn-cancel" id="colegioReintentar" type="button" hidden>Reintentar carga</button>
-      <ul id="colegioResultados" class="colegio-resultados" aria-label="Colegios disponibles" hidden></ul>
-    </form>
-  </section>
   <section class="card-panel orden-accion" id="compraResumen" aria-label="Preparar órdenes" hidden>
     <div class="panel-body resumen-footer">
       <span class="resumen-total-icono" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
@@ -30,6 +27,21 @@
       <button class="btn-primary-action" id="compraPreparar" type="button" data-requires-permission="compras.revisar" disabled>Revisar pedido</button>
     </div>
   </section>
+  </div>
+  <div class="modal-overlay compras-modal colegio-busqueda-modal" id="colegioBuscadorPanel" aria-hidden="true" hidden>
+    <section class="modal-panel" aria-labelledby="colegio-busqueda-titulo">
+      <header class="modal-header-custom colegio-busqueda-encabezado">
+        <h2 class="modal-title-custom" id="colegio-busqueda-titulo">Agregar colegio</h2>
+        <button class="btn-modal-close" id="colegioCancelar" type="button" aria-label="Cerrar ventana"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </header>
+      <form class="colegio-buscador" id="contratoForm" role="search">
+        <label class="form-label-custom" for="colegioBusqueda">Buscar colegio o contrato</label>
+        <div class="colegio-buscador-campo"><i class="bi bi-search" aria-hidden="true"></i><input class="input-custom" id="colegioBusqueda" type="search" placeholder="Buscar colegio por nombre..." autocomplete="off" aria-controls="colegioResultados" aria-describedby="colegioBusquedaEstado" disabled></div>
+        <div class="colegio-busqueda-estado"><p class="text-sm text-muted" id="colegioBusquedaEstado" role="status" aria-live="polite">Cargando colegios…</p><button class="btn-cancel" id="colegioReintentar" type="button" hidden>Reintentar carga</button></div>
+        <ul id="colegioResultados" class="colegio-resultados" aria-label="Colegios disponibles" hidden></ul>
+        <footer class="colegio-busqueda-pie"><span class="colegio-seleccion-contador" id="colegioSeleccionContador" aria-live="polite">0 seleccionados</span><div><button class="btn-cancel" id="colegioCancelarTexto" type="button">Cancelar</button><button class="btn-primary-action" id="colegioAgregarSeleccionados" type="button" aria-describedby="colegioSeleccionContador" disabled>Agregar seleccionados (0)</button></div></footer>
+      </form>
+    </section>
   </div>
   <div class="modal-overlay compras-modal" id="compraAdicionalAviso" aria-hidden="true" hidden>
     <section class="modal-panel modal-sm" aria-labelledby="compra-adicional-titulo" aria-describedby="compra-adicional-mensaje">

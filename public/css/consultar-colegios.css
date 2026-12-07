@@ -2,7 +2,6 @@
    Reutiliza .modal-overlay, .modal-panel y .modal-header-custom (modals.css) y la paleta de ISHUME.
    Solo presentación: el listado y la consulta de datos no cambian. */
 
-#colegiosConsultaModal { background: rgb(17 24 39 / 45%); backdrop-filter: blur(3px); }
 body:has(#colegiosConsultaModal.open) { overflow: hidden; }
 #colegiosConsultaModal .modal-panel {
   display: flex; flex-direction: column; max-width: 880px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px);
