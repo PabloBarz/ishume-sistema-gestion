@@ -89,6 +89,9 @@ function usuarioDe(fila) {
   return { id_usuario: Number(fila.id_usuario), username: fila.username ?? null, nombre: nombreCompleto(fila) };
 }
 
+// La respuesta no incluye los datos técnicos de cada evento (sesión, método y ruta, IP y navegador):
+// siguen guardados en auditoria_eventos, pero ningún endpoint de consulta los lee ni los devuelve.
+// En un cierre de sesión el registro es la propia sesión, así que su identificador tampoco se envía.
 function resumen(fila) {
   return {
     id_evento: Number(fila.id_evento),
@@ -97,7 +100,7 @@ function resumen(fila) {
     modulo: fila.modulo,
     accion: fila.accion,
     entidad: fila.entidad ?? null,
-    id_entidad: fila.id_entidad ?? null,
+    id_entidad: fila.entidad === 'sesion' ? null : fila.id_entidad ?? null,
     resultado: fila.resultado,
     codigo_http: fila.codigo_http === null || fila.codigo_http === undefined ? null : Number(fila.codigo_http),
     descripcion: fila.descripcion ?? null,
@@ -153,8 +156,7 @@ export function createAuditoriaConsultaService({ pool = poolPredeterminado } = {
       const texto = String(idTexto ?? '');
       if (!enteroPositivo(texto)) throw fail('Evento de auditoría inválido.');
       const [filas] = await pool.query(
-        `SELECT /* auditoria:detalle */ ${COLUMNAS_LISTA}, a.id_sesion, a.datos_anteriores, a.datos_nuevos,
-                a.metodo_http, a.ruta, a.ip, a.agente_usuario
+        `SELECT /* auditoria:detalle */ ${COLUMNAS_LISTA}, a.datos_anteriores, a.datos_nuevos
          ${ORIGEN} WHERE a.id_evento = ? LIMIT 1`,
         [Number(texto)],
       );
@@ -162,13 +164,8 @@ export function createAuditoriaConsultaService({ pool = poolPredeterminado } = {
       if (!fila) throw fail('El evento de auditoría no existe.', 404);
       return {
         ...resumen(fila),
-        id_sesion: fila.id_sesion === null || fila.id_sesion === undefined ? null : Number(fila.id_sesion),
         datos_anteriores: json(fila.datos_anteriores),
         datos_nuevos: json(fila.datos_nuevos),
-        metodo_http: fila.metodo_http ?? null,
-        ruta: fila.ruta ?? null,
-        ip: fila.ip ?? null,
-        agente_usuario: fila.agente_usuario ?? null,
       };
     },
 

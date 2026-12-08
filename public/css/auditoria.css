@@ -49,7 +49,11 @@
 /* break-word (no anywhere): no reduce el ancho mínimo de la columna, así las palabras cortas no se parten. */
 .auditoria-comparacion-tabla td { vertical-align: top; overflow-wrap: break-word; white-space: normal; }
 .auditoria-comparacion-tabla td:nth-child(2), .auditoria-comparacion-tabla td:nth-child(3) { min-width: 120px; max-width: 280px; }
-.auditoria-comparacion-tabla td:first-child { min-width: 180px; max-width: 260px; overflow-wrap: anywhere; font-family: 'DM Mono', monospace; font-size: 12px; }
+.auditoria-comparacion-tabla th { text-align: left; }
+.auditoria-comparacion-tabla td:first-child { min-width: 180px; max-width: 260px; overflow-wrap: anywhere; font-weight: 500; }
+.auditoria-comparacion-tabla td:first-child .cell-primary { margin: 0; font-weight: inherit; }
+/* Contexto del campo («Lote 1 → Modelo 1») completo bajo su nombre, sin recortarlo a una línea. */
+.auditoria-comparacion-tabla td:first-child .cell-secondary { display: block; margin-top: 2px; -webkit-line-clamp: unset; overflow: visible; }
 .auditoria-comparacion-tabla tr.is-cambio td:nth-child(3) { font-weight: 600; }
 
 @media (max-width: 1080px) {

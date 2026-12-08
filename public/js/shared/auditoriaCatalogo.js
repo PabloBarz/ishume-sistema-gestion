@@ -61,3 +61,164 @@ export const RESULTADOS_AUDITORIA = Object.freeze(['Exitoso', 'Rechazado', 'Erro
 
 export const nombreModuloAuditoria = codigo => MODULOS_AUDITORIA[codigo] || String(codigo ?? '').replaceAll('_', ' ');
 export const nombreAccionAuditoria = codigo => ACCIONES_AUDITORIA[codigo] || String(codigo ?? '').replaceAll('_', ' ');
+
+// Tipo de registro afectado (columna entidad), tal como lo guardan los servicios y las rutas auditadas.
+export const ENTIDADES_AUDITORIA = Object.freeze({
+  abono: 'Abono',
+  caja: 'Caja',
+  caja_despacho: 'Caja de despacho',
+  categoria: 'Categoría',
+  contrato: 'Contrato',
+  despacho: 'Despacho',
+  diseno: 'Diseño',
+  evidencia: 'Evidencia',
+  modelo: 'Modelo',
+  orden_compra: 'Orden de compra',
+  permiso: 'Permiso',
+  recepcion: 'Recepción',
+  rol: 'Rol',
+  seguimiento: 'Seguimiento',
+  sesion: 'Sesión',
+  solicitud_cotizacion: 'Solicitud de cotización',
+  usuario: 'Usuario',
+});
+export const nombreEntidadAuditoria = (codigo) => {
+  if (Object.hasOwn(ENTIDADES_AUDITORIA, codigo)) return ENTIDADES_AUDITORIA[codigo];
+  const texto = String(codigo ?? '').replaceAll('_', ' ').trim();
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+};
+
+// ── Campos de los datos anteriores y nuevos ────────────────────────────────────────────────────────
+// Nombres visibles de las claves que los servicios guardan en datos_anteriores / datos_nuevos
+// (ver cada llamada a registrarAuditoria). Solo afectan a la presentación: lo guardado no cambia.
+// CAMPOS_AUDITORIA vale para todos los módulos; CAMPOS_POR_MODULO_AUDITORIA lo precisa cuando un mismo
+// campo significa otra cosa en un módulo. Una clave 'lista.campo' nombra un campo dentro de los
+// elementos de una lista (p. ej. evidencias.tipo). Lo que no figure aquí se muestra legible a partir
+// de su clave (nuevo_campo → «Nuevo campo»), nunca como ruta técnica.
+export const CAMPOS_AUDITORIA = Object.freeze({
+  // Identificadores internos (el valor es el número de registro).
+  id_orden: 'Orden de compra',
+  id_orden_detalle: 'Detalle de orden',
+  id_recepcion: 'Recepción',
+  id_recepcion_detalle: 'Detalle de recepción',
+  id_incidencia: 'Incidencia',
+  id_modelo: 'N.º de modelo',
+  id_contrato: 'Contrato',
+  id_detalle_contrato: 'Línea del contrato',
+  id_distribucion: 'Distribución',
+  id_avance: 'Avance',
+  id_proveedor: 'N.º de proveedor',
+  id_categoria: 'N.º de categoría',
+  id_diseno: 'N.º de diseño',
+  // Generales
+  estado: 'Estado',
+  tipo: 'Tipo',
+  codigo: 'Código',
+  nombre: 'Nombre',
+  modelo: 'Modelo',
+  proveedor: 'Proveedor',
+  categoria: 'Categoría',
+  cantidad: 'Cantidad',
+  observacion: 'Observación',
+  observaciones: 'Observaciones',
+  documento: 'Documento del proveedor',
+  tipo_documento: 'Tipo de documento',
+  numero_documento: 'Número de documento',
+  // Recepciones y reposiciones
+  cajas: 'Cantidad de cajas',
+  recibida: 'Unidades recibidas',
+  conforme: 'Unidades conformes',
+  danada: 'Unidades dañadas',
+  incorrecta: 'Unidades de modelo incorrecto',
+  cantidad_repuesta: 'Unidades repuestas',
+  estado_orden: 'Estado de la orden de compra',
+  entradas_kardex: 'Unidades ingresadas al Kardex',
+  // Compras y cotizaciones (importes en soles)
+  contratos: 'Contratos',
+  ordenes: 'Órdenes de compra',
+  importe_cotizado: 'Importe cotizado (S/)',
+  importe_acordado: 'Importe acordado (S/)',
+  adelanto_acordado: 'Adelanto acordado (S/)',
+  saldo_pendiente: 'Saldo pendiente (S/)',
+  cantidad_primer_lote: 'Unidades del primer lote',
+  fecha_primer_lote: 'Fecha del primer lote',
+  fecha_limite_pago: 'Fecha límite de pago',
+  fecha_entrega: 'Fecha estimada de entrega',
+  fecha_entrega_ofrecida: 'Fecha de entrega ofrecida',
+  plazo_entrega_dias: 'Plazo de entrega (días)',
+  fecha_respuesta: 'Fecha de respuesta',
+  condiciones_entregas_siguientes: 'Condiciones de las entregas siguientes',
+  observaciones_compra: 'Observaciones de la compra',
+  // Pagos
+  monto: 'Monto (S/)',
+  metodo_pago: 'Método de pago',
+  numero_operacion: 'Número de operación',
+  fecha_pago: 'Fecha de pago',
+  abonado: 'Total abonado (S/)',
+  saldo: 'Saldo (S/)',
+  // Catálogo
+  nombre_categoria: 'Nombre de la categoría',
+  nombre_diseno: 'Nombre del diseño',
+  nombre_modelo: 'Nombre del modelo',
+  nivel_educativo: 'Nivel educativo',
+  precio: 'Precio (S/)',
+  presentacion: 'Presentación',
+  con_imagen: 'Tiene imagen',
+  // Preparación, embalaje, despacho y seguimiento
+  preparadas_por_linea: 'Unidades ya preparadas',
+  numero_caja: 'Número de caja',
+  motivo_anulacion: 'Motivo de anulación',
+  fecha_evento: 'Fecha del acontecimiento',
+  responsable: 'Responsable',
+  receptor_nombre: 'Nombre de quien recibe',
+  receptor_cargo: 'Cargo de quien recibe',
+  conformidad: 'Conformidad',
+  // Usuarios
+  username: 'Usuario',
+  nombres: 'Nombres',
+  apellidos: 'Apellidos',
+  telefono: 'Teléfono',
+  correo: 'Correo',
+  rol: 'Rol',
+  permisos_individuales: 'Permisos individuales',
+  agregados: 'Permisos habilitados',
+  retirados: 'Permisos retirados',
+  sesiones_revocadas: 'Sesiones cerradas',
+  // Aviso que guarda el registro cuando los datos eran demasiado extensos.
+  omitido: 'Datos omitidos',
+  motivo: 'Motivo',
+  longitud: 'Tamaño de los datos (caracteres)',
+});
+
+export const CAMPOS_POR_MODULO_AUDITORIA = Object.freeze({
+  recepciones: Object.freeze({ tipo: 'Tipo de registro', estado: 'Estado de la recepción' }),
+  compras: Object.freeze({ 'ordenes.estado': 'Estado de la orden', 'productos.cantidad': 'Unidades' }),
+  distribucion: Object.freeze({ cantidad: 'Unidades asignadas' }),
+  preparacion: Object.freeze({ cantidad: 'Unidades preparadas' }),
+  embalaje: Object.freeze({ estado: 'Estado de la caja', cantidad: 'Unidades' }),
+  despacho: Object.freeze({ codigo: 'Código del despacho', estado: 'Estado del despacho', cantidad: 'Unidades despachadas' }),
+  seguimiento: Object.freeze({
+    tipo: 'Acontecimiento', estado: 'Estado del seguimiento',
+    'evidencias.nombre': 'Nombre del archivo', 'evidencias.tipo': 'Tipo de archivo', 'evidencias.bytes': 'Tamaño del archivo (bytes)',
+  }),
+  usuarios: Object.freeze({ estado: 'Estado de la cuenta' }),
+});
+
+// Cada elemento de una lista se presenta como «Lote 1», «Modelo 2», «Caja 1»… para dar contexto al campo.
+export const ELEMENTOS_AUDITORIA = Object.freeze({
+  lotes: 'Lote',
+  lineas: 'Modelo',
+  contenidos: 'Modelo',
+  cajas: 'Caja',
+  ordenes: 'Orden',
+  productos: 'Producto',
+  asignaciones: 'Asignación',
+  incidencias: 'Incidencia',
+  evidencias: 'Evidencia',
+  preparadas_por_linea: 'Línea del contrato',
+});
+
+// Valores guardados como código que se muestran con su nombre. Clave: 'módulo:campo'.
+export const VALORES_AUDITORIA = Object.freeze({
+  'recepciones:tipo': Object.freeze({ REC: 'Recepción', REP: 'Reposición' }),
+});

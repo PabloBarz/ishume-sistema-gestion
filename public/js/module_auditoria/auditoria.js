@@ -2,8 +2,9 @@ import { http } from '../utils.js';
 import { createCell, createTable } from '../components/inventoryTable.js';
 import { createPagination } from '../components/dataTable.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
-import { nombreAccionAuditoria, nombreModuloAuditoria } from '../shared/auditoriaCatalogo.js';
-import { compararDatosAuditoria, textoValorAuditoria } from '../shared/auditoriaComparacion.js';
+import { nombreAccionAuditoria, nombreModuloAuditoria, nombreEntidadAuditoria } from '../shared/auditoriaCatalogo.js';
+import { permisoDelCatalogo } from '../shared/permisosCatalogo.js';
+import { compararDatosAuditoria } from '../shared/auditoriaComparacion.js';
 
 // Auditoría: consulta de solo lectura. Filtros y paginación en el servidor (mismo patrón que Kardex);
 // el detalle se abre en el modal compartido con la comparación de datos anteriores y nuevos.
@@ -25,8 +26,16 @@ export function usuarioAuditoria(evento) {
   return { principal: 'Sin usuario identificado', secundario: 'Sin sesión' };
 }
 
-export const registroAuditoria = evento => [evento.entidad ? evento.entidad.replaceAll('_', ' ') : '', evento.id_entidad || '']
-  .filter(Boolean).join(' · ') || '—';
+// Los códigos de permiso (p. ej. despacho.confirmar) se muestran con su nombre del catálogo central.
+// Solo se sustituyen los que existen en el catálogo; cualquier otro texto queda tal como se guardó.
+const nombrePermiso = codigo => permisoDelCatalogo(codigo)?.etiqueta ?? codigo;
+export const textoDescripcionAuditoria = descripcion => (descripcion
+  ? String(descripcion).replace(/\b[a-z][a-z_]*\.[a-z][a-z_]*\b/g, nombrePermiso) : '');
+
+export const registroAuditoria = (evento) => {
+  const id = evento.entidad === 'permiso' && evento.id_entidad ? nombrePermiso(evento.id_entidad) : evento.id_entidad;
+  return [evento.entidad ? nombreEntidadAuditoria(evento.entidad) : '', id || ''].filter(Boolean).join(' · ') || '—';
+};
 
 function badge(texto, clase) {
   const span = document.createElement('span');
@@ -120,7 +129,7 @@ export async function init() {
         createCell(nombreAccionAuditoria(evento.accion), nombreModuloAuditoria(evento.modulo)),
         createCell(registroAuditoria(evento)),
         celdaResultado,
-        createCell(evento.descripcion || '—'),
+        createCell(textoDescripcionAuditoria(evento.descripcion) || '—'),
         celdaDetalle,
       ];
     });
@@ -231,7 +240,8 @@ export async function init() {
       seccion.append(nota);
       return seccion;
     }
-    const comparadas = compararDatosAuditoria(evento.datos_anteriores, evento.datos_nuevos);
+    // Campos con nombres del catálogo de auditoría y su contexto («Lote 1 → Modelo 1»), nunca la ruta técnica.
+    const comparadas = compararDatosAuditoria(evento.datos_anteriores, evento.datos_nuevos, { modulo: evento.modulo });
     const modificadas = comparadas.filter(f => f.cambio !== 'igual');
     const resumen = document.createElement('p');
     resumen.className = 'auditoria-nota';
@@ -252,8 +262,7 @@ export async function init() {
       const filasTabla = visibles.map(f => {
         const celdaCambio = document.createElement('td');
         celdaCambio.append(badge(etiquetas[f.cambio], clases[f.cambio]));
-        return [createCell(f.campo), createCell(textoValorAuditoria(f.antes, f.tieneAntes)),
-          createCell(textoValorAuditoria(f.despues, f.tieneDespues)), celdaCambio];
+        return [createCell(f.etiqueta, f.contexto), createCell(f.textoAntes), createCell(f.textoDespues), celdaCambio];
       });
       const tablaComparacion = createTable(['Campo', 'Antes', 'Después', 'Cambio'], filasTabla, { className: 'auditoria-comparacion-tabla' });
       tablaComparacion.querySelectorAll('tbody tr').forEach((tr, i) => tr.classList.toggle('is-cambio', visibles[i].cambio !== 'igual'));
@@ -284,11 +293,9 @@ export async function init() {
       dato(datos, 'Acción', nombreAccionAuditoria(evento.accion));
       dato(datos, 'Registro', registroAuditoria(evento));
       dato(datos, 'Resultado', `${evento.resultado}${evento.codigo_http ? ` (HTTP ${evento.codigo_http})` : ''}`);
-      dato(datos, 'Descripción', evento.descripcion);
-      dato(datos, 'Operación', [evento.metodo_http, evento.ruta].filter(Boolean).join(' '));
-      dato(datos, 'Dirección IP', evento.ip);
-      dato(datos, 'Navegador', evento.agente_usuario);
-      dato(datos, 'Sesión', evento.id_sesion ? `#${evento.id_sesion}` : null);
+      dato(datos, 'Descripción', textoDescripcionAuditoria(evento.descripcion));
+      // Operación (método y ruta), dirección IP, navegador y sesión se siguen registrando en
+      // auditoria_eventos, pero la API de consulta no los devuelve ni este detalle los muestra.
       cuerpo.append(datos, comparacion(evento));
       modal.open(`Evento #${evento.id_evento}`, `${nombreModuloAuditoria(evento.modulo)} · ${nombreAccionAuditoria(evento.accion)}`,
         cuerpo, [modal.createButton('Cerrar', 'btn-cancel', () => modal.close())]);
