@@ -40,11 +40,11 @@ No hay cambios de esquema.
 | GET | `/ordenes?estado=` | `compras.consultar` |
 | GET | `/ordenes/:ordenId` | `compras.consultar` |
 | GET | `/recepciones/:recepcionId` (vista del lote; 409 si no está confirmado) | `compras.consultar` |
-| POST | `/ordenes/:ordenId/asignaciones` | CSRF + `compras.confirmar` |
+| POST | `/ordenes/:ordenId/asignaciones` | CSRF + `distribucion.registrar` |
 | GET | `/contratos` | `compras.consultar` |
 | GET | `/contratos/:contratoId` | `compras.consultar` |
 
-`compras.registrar` no existe en el esquema; se reutiliza `compras.confirmar`, igual que Recepciones.
+Registrar la distribución exige `distribucion.registrar`, permiso propio del módulo: `compras.confirmar` (Compras) y `recepciones.registrar` no lo autorizan. Ver `docs/PERMISOS.md`.
 
 Cuerpo del POST:
 

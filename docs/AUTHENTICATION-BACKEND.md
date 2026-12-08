@@ -36,7 +36,7 @@ The script prompts for personal details, username, and a password twice without 
 - `GET /api/auth/me` — requires a valid cookie; returns the safe user profile and effective permission codes.
 - `POST /api/auth/logout` — requires a valid cookie; revokes the current database session and clears the cookie.
 
-The backend validates the JWT and its `jti_hash` session on each protected request, then checks active user, person, and role records. Permissions are resolved from the database for every protected operation. User-specific grants/denials override role permissions; administrator role code bypasses those exceptions.
+The backend validates the JWT and its `jti_hash` session on each protected request, then checks active user, person, and role records. Permissions are resolved from the database for every protected operation, with one rule shared by the backend and `/api/auth/me` (`decidirPermiso` in `public/js/shared/permisosCatalogo.js`): the administrator role has the whole catalog; read permissions come from the role (an individual denial removes one); write permissions are granted only individually and only to `operador_confianza` users; `usuarios.*` and `auditoria.consultar` are administrator-only. Codes outside the catalog are never granted, and `requirePermission()` refuses them when a route is defined. Full inventory and role policy: `docs/PERMISOS.md`.
 
 The frontend should use same-origin requests. Mutating requests with a cross-site Fetch Metadata header or a mismatched Origin/Referer are rejected. The PHP catalog integration endpoint is not mounted behind this middleware. If the JWT secret is not configured, the process and public integrations remain available, but authentication endpoints fail closed with HTTP 503.
 

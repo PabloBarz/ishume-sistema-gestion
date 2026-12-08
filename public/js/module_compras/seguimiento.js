@@ -216,7 +216,7 @@ export async function init() {
           ...(e.tipo === 'Recepcion' ? [['Recibió', e.receptor_nombre], ['Cargo', e.receptor_cargo], ['Documento', e.receptor_documento], ['Conformidad', e.conformidad]] : []),
           ['Registrado por', e.registrado_por || '—'], ['Registrado el', fechaHora(e.fecha_registro)]])}
           ${e.observaciones ? `<p class="seguimiento-texto"><strong>Observaciones:</strong> ${esc(e.observaciones)}</p>` : ''}${evidencias(e.evidencias)}`
-          : paso.siguiente ? `<button class="btn-primary-action" type="button" data-registrar="${esc(paso.tipo)}" data-requires-permission="compras.confirmar"><i class="bi ${ICONO_PASO[paso.tipo]}" aria-hidden="true"></i> ${esc(ACCION[paso.tipo])}</button>`
+          : paso.siguiente ? `<button class="btn-primary-action" type="button" data-registrar="${esc(paso.tipo)}" data-requires-permission="seguimiento.registrar"><i class="bi ${ICONO_PASO[paso.tipo]}" aria-hidden="true"></i> ${esc(ACCION[paso.tipo])}</button>`
             : `<p class="seguimiento-texto">Se habilita después de registrar la ${esc(ETIQUETAS_SEGUIMIENTO[s.pasos[s.pasos.indexOf(paso) - 1]?.tipo]?.toLowerCase() || 'etapa anterior')}.</p>`;
         return `<li class="seguimiento-paso ${clase}"><span class="seguimiento-marca" aria-hidden="true"><i class="bi ${e ? 'bi-check-lg' : ICONO_PASO[paso.tipo]}"></i></span>
           <div class="seguimiento-contenido"><div class="seguimiento-cabecera"><h4>${esc(paso.etiqueta)}</h4>${estadoPaso}</div>${cuerpo}</div></li>`;

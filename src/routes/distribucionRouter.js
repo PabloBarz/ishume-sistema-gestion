@@ -4,13 +4,13 @@ import { requireAuthentication, requirePermission } from '../services/authRuntim
 import { csrfProtection } from '../middleware/authentication.js';
 import { auditar } from '../middleware/auditoria.js';
 
-// Consulta con compras.consultar; registrar distribución física con compras.confirmar (mismo permiso que Recepciones).
+// Consulta con compras.consultar; registrar la distribución física con distribucion.registrar (permiso propio del módulo).
 const router = Router();
 const consultar = [requireAuthentication, requirePermission('compras.consultar')];
 router.get('/ordenes', ...consultar, distribucionController.listarOrdenes);
 router.get('/ordenes/:ordenId', ...consultar, distribucionController.obtenerOrden);
 router.get('/recepciones/:recepcionId', ...consultar, distribucionController.obtenerLote);
-router.post('/ordenes/:ordenId/asignaciones', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'),
+router.post('/ordenes/:ordenId/asignaciones', csrfProtection, requireAuthentication, requirePermission('distribucion.registrar'),
   auditar({ modulo: 'distribucion', accion: 'registrar_asignaciones', entidad: 'orden_compra', idEntidad: req => req.params.ordenId }),
   distribucionController.registrarAsignaciones);
 router.get('/contratos', ...consultar, distribucionController.listarContratos);

@@ -11,7 +11,7 @@ Registra lo que ocurre con cada **despacho confirmado** después de salir del si
 | Historial inmutable | Solo `INSERT`. No hay `UPDATE` ni `DELETE`, ni rutas PUT, PATCH o DELETE. |
 | Evidencias | Obligatorias en la recepción (al menos una); opcionales en la salida y la llegada. Máximo 5 por acontecimiento, de hasta 10 MB cada una. Se valida el contenido real del archivo. |
 | Recepción | Nombre de quien recibe obligatorio; cargo y documento opcionales. Conformidad «Conforme» o «Con observaciones»; esta última exige una observación. No genera Kardex, devoluciones ni incidencias. |
-| Permisos | Consultar y descargar evidencias: `compras.consultar`. Registrar: `compras.confirmar`, con protección CSRF por origen. No se crearon permisos nuevos. |
+| Permisos | Consultar y descargar evidencias: `compras.consultar`. Registrar: `seguimiento.registrar` (permiso propio del módulo), con protección CSRF por origen. Ver `docs/PERMISOS.md`. |
 | Evidencias posteriores | No se permiten: todas se adjuntan al registrar el acontecimiento. |
 | Dirección del colegio | Se consulta a la API de Contratos solo para mostrarla (`contratoService.consultarDireccion`, 4 s de espera máxima). No se guarda y, si falta o la API falla, el seguimiento continúa normalmente. |
 
@@ -42,7 +42,7 @@ Registra lo que ocurre con cada **despacho confirmado** después de salir del si
 |---|---|---|---|
 | GET | `/contratos` (opcional `?estado=`) | `compras.consultar` | Despachos confirmados con estado, siguiente acontecimiento y último acontecimiento. |
 | GET | `/contratos/:contratoId` | `compras.consultar` | Despacho, líneas despachadas, tres pasos con su acontecimiento y evidencias, dirección (si existe). |
-| POST | `/contratos/:contratoId/eventos` | `compras.confirmar` + CSRF | Multipart: `datos` (JSON) y hasta 5 archivos en `evidencias`. |
+| POST | `/contratos/:contratoId/eventos` | `seguimiento.registrar` + CSRF | Multipart: `datos` (JSON) y hasta 5 archivos en `evidencias`. |
 | GET | `/evidencias/:evidenciaId` | `compras.consultar` | El archivo, con las cabeceras de seguridad. |
 
 `datos`: `tipo` (`Salida`, `Llegada`, `Recepcion`), `clave_operacion`, `fecha_evento` (`AAAA-MM-DDTHH:MM`, hora de Lima), `responsable`, `observaciones` y, solo en la recepción, `receptor_nombre`, `receptor_cargo`, `receptor_documento` y `conformidad`.
@@ -54,7 +54,7 @@ Errores: 400 (datos, fechas o archivos inválidos), 401/403 (sesión o permiso),
 - **Menú:** «Seguimiento», debajo de Despacho (`#/seguimiento`). Detalle: `#/seguimiento?contrato=ID`.
 - **Lista:** colegio y contrato, código y fecha del despacho, unidades, último acontecimiento, estado; búsqueda, filtro por estado, estados vacío y de error con «Reintentar».
 - **Detalle:** resumen, línea de tiempo vertical con los tres pasos (fecha, responsable, quién y cuándo lo registró, receptor y conformidad, observaciones, miniaturas de fotos y enlace a PDF), datos del despacho (incluida la dirección si Contratos la entrega) y modelos despachados.
-- **Registro:** botón del siguiente paso (`data-requires-permission="compras.confirmar"`), formulario en el modal compartido con validación previa, lista de archivos elegidos con «Quitar» y revisión con `modal.confirm()` («Volver al formulario» conserva lo escrito). Tras un error de red se conserva la clave: reenviar el mismo contenido no duplica el acontecimiento.
+- **Registro:** botón del siguiente paso (`data-requires-permission="seguimiento.registrar"`), formulario en el modal compartido con validación previa, lista de archivos elegidos con «Quitar» y revisión con `modal.confirm()` («Volver al formulario» conserva lo escrito). Tras un error de red se conserva la clave: reenviar el mismo contenido no duplica el acontecimiento.
 - **Enlaces:** desde el despacho registrado, «Ver seguimiento»; desde Seguimiento, «Ver despacho». Sin enlace a Kardex.
 
 ## Archivos

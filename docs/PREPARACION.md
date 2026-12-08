@@ -52,7 +52,7 @@ Se cambió el `CREATE TABLE` directamente; no hay migraciones `ALTER`. Ahora son
 |---|---|---|
 | GET | `/contratos` (opcional `?estado=`) | `compras.consultar` |
 | GET | `/contratos/:contratoId` | `compras.consultar` |
-| POST | `/contratos/:contratoId/avances` | `compras.confirmar` + protección CSRF por origen |
+| POST | `/contratos/:contratoId/avances` | `preparacion.registrar` + protección CSRF por origen |
 
 No se crearon permisos nuevos. Las respuestas siguen el formato `{ success, data }` o `{ success:false, message }`, con `Cache-Control: no-store`.
 
@@ -124,7 +124,7 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
   - La revisión usa `modal.confirm()` y el resultado se informa con `showToast`.
   - Al guardar, el modal se cierra y se recargan el detalle y el historial sin salir del módulo.
 - **Idempotencia en el cliente**: la clave se genera al revisar y se conserva si hay un error de red, así que reenviar no duplica el avance. Si el usuario modifica algún valor, se genera una clave nueva. Fuera de un contexto seguro (HTTP en la red local) se usa `crypto.getRandomValues`.
-- **Permisos**: el botón «Registrar avance» y el botón de revisión usan `data-requires-permission="compras.confirmar"`.
+- **Permisos**: el panel «Registrar avance» y el botón de revisión usan `data-requires-permission="preparacion.registrar"`; sin ese permiso el panel no se muestra.
 - **Enlace desde Distribución**: en «Avance por contrato», los contratos con unidades distribuidas muestran «Ver en Preparación».
 - **Enlace hacia Despacho**: el detalle muestra «Ir a Despacho» cuando el contrato está listo, o «Ver despacho» si ya tiene uno.
 - **Estilos**: se reutiliza la disposición de Distribución. `public/css/preparacion.css` solo contiene la regla del mensaje de confirmación.

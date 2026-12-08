@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { registrarAuditoria } from './auditoriaService.js';
+import { decidirPermiso, permisosEfectivos } from '../../public/js/shared/permisosCatalogo.js';
 
 export class AuthenticationError extends Error {
   constructor(message = 'Credenciales o sesión no válidas.') {
@@ -165,11 +166,14 @@ export function createAuthService({ pool, config, bcryptImpl = bcrypt, jwtImpl =
     );
     const row = rows[0];
     if (!row) return false;
-    if (row.rol_codigo === 'administrador') return true;
-    if (row.permitido !== null && row.permitido !== undefined) {
-      return Number(row.permitido) === 1;
-    }
-    return row.permiso_rol !== null && row.permiso_rol !== undefined;
+    // Regla única del catálogo central (permisosCatalogo.js): Administrador todo; lectura por rol;
+    // escritura solo con permiso individual de un Operador de confianza.
+    return decidirPermiso({
+      rol: row.rol_codigo,
+      codigo: permissionCode,
+      permisoRol: row.permiso_rol !== null && row.permiso_rol !== undefined,
+      permitido: row.permitido,
+    });
   }
 
   async function getCurrentUser(idUsuario) {
@@ -197,12 +201,8 @@ export function createAuthService({ pool, config, bcryptImpl = bcrypt, jwtImpl =
        ORDER BY pm.codigo`,
       [idUsuario, user.id_rol],
     );
-    const permissions = permissionRows
-      .filter((permission) => user.rol_codigo === 'administrador'
-        || (permission.permitido !== null && permission.permitido !== undefined
-          ? Number(permission.permitido) === 1
-          : permission.permiso_rol !== null && permission.permiso_rol !== undefined))
-      .map((permission) => permission.codigo);
+    // Misma regla que hasPermission: la interfaz recibe exactamente lo que el backend autorizará.
+    const permissions = permisosEfectivos(user.rol_codigo, permissionRows);
 
     return { user: safeUser(user), permissions };
   }

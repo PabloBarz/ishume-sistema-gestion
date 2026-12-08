@@ -15,7 +15,8 @@ const routes = {
     loadModule: () => import('./module_compras/pagos.js'),
   },
   'ordenes/nueva': {
-    title: 'Órdenes de compra', permissions: ['colegios.consultar', 'contratos.consultar', 'proveedores.consultar'],
+    // Pantalla de armado de órdenes: solo para quien puede prepararlas (compras.revisar).
+    title: 'Órdenes de compra', permissions: ['colegios.consultar', 'contratos.consultar', 'proveedores.consultar', 'compras.revisar'],
     view: '/views/contratos.html',
     loadModule: () => import('./module_compras/contratos.js'),
   },
@@ -29,7 +30,7 @@ const routes = {
     loadModule: () => import('./module_compras/recepciones.js'),
   },
   'recepciones/registrar': {
-    title: 'Registrar entrada', permission: 'compras.consultar', view: '/views/recepciones.html',
+    title: 'Registrar entrada', permissions: ['compras.consultar', 'recepciones.registrar'], view: '/views/recepciones.html',
     loadModule: () => import('./module_compras/recepciones.js'),
   },
   'recepciones/entradas': {

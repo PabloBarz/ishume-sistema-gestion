@@ -7,6 +7,7 @@ import {
   createPermissionMiddleware,
 } from '../middleware/authentication.js';
 import { registrarAccesoDenegado } from '../middleware/auditoria.js';
+import { existePermiso } from '../../public/js/shared/permisosCatalogo.js';
 
 let runtime;
 let lastConfigurationError;
@@ -42,6 +43,11 @@ export function optionalAuthentication(req, res, next) {
 }
 
 export function requirePermission(permissionCode) {
+  // Una ruta solo puede exigir permisos del catálogo central: un código inexistente o retirado
+  // detiene el arranque en vez de dejar la ruta inaccesible (o mal protegida) en silencio.
+  if (!existePermiso(permissionCode)) {
+    throw new TypeError(`El permiso ${permissionCode} no existe en el catálogo (public/js/shared/permisosCatalogo.js).`);
+  }
   const checkPermission = createPermissionMiddleware({
     async hasPermission(idUsuario, code) {
       const current = getAuthRuntime();
@@ -51,7 +57,7 @@ export function requirePermission(permissionCode) {
   })(permissionCode);
   // La decisión es la de createPermissionMiddleware, sin cambios. Solo cuando esa decisión fue
   // «403: sin permiso» (no continuó la cadena) se deja constancia en la auditoría, tras responder.
-  return async (req, res, next) => {
+  const middleware = async (req, res, next) => {
     if (!getAuthRuntime()) return res.status(503).json({ error: 'Autenticación no configurada.' });
     let continuo = false;
     await checkPermission(req, res, (...argumentos) => { continuo = true; return next(...argumentos); });
@@ -62,6 +68,9 @@ export function requirePermission(permissionCode) {
       });
     }
   };
+  // Solo lectura: permite inventariar qué permiso exige cada ruta (docs/PERMISOS.md y pruebas).
+  Object.defineProperty(middleware, 'permiso', { value: permissionCode, enumerable: true });
+  return middleware;
 }
 
 export function requireAdministrator(req, res, next) {

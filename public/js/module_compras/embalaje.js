@@ -69,8 +69,8 @@ export function cajaHtml(caja, { idContrato, editable = false } = {}) {
     ${caja.observaciones ? `<p class="embalaje-caja-meta">Observación: ${esc(caja.observaciones)}</p>` : ''}
     ${anulada ? `<p class="embalaje-caja-meta">Caja ${num(caja.numero_caja)} anulada${caja.responsable_anulacion ? ` por ${esc(caja.responsable_anulacion)}` : ''}${caja.fecha_anulacion ? ` el ${esc(fechaHora(caja.fecha_anulacion))}` : ''}. Motivo: ${esc(caja.motivo_anulacion || '—')}</p>`
     : `<div class="embalaje-caja-acciones"><a class="btn-secondary-action" href="${rutaEtiquetasContrato(idContrato, caja.codigo)}"><i class="bi bi-printer" aria-hidden="true"></i> Etiqueta</a>
-      ${editable ? `<button class="btn-secondary-action" type="button" data-editar-caja="${esc(caja.codigo)}" data-requires-permission="compras.confirmar"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</button>
-      <button class="btn-cancel" type="button" data-anular-caja="${esc(caja.codigo)}" data-requires-permission="compras.confirmar"><i class="bi bi-x-circle" aria-hidden="true"></i> Anular</button>` : ''}</div>`}
+      ${editable ? `<button class="btn-secondary-action" type="button" data-editar-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</button>
+      <button class="btn-cancel" type="button" data-anular-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar"><i class="bi bi-x-circle" aria-hidden="true"></i> Anular</button>` : ''}</div>`}
   </article>`;
 }
 
@@ -161,7 +161,7 @@ export async function init() {
       modo: 'despacho', textoVacio: 'Aún no hay cajas nuevas. Agrega una caja por cada caja física que armes o usa «Una caja por modelo pendiente».',
       onChange: () => { payloadNuevas = null; },
     });
-    const puedeEditar = () => hasPermission('compras.confirmar');
+    const puedeEditar = () => hasPermission('embalaje.gestionar');
 
     const cargar = async () => {
       if (!contrato) mostrarCarga('[data-estado-contrato]', '[data-contenido-contrato]', 'Cargando contrato...');
@@ -315,7 +315,7 @@ export async function init() {
         if (resultado === 'conflicto') modal.close();
         guardando = false; guardar.disabled = false;
       });
-      guardar.dataset.requiresPermission = 'compras.confirmar';
+      guardar.dataset.requiresPermission = 'embalaje.gestionar';
       modal.open(`Editar caja ${caja.codigo}`, `${contrato.colegio || ''} · Caja ${caja.numero_caja}`, cuerpo, [cancelar, guardar]);
     }
 
@@ -344,7 +344,7 @@ export async function init() {
         if (resultado === 'conflicto') modal.close();
         guardando = false; anular.disabled = false;
       });
-      anular.dataset.requiresPermission = 'compras.confirmar';
+      anular.dataset.requiresPermission = 'embalaje.gestionar';
       modal.open(`Anular caja ${caja.codigo}`, `${contrato.colegio || ''} · ${contratoSubtitulo(contrato)}`, cuerpo, [cancelar, anular]);
       motivo.focus();
     }

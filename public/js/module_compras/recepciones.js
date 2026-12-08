@@ -1,4 +1,5 @@
 import { http, formatNumber, showToast, setError, clearErrors } from '../utils.js';
+import { hasPermission } from '../auth.js';
 import { receiptEligible } from './workflowRules.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { porcentajeCumplimiento } from '../shared/cumplimientoRecepcion.js';
@@ -50,6 +51,9 @@ export function normalizarIncidenciasUi(incidencias, recibidas) {
 export async function init() {
   const root = document.getElementById('recepcionesModulo');
   if (!root) return;
+  // Sin recepciones.registrar la pantalla es de consulta: no hay pestaña de registro, ni
+  // reposiciones, ni confirmación o cancelación de lotes (el backend también las rechaza).
+  const puedeEscribir = () => hasPermission('recepciones.registrar');
   const get = selector => root.querySelector(selector);
   const [routePath, queryString = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const params = new URLSearchParams(queryString);
@@ -148,6 +152,9 @@ export async function init() {
       let actions='';
       if(activeListTab==='historial') actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="entradas">Ver entradas <span aria-hidden="true">→</span></button>`;
       else if(activeListTab==='incidencias') actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="incidencias">Ver incidencias <span aria-hidden="true">→</span></button>`;
+      else if(!puedeEscribir()) actions=porReponer>0&&!(enabled&&pendienteEntrega>0)
+        ?`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="incidencias">Ver incidencias <span aria-hidden="true">→</span></button>`
+        :`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="entradas">Ver entradas <span aria-hidden="true">→</span></button>`;
       else if(enabled&&pendienteEntrega>0) {
         actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="registrar">Registrar llegada <span aria-hidden="true">→</span></button>`;
         if(porReponer>0) actions+=`<button class="btn-secondary-action" type="button" ${actionAttrs} data-destino="incidencias">Registrar reposición</button>`;
@@ -175,11 +182,12 @@ export async function init() {
     get('[data-total-incidencias]').textContent = formatNumber(total(data.incidencias, 'por_reponer'));
     get('[data-recepciones-contenido]').hidden = false;
     // Sin unidades pendientes (o sin orden habilitada) no se muestra un formulario inactivo: se consulta el historial.
-    const puedeRegistrar = data.lineas.some(line => line.puede_recibir && Number(line.cantidad_pendiente_entrega) > 0);
+    const habilitada = data.lineas.some(line => line.puede_recibir && Number(line.cantidad_pendiente_entrega) > 0);
+    const puedeRegistrar = habilitada && puedeEscribir();
     const todoRecibido = data.lineas.every(line => Number(line.cantidad_pendiente_entrega) === 0);
     get('[data-tab="registrar"]').hidden = !puedeRegistrar;
     const cerrado = get('[data-registro-cerrado]');
-    cerrado.hidden = puedeRegistrar;
+    cerrado.hidden = puedeRegistrar || !puedeEscribir();
     cerrado.textContent = puedeRegistrar ? '' : todoRecibido
       ? 'Esta orden ya recibió todas las unidades solicitadas. Consulta aquí los lotes registrados.'
       : 'Esta orden no está habilitada para registrar recepciones. Consulta aquí los lotes registrados.';
@@ -306,13 +314,13 @@ export async function init() {
   }
   // Distribución física: solo para lotes confirmados; borradores y cancelados no la ofrecen.
   function botonDistribuir(receipt){
-    return puedeDistribuirRecepcion(receipt)?`<a class="btn-primary-action btn-distribuir-lote" href="${rutaDistribuirLote(receipt.id_recepcion)}" data-requires-permission="compras.confirmar"><i class="bi bi-diagram-3" aria-hidden="true"></i> Distribuir unidades</a>`:'';
+    return puedeDistribuirRecepcion(receipt)?`<a class="btn-primary-action btn-distribuir-lote" href="${rutaDistribuirLote(receipt.id_recepcion)}" data-requires-permission="distribucion.registrar"><i class="bi bi-diagram-3" aria-hidden="true"></i> Distribuir unidades</a>`:'';
   }
   function tarjetaRecepcion(receipt){
     const esReposicion=receipt.tipo_lote==='REP',arrived=total(receipt.detalles,'cantidad_recibida'),good=total(receipt.detalles,'cantidad_conforme'),bad=arrived-good;
     const resumen=esReposicion?`<span><strong>${formatNumber(arrived)}</strong> repuestas</span><span><strong>${formatNumber(good)}</strong> conformes</span>`:`<span><strong>${formatNumber(arrived)}</strong> llegaron</span><span><strong>${formatNumber(good)}</strong> conformes</span><span><strong>${formatNumber(bad)}</strong> con incidencias</span>`;
     const cajasResumen=(receipt.cajas||[]).length?`<span><strong>${formatNumber(receipt.cajas.length)}</strong> ${receipt.cajas.length===1?'caja':'cajas'}</span>`:'';
-    const acciones=`<button class="btn-secondary-action" type="button" ${esReposicion?'data-ver-reposicion':'data-ver-entrada'}="${receipt.id_recepcion}">Ver detalle</button>${receipt.estado==='Borrador'?`<button class="btn-primary-action" type="button" data-confirmar-lote="${receipt.id_recepcion}">Confirmar lote</button><button class="btn-cancel" type="button" data-cancelar-lote="${receipt.id_recepcion}">Cancelar borrador</button>`:''}${botonDistribuir(receipt)}`;
+    const acciones=`<button class="btn-secondary-action" type="button" ${esReposicion?'data-ver-reposicion':'data-ver-entrada'}="${receipt.id_recepcion}">Ver detalle</button>${receipt.estado==='Borrador'&&puedeEscribir()?`<button class="btn-primary-action" type="button" data-confirmar-lote="${receipt.id_recepcion}" data-requires-permission="recepciones.registrar">Confirmar lote</button><button class="btn-cancel" type="button" data-cancelar-lote="${receipt.id_recepcion}" data-requires-permission="recepciones.registrar">Cancelar borrador</button>`:''}${botonDistribuir(receipt)}`;
     return `<article class="recepcion-card"><header><div><strong>${esReposicion?'Reposición':'Lote'} · ${esc(receipt.codigo_lote)}</strong><small>${esc(receipt.proveedor)} · Orden ${esc(receipt.codigo_orden)}</small></div><span class="recepcion-card-meta">${esc(fechaHora(receipt.fecha_recepcion))}<span class="badge ${claseEstado(receipt.estado)}">${esc(receipt.estado)}</span></span></header><div class="recepciones-batch-summary">${resumen}${cajasResumen}</div>${receipt.observacion?`<p class="recepcion-nota">${esc(receipt.observacion)}</p>`:''}<div class="recepciones-acciones">${acciones}</div></article>`;
   }
   function renderHistorial(){
@@ -333,7 +341,7 @@ export async function init() {
     get('[data-seccion-pendientes]').hidden = open.length === 0;
     get('[data-seccion-historial-incidencias]').hidden = resueltas.length === 0 && reposiciones.length === 0;
     get('[data-form-reposicion]').hidden = !reposicionAbierta;
-    get('[data-abrir-reposicion]').hidden = open.length === 0 || reposicionAbierta;
+    get('[data-abrir-reposicion]').hidden = open.length === 0 || reposicionAbierta || !puedeEscribir();
     get('[data-incidencias-historial]').innerHTML = resueltas.map(issue => `<article class="recepciones-incidencia-card">
       <div class="recepciones-incidencia-cabecera"><div><strong>${esc(issue.modelo)}</strong><span>${esc(issue.tipo)} · Recepción original ${esc(issue.codigo_lote)}</span></div><span class="badge ${claseEstado(issue.estado)}">${esc(issue.estado)}</span></div>
       <div class="recepciones-incidencia-cifras"><div><span>Afectadas</span><strong>${formatNumber(issue.cantidad_afectada)}</strong></div><div><span>Repuestas</span><strong>${formatNumber(issue.cantidad_repuesta)}</strong></div><div><span>Registrada</span><strong>${esc(fechaCorta(issue.fecha_registro))}</strong></div></div>
@@ -356,7 +364,7 @@ export async function init() {
     const botones = [modal.createButton('Cerrar', 'btn-cancel', () => modal.close())];
     if (puedeDistribuirRecepcion(receipt)) {
       const distribuir = modal.createButton('Distribuir unidades', 'btn-primary-action', () => { modal.close(); location.hash = rutaDistribuirLote(receipt.id_recepcion); });
-      distribuir.dataset.requiresPermission = 'compras.confirmar';
+      distribuir.dataset.requiresPermission = 'distribucion.registrar';
       botones.push(distribuir);
     }
     modal.open(titulo, subtitulo, cuerpoModal(html), botones);
@@ -430,7 +438,7 @@ export async function init() {
   function renderFormularioReposicion() {
     const groups = data.grupos_incidencias.filter(group => group.por_reponer > 0);
     get('[data-form-reposicion]').hidden = !reposicionAbierta;
-    get('[data-abrir-reposicion]').hidden = groups.length === 0 || reposicionAbierta;
+    get('[data-abrir-reposicion]').hidden = groups.length === 0 || reposicionAbierta || !puedeEscribir();
     get('[data-lineas-reposicion]').innerHTML = groups.map(group => `<article class="recepciones-reposicion-modelo" data-repo-modelo="${group.id_modelo}" data-max-reposicion="${group.por_reponer}">
       <div><strong>${esc(group.modelo)}</strong>${group.presentacion ? `<span>${esc(group.presentacion)}</span>` : ''}<small>${formatNumber(group.por_reponer)} pendientes</small></div>
       <input class="recepciones-cantidad-calculada" type="number" min="0" max="${group.por_reponer}" step="1" value="0" data-cantidad-reposicion aria-label="Cantidad de reposición (suma de las cajas)" readonly>
@@ -526,7 +534,7 @@ export async function init() {
     const openOrder = event.target.closest('[data-abrir-orden]');
     if (openOrder) {
       const page = openOrder.dataset.destino ? `recepciones/${openOrder.dataset.destino}`
-        : submodule === 'recepciones' ? (activeListTab === 'historial' ? 'recepciones/entradas' : activeListTab === 'incidencias' ? 'recepciones/incidencias' : 'recepciones/registrar') : submodule;
+        : submodule === 'recepciones' ? (activeListTab === 'historial' ? 'recepciones/entradas' : activeListTab === 'incidencias' ? 'recepciones/incidencias' : puedeEscribir() ? 'recepciones/registrar' : 'recepciones/entradas') : submodule;
       location.hash = `#/${page}?orden=${encodeURIComponent(openOrder.dataset.abrirOrden)}&solicitud=${encodeURIComponent(openOrder.dataset.solicitud)}`;
     }
     if (event.target.closest('[data-volver-lista]')) location.hash = detailHash(submodule, null);

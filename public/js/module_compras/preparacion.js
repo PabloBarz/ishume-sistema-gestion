@@ -251,7 +251,7 @@ export async function init() {
 
       const cancelar = modal.createButton('Cancelar', 'btn-cancel', () => modal.close());
       const revisar = modal.createButton('Revisar avance', 'btn-primary-action', () => revisarAvance());
-      revisar.dataset.requiresPermission = 'compras.confirmar';
+      revisar.dataset.requiresPermission = 'preparacion.registrar';
       const abrirFormulario = () => modal.open('Registrar avance de preparación', c.colegio || contratoSubtitulo(c), cuerpo, [cancelar, revisar]);
 
       async function revisarAvance() {

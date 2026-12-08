@@ -1,5 +1,6 @@
 // Dashboard: resumen de solo lectura con datos reales de /api/dashboard/resumen.
 import { http, formatNumber, showToast } from '../utils.js';
+import { hasPermission } from '../auth.js';
 import { esc, claseEstado } from './ordenesCompraUi.js';
 
 const ZONA = 'America/Lima';
@@ -21,8 +22,9 @@ const numero = valor => formatNumber(Number(valor) || 0) || '0';
 const unidades = valor => `${numero(valor)} ${Number(valor) === 1 ? 'unidad' : 'unidades'}`;
 const tono = estado => claseEstado(estado).replace('badge-', '');
 const vacio = (icono, texto) => `<div class="empty-state dashboard-vacio"><i class="bi ${icono}" aria-hidden="true"></i><p>${esc(texto)}</p></div>`;
+// Sin recepciones.registrar el enlace abre las entradas registradas (consulta) en vez del registro.
 const enlaceRecepcion = item => item?.id_orden && item?.id_solicitud
-  ? `#/recepciones/registrar?orden=${encodeURIComponent(item.id_orden)}&solicitud=${encodeURIComponent(item.id_solicitud)}`
+  ? `#/recepciones/${hasPermission('recepciones.registrar') ? 'registrar' : 'entradas'}?orden=${encodeURIComponent(item.id_orden)}&solicitud=${encodeURIComponent(item.id_solicitud)}`
   : '#/recepciones';
 const metrica = (etiqueta, valor, nota = '') => `<div><dt>${esc(etiqueta)}</dt><dd>${numero(valor)}</dd>${nota ? `<p>${esc(nota)}</p>` : ''}</div>`;
 

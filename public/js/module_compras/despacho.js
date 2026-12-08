@@ -1,4 +1,5 @@
 import { http, formatNumber, showToast, setError, clearErrors } from '../utils.js';
+import { hasPermission } from '../auth.js';
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { esc } from './ordenesCompraUi.js';
 import { ESTADOS_DESPACHO, rutaDespachoContrato } from '../shared/despachoCalculos.js';
@@ -220,7 +221,8 @@ export async function init() {
 
       // Con el despacho registrado, los requisitos ya no aplican: se muestra el registro inmutable.
       get('[data-panel-requisitos]').hidden = Boolean(registrado);
-      get('[data-panel-confirmar]').hidden = Boolean(registrado);
+      // Sin despacho.confirmar no se muestra el panel (ni la observación editable): solo se consulta.
+      get('[data-panel-confirmar]').hidden = Boolean(registrado) || !hasPermission('despacho.confirmar');
       get('[data-panel-registro]').hidden = !registrado;
       boton.disabled = !c.disponible_para_despacho;
       observacion.disabled = !c.disponible_para_despacho;

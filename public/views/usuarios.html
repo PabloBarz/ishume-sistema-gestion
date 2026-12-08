@@ -2,7 +2,7 @@
   <div class="page-header users-page-header">
     <div>
       <h1 class="page-title" id="usersTitle">Administración de usuarios</h1>
-      <p class="page-subtitle">Crea cuentas individuales y configura sus permisos de acceso.</p>
+      <p class="page-subtitle">Toda cuenta nueva empieza como Consulta (solo lectura). Las acciones de un Operador de confianza se habilitan desde «Permisos».</p>
     </div>
     <button class="btn-primary-action" id="userCreateButton" type="button">
       <i class="bi bi-person-plus" aria-hidden="true"></i> Crear usuario
@@ -37,7 +37,7 @@
   <div class="modal-overlay users-modal" id="userEditorModal" aria-hidden="true" hidden>
     <section class="modal-panel users-modal-panel" role="dialog" aria-modal="true" aria-labelledby="userEditorTitle">
       <header class="modal-header-custom">
-        <div><h2 class="modal-title-custom" id="userEditorTitle">Crear usuario</h2><p class="modal-subtitle">Datos personales, acceso y permisos.</p></div>
+        <div><h2 class="modal-title-custom" id="userEditorTitle">Crear usuario</h2><p class="modal-subtitle" id="userEditorSubtitle">Datos personales y de acceso.</p></div>
         <button class="btn-modal-close" id="userEditorClose" type="button" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
       </header>
       <form id="userEditorForm" class="form-stack users-editor-form" novalidate>
@@ -57,7 +57,8 @@
           <h3 id="userAccessTitle" class="panel-title">Datos de acceso</h3>
           <div class="users-form-grid">
             <label class="form-label-custom">Nombre de usuario<input class="input-custom" id="userUsername" name="username" type="text" maxlength="60" autocomplete="username" required aria-describedby="err-userUsername"><span class="field-error" id="err-userUsername" role="alert" hidden></span></label>
-            <label class="form-label-custom">Rol base<select class="input-custom" id="userRoleSelect" name="id_rol" required aria-describedby="err-userRole"></select><span class="field-error" id="err-userRole" role="alert" hidden></span></label>
+            <label class="form-label-custom" for="userRoleSelect">Rol<select class="input-custom" id="userRoleSelect" name="id_rol" required aria-describedby="err-userRoleSelect userRoleHint"></select><span class="field-error" id="err-userRoleSelect" role="alert" hidden></span></label>
+            <p class="users-hint" id="userRoleHint" aria-live="polite"></p>
           </div>
           <div class="users-password-create" id="userCreatePasswordFields">
             <label class="form-label-custom">Contraseña inicial<input class="input-custom" id="userPassword" name="password" type="password" minlength="12" autocomplete="new-password" required aria-describedby="err-userPassword"><span class="field-error" id="err-userPassword" role="alert" hidden></span></label>
@@ -66,17 +67,29 @@
           </div>
         </section>
 
-        <section class="users-permission-editor" aria-labelledby="userPermissionsTitle">
-          <div class="users-permission-header">
-            <div><h3 id="userPermissionsTitle">Permisos individuales</h3><p>Elige heredar del rol o guardar una excepción para esta cuenta.</p></div>
-            <span class="users-permission-legend">Heredado · Excepción</span>
-          </div>
-          <div id="userPermissionsList" class="users-permission-list"></div>
-        </section>
         <p class="field-error" id="userEditorMessage" role="alert" hidden></p>
         <footer class="modal-footer-custom">
           <button class="btn-cancel" id="userEditorCancel" type="button">Cancelar</button>
           <button class="btn-primary-action" id="userEditorSave" type="submit">Crear usuario</button>
+        </footer>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-overlay users-modal" id="userPermissionsModal" aria-hidden="true" hidden>
+    <section class="modal-panel users-modal-panel" role="dialog" aria-modal="true" aria-labelledby="userPermissionsTitle">
+      <header class="modal-header-custom">
+        <div><h2 class="modal-title-custom" id="userPermissionsTitle">Permisos</h2><p class="modal-subtitle" id="userPermissionsRole"></p></div>
+        <button class="btn-modal-close" id="userPermissionsClose" type="button" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+      </header>
+      <form id="userPermissionsForm" class="form-stack users-editor-form" novalidate>
+        <p class="users-permission-notice" id="userPermissionsNotice"></p>
+        <p class="users-permission-summary" id="userPermissionsSummary" aria-live="polite"></p>
+        <div id="userPermissionsPanel" class="users-permission-list"></div>
+        <p class="field-error" id="userPermissionsMessage" role="alert" hidden></p>
+        <footer class="modal-footer-custom">
+          <button class="btn-cancel" id="userPermissionsCancel" type="button">Cerrar</button>
+          <button class="btn-primary-action" id="userPermissionsSave" type="submit" data-requires-permission="usuarios.gestionar_permisos">Guardar permisos</button>
         </footer>
       </form>
     </section>

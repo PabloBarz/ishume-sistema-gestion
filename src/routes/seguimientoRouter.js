@@ -5,13 +5,13 @@ import { csrfProtection } from '../middleware/authentication.js';
 import { auditar } from '../middleware/auditoria.js';
 import { recibirEvidencias } from '../middleware/evidenciasUpload.js';
 
-// Consulta con compras.consultar; registrar acontecimientos con compras.confirmar (mismos permisos que Despacho).
+// Consulta con compras.consultar; registrar acontecimientos con seguimiento.registrar (permiso propio del módulo).
 // La subida multipart se procesa solo después de validar origen, sesión y permiso.
 const router = Router();
 const consultar = [requireAuthentication, requirePermission('compras.consultar')];
 router.get('/contratos', ...consultar, seguimientoController.listarContratos);
 router.get('/contratos/:contratoId', ...consultar, seguimientoController.obtenerContrato);
-router.post('/contratos/:contratoId/eventos', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'),
+router.post('/contratos/:contratoId/eventos', csrfProtection, requireAuthentication, requirePermission('seguimiento.registrar'),
   recibirEvidencias,
   auditar({ modulo: 'seguimiento', accion: 'registrar_evento', entidad: 'contrato', idEntidad: req => req.params.contratoId }),
   seguimientoController.registrar);

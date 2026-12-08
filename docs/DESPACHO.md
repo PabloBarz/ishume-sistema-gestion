@@ -7,7 +7,7 @@ Registra el **despacho único y completo** de cada contrato preparado. Va despu�
 | Decisión | Implementación |
 |---|---|
 | Flujo en un solo paso | El despacho se inserta directamente como `Confirmado`. No se crean despachos `Pendiente` ni `Cancelado`, y no existe ninguna ruta para cancelarlo. |
-| Permisos | Consultar: `compras.consultar`. Confirmar: `compras.confirmar`, con protección CSRF por origen. No se crearon permisos nuevos. |
+| Permisos | Consultar: `compras.consultar`. Confirmar: `despacho.confirmar` (permiso propio del módulo), con protección CSRF por origen. Ver `docs/PERMISOS.md`. |
 | Protección en Distribución | `registrarAsignaciones` rechaza con 409 las asignaciones hacia contratos con un despacho `Pendiente` o `Confirmado`. |
 | Protección en Compras | La compra masiva rechaza con 409 los contratos ya despachados, tanto al revisar como dentro de la transacción de confirmación. |
 | Código | `DES-` + `id_contrato` con seis dígitos, por ejemplo `DES-000045` (`codigoDespacho`). Es único porque `despachos.id_contrato` es `UNIQUE`. |
@@ -38,7 +38,7 @@ Registra el **despacho único y completo** de cada contrato preparado. Va despu�
 |---|---|---|
 | GET | `/contratos` (opcional `?estado=`) | `compras.consultar` |
 | GET | `/contratos/:contratoId` | `compras.consultar` |
-| POST | `/contratos/:contratoId/confirmar` | `compras.confirmar` + protección CSRF por origen |
+| POST | `/contratos/:contratoId/confirmar` | `despacho.confirmar` + protección CSRF por origen |
 
 Las respuestas siguen el formato `{ success, data }` o `{ success:false, message }`, con `Cache-Control: no-store`.
 
@@ -117,7 +117,7 @@ Ante `ER_LOCK_DEADLOCK` o `ER_LOCK_WAIT_TIMEOUT`, responde 409 («Otra operació
   - Resumen y nota.
   - «Requisitos para despachar»: distribución, compras, preparación, sin despacho y stock, cada uno como «Cumplido» o «Pendiente». El panel tiene un enlace «Ver en Preparación».
   - Tabla de modelos: requerido, extra, a despachar y saldo en el Kardex.
-  - Panel «Confirmar despacho», con observación opcional y el botón con `data-requires-permission="compras.confirmar"`.
+  - Panel «Confirmar despacho», con observación opcional; el panel completo (observación incluida) lleva `data-requires-permission="despacho.confirmar"` y no se muestra sin ese permiso.
 - **Confirmación**:
   - Usa `modal.confirm()` del modal compartido, sin diálogos nativos.
   - Muestra cada modelo, el total con extras, la cantidad de salidas de Kardex y la advertencia de que no se puede deshacer.

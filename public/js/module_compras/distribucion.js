@@ -241,7 +241,7 @@ export async function init() {
         lotes.map(l => `<tr><td><span class="cell-primary">${esc(l.codigo_lote)}</span><span class="cell-secondary">${l.tipo_lote === 'REP' ? 'Reposición' : 'Recepción'} · ${esc(fechaHora(l.fecha_recepcion))}</span></td>
           <td>${esc(l.modelo)}</td><td class="num">${num(l.cantidad_conforme)}</td><td class="num">${num(l.cantidad_distribuida)}</td>
           <td class="num"><strong>${num(l.cantidad_disponible)}</strong></td><td>${badge(l.estado.texto, l.estado.clase)}</td>
-          <td class="distribucion-accion">${l.estado.distribuible ? `<button class="btn-primary-action" type="button" data-distribuir="${l.id_recepcion}" data-detalle="${l.id_recepcion_detalle}" data-requires-permission="compras.confirmar">Distribuir unidades</button>` : ''}</td></tr>`).join(''), 'distribucion-tabla-apilable') : '';
+          <td class="distribucion-accion">${l.estado.distribuible ? `<button class="btn-primary-action" type="button" data-distribuir="${l.id_recepcion}" data-detalle="${l.id_recepcion_detalle}" data-requires-permission="distribucion.registrar">Distribuir unidades</button>` : ''}</td></tr>`).join(''), 'distribucion-tabla-apilable') : '';
       etiquetar(get('[data-tabla-lotes]'));
 
       // Plan por contrato: sección secundaria, plegada.
@@ -355,7 +355,7 @@ export async function init() {
 
     const cancelar = modal.createButton('Cancelar', 'btn-cancel', () => modal.close());
     const revisar = modal.createButton('Revisar distribución', 'btn-primary-action', () => revisarDistribucion());
-    revisar.dataset.requiresPermission = 'compras.confirmar';
+    revisar.dataset.requiresPermission = 'distribucion.registrar';
     const titulo = 'Distribuir unidades';
     const subtitulo = unModelo ? `${lote.codigo_lote} · ${unModelo.modelo}` : lote.codigo_lote;
     const abrirFormulario = () => modal.open(titulo, subtitulo, cuerpo, [cancelar, revisar]);

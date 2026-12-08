@@ -4,12 +4,12 @@ import { requireAuthentication, requirePermission } from '../services/authRuntim
 import { csrfProtection } from '../middleware/authentication.js';
 import { auditar } from '../middleware/auditoria.js';
 
-// Consulta con compras.consultar; confirmar el despacho con compras.confirmar (mismos permisos que Preparación).
+// Consulta con compras.consultar; confirmar el despacho con despacho.confirmar (permiso propio del módulo).
 const router = Router();
 const consultar = [requireAuthentication, requirePermission('compras.consultar')];
 router.get('/contratos', ...consultar, despachoController.listarContratos);
 router.get('/contratos/:contratoId', ...consultar, despachoController.obtenerContrato);
-router.post('/contratos/:contratoId/confirmar', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'),
+router.post('/contratos/:contratoId/confirmar', csrfProtection, requireAuthentication, requirePermission('despacho.confirmar'),
   auditar({ modulo: 'despacho', accion: 'confirmar_despacho', entidad: 'contrato', idEntidad: req => req.params.contratoId }),
   despachoController.confirmar);
 

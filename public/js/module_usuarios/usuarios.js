@@ -4,19 +4,8 @@ import { clearErrors, closeOverlay, formatDate, http, openOverlay, setError, sho
 import { createInventoryModal } from '../components/inventoryModal.js';
 import { createPagination } from '../components/dataTable.js';
 
-const MODULE_NAMES = {
-  dashboard: 'Panel', inventario: 'Inventario', categorias: 'Categorías', disenios: 'Diseños',
-  modelos: 'Modelos', proveedores: 'Proveedores', compras: 'Compras', colegios: 'Colegios',
-  contratos: 'Contratos', pagos: 'Pagos',
-  usuarios: 'Usuarios', roles: 'Roles', permisos: 'Permisos', auditoria: 'Auditoría',
-};
-const ACTION_NAMES = {
-  consultar: 'Consultar', registrar: 'Registrar', editar: 'Editar', eliminar: 'Eliminar',
-  cambiar_estado: 'Cambiar estado', revisar: 'Revisar', confirmar: 'Confirmar',
-  registrar_documento: 'Registrar documento', registrar_abono: 'Registrar abono',
-  corregir_abono: 'Corregir abono', desactivar: 'Desactivar', gestionar_permisos: 'Gestionar permisos',
-  gestionar: 'Gestionar',
-};
+// Etiquetas, módulos y reglas de los permisos llegan del backend (/api/usuarios/catalogos), que
+// los toma del catálogo central public/js/shared/permisosCatalogo.js: aquí no hay otra lista.
 
 export async function init() {
   const root = document.getElementById('usersAdmin');
@@ -29,8 +18,15 @@ export async function init() {
   const passwordForm = document.getElementById('userPasswordForm');
   const editorMessage = document.getElementById('userEditorMessage');
   const passwordMessage = document.getElementById('userPasswordMessage');
-  const permissionList = document.getElementById('userPermissionsList');
   const roleSelect = document.getElementById('userRoleSelect');
+  const roleHint = document.getElementById('userRoleHint');
+  const permissionsModal = document.getElementById('userPermissionsModal');
+  const permissionsForm = document.getElementById('userPermissionsForm');
+  const permissionsPanel = document.getElementById('userPermissionsPanel');
+  const permissionsSummary = document.getElementById('userPermissionsSummary');
+  const permissionsNotice = document.getElementById('userPermissionsNotice');
+  const permissionsMessage = document.getElementById('userPermissionsMessage');
+  const permissionsSave = document.getElementById('userPermissionsSave');
   const listBody = document.getElementById('usersTableBody');
   const listStatus = document.getElementById('usersTableStatus');
   let usersShown = [];
@@ -48,8 +44,11 @@ export async function init() {
   const passwordSave = document.getElementById('userPasswordSave');
 
   let catalogs;
-  let permissionDraft = new Map();
   let editingUser = null;
+  let permissionsUser = null;
+  let permissionsDetails = null;
+  let permissionDraft = new Set();
+  let permissionsSaving = false;
   let passwordUser = null;
   let searchTimer;
   let loading = false;
@@ -143,8 +142,17 @@ export async function init() {
     return catalogs?.roles.find((role) => role.id_rol === Number(id));
   }
 
-  function inheritedPermissions(roleId) {
-    return new Set(roleFor(roleId)?.permisos || []);
+  const moduleName = (code) => catalogs?.modulos.find((module) => module.codigo === code)?.nombre || code;
+
+  function roleDescription(role) {
+    if (!role) return '';
+    return role.permisosIndividuales
+      ? `${role.nombre}: puede consultar y buscar; empieza sin acciones de escritura. Habilítalas después desde «Permisos».`
+      : `${role.nombre}: solo puede consultar, buscar y filtrar. No registra, edita ni confirma nada.`;
+  }
+
+  function updateRoleHint() {
+    roleHint.textContent = roleDescription(roleFor(roleSelect.value));
   }
 
   function fillFilters() {
@@ -157,91 +165,146 @@ export async function init() {
     for (const role of catalogs.roles) {
       const option = document.createElement('option');
       option.value = String(role.id_rol);
-      option.textContent = role.nombre;
+      option.textContent = role.predeterminado ? `${role.nombre} (predeterminado)` : role.nombre;
       roleSelect.append(option);
     }
   }
 
-  function renderPermissionEditor() {
-    permissionList.replaceChildren();
-    const roleId = Number(roleSelect.value);
-    const inherited = inheritedPermissions(roleId);
-    const groups = new Map();
-    for (const permission of catalogs.permisos) {
-      if (!groups.has(permission.modulo)) groups.set(permission.modulo, []);
-      groups.get(permission.modulo).push(permission);
-    }
+  // ── Panel de permisos ────────────────────────────────────────────────────────────────────────
+  // Lectura: la da el rol (no se edita por usuario). Acciones: casillas solo para un Operador de
+  // confianza y solo las asignables. Los permisos de administración (usuarios, auditoría) solo se
+  // muestran en cuentas Administrador.
+  const canEdit = () => Boolean(permissionsDetails?.permisosIndividuales);
 
-    for (const [moduleCode, permissions] of groups) {
+  function isEnabled(permission) {
+    if (permission.asignable && canEdit()) return permissionDraft.has(permission.codigo);
+    return permission.efectivo;
+  }
+
+  function stateBadge(enabled, text) {
+    const badge = document.createElement('span');
+    badge.className = `users-permission-state ${enabled ? 'is-on' : 'is-off'}`;
+    badge.textContent = text ?? (enabled ? 'Permitido' : 'No permitido');
+    return badge;
+  }
+
+  function permissionRow(permission) {
+    const row = document.createElement('div');
+    row.className = 'users-permission-row';
+    const info = document.createElement('div');
+    const title = document.createElement('span');
+    title.className = 'users-permission-title';
+    title.textContent = permission.etiqueta;
+    const description = document.createElement('span');
+    description.className = 'users-permission-result';
+    description.textContent = permission.descripcion;
+    info.append(title, description);
+    let control;
+    if (permission.tipo === 'escritura' && permission.asignable && canEdit()) {
+      control = document.createElement('label');
+      control.className = 'users-permission-toggle';
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.dataset.permissionCode = permission.codigo;
+      checkbox.checked = permissionDraft.has(permission.codigo);
+      checkbox.disabled = permissionsSaving;
+      checkbox.setAttribute('aria-label', `Habilitar: ${permission.etiqueta}`);
+      control.append(checkbox, document.createTextNode(' Habilitado'));
+    } else {
+      const origin = permission.origen === 'rol' ? 'Por rol' : permission.origen === 'administrador' ? 'Administrador' : null;
+      control = stateBadge(isEnabled(permission), permission.efectivo && origin ? `Permitido · ${origin}` : undefined);
+    }
+    row.append(info, control);
+    return row;
+  }
+
+  function renderPermissionsPanel() {
+    permissionsPanel.replaceChildren();
+    const administrator = permissionsDetails.user.rol_codigo === 'administrador';
+    const visible = permissionsDetails.permisos.filter((permission) => administrator || !permission.soloAdministrador);
+    for (const module of catalogs.modulos) {
+      const permissions = visible.filter((permission) => permission.modulo === module.codigo);
+      if (!permissions.length) continue;
       const group = document.createElement('section');
       group.className = 'users-permission-module';
+      group.dataset.permissionModule = module.codigo;
       const heading = document.createElement('h4');
-      heading.textContent = MODULE_NAMES[moduleCode] || moduleCode.replaceAll('_', ' ').replace(/^\w/, (value) => value.toUpperCase());
+      heading.textContent = moduleName(module.codigo);
       group.append(heading);
-
-      for (const permission of permissions) {
-        const row = document.createElement('div');
-        row.className = 'users-permission-row';
-        const info = document.createElement('div');
-        const label = document.createElement('span');
-        label.className = 'users-permission-title';
-        label.textContent = ACTION_NAMES[permission.accion]
-          || permission.accion.replaceAll('_', ' ').replace(/^\w/, (value) => value.toUpperCase());
-        const code = document.createElement('span');
-        code.className = 'users-permission-code';
-        code.textContent = permission.codigo;
-        const result = document.createElement('span');
-        result.className = 'users-permission-result';
-        result.dataset.permissionResult = String(permission.id_permiso);
-        info.append(label, code, result);
-
-        const select = document.createElement('select');
-        select.className = 'input-custom';
-        select.dataset.permissionSelect = String(permission.id_permiso);
-        select.setAttribute('aria-label', `Acceso para ${permission.codigo}`);
-        for (const [value, text] of [['inherit', 'Heredar del rol'], ['1', 'Permitir (excepción)'], ['0', 'Denegar (excepción)']]) {
-          const option = document.createElement('option');
-          option.value = value;
-          option.textContent = text;
-          select.append(option);
-        }
-
-        const updateResult = () => {
-          const isInherited = inherited.has(Number(permission.id_permiso));
-          const exception = permissionDraft.get(Number(permission.id_permiso));
-          const effective = exception === undefined ? isInherited : exception === 1;
-          result.textContent = exception === undefined
-            ? `Heredado del rol: ${effective ? 'Permitido' : 'Denegado'}`
-            : `Excepción individual: ${effective ? 'Permitido' : 'Denegado'}`;
-          result.classList.toggle('is-custom', exception !== undefined);
-          select.value = exception === undefined ? 'inherit' : String(exception);
-        };
-
-        select.addEventListener('change', () => {
-          const id = Number(permission.id_permiso);
-          const selected = select.value === 'inherit' ? undefined : Number(select.value);
-          const base = inherited.has(id) ? 1 : 0;
-          if (selected === undefined || selected === base) permissionDraft.delete(id);
-          else permissionDraft.set(id, selected);
-          updateResult();
-        });
-        updateResult();
-        row.append(info, select);
-        group.append(row);
+      for (const [type, label] of [['lectura', 'Consulta'], ['escritura', 'Acciones']]) {
+        const items = permissions.filter((permission) => permission.tipo === type);
+        if (!items.length) continue;
+        const subheading = document.createElement('p');
+        subheading.className = 'users-permission-kind';
+        subheading.textContent = label;
+        group.append(subheading, ...items.map(permissionRow));
       }
-      permissionList.append(group);
+      permissionsPanel.append(group);
+    }
+    renderPermissionsSummary();
+  }
+
+  function renderPermissionsSummary() {
+    const administrator = permissionsDetails.user.rol_codigo === 'administrador';
+    if (administrator) {
+      permissionsSummary.textContent = 'Acceso completo a todos los módulos, incluida la administración de usuarios y la auditoría.';
+      return;
+    }
+    const actions = permissionsDetails.permisos.filter((permission) => permission.tipo === 'escritura' && isEnabled(permission));
+    const reads = permissionsDetails.permisos.filter((permission) => permission.tipo === 'lectura' && permission.efectivo).length;
+    permissionsSummary.textContent = actions.length
+      ? `Puede consultar ${reads} secciones y realizar ${actions.length === 1 ? 'esta acción' : `estas ${actions.length} acciones`}: ${actions.map((permission) => permission.etiqueta).join(', ')}.`
+      : `Puede consultar ${reads} secciones. No puede registrar, editar ni confirmar nada.`;
+  }
+
+  async function openPermissions(user) {
+    try {
+      const details = await http(`/api/usuarios/${user.id_usuario}`);
+      permissionsUser = details.user;
+      permissionsDetails = details;
+      permissionDraft = new Set(details.permisos
+        .filter((permission) => permission.asignable && permission.efectivo)
+        .map((permission) => permission.codigo));
+      permissionsSaving = false;
+      permissionsMessage.hidden = true;
+      document.getElementById('userPermissionsTitle').textContent = `Permisos · ${details.user.username}`;
+      document.getElementById('userPermissionsRole').textContent = `Rol: ${details.user.rol_nombre}`;
+      const administrator = details.user.rol_codigo === 'administrador';
+      const self = details.user.id_usuario === appState.auth.user?.id_usuario;
+      permissionsNotice.textContent = administrator
+        ? 'El Administrador tiene todos los permisos y no admite configuración individual.'
+        : details.permisosIndividuales
+          ? (self ? 'No puedes cambiar tus propios permisos.'
+            : 'La consulta la da el rol. Marca solo las acciones que esta persona debe realizar; lo que no marques queda retirado.')
+          : 'El rol Consulta es de solo lectura. Para habilitar acciones, edita el usuario y cambia su rol a Operador de confianza.';
+      permissionsSave.hidden = administrator || !details.permisosIndividuales || self;
+      renderPermissionsPanel();
+      openModal(permissionsModal);
+    } catch (error) {
+      showToast(error.message || 'No se pudieron cargar los permisos del usuario.', 'error');
     }
   }
 
-  function normalizeDraftForRole() {
-    const inherited = inheritedPermissions(roleSelect.value);
-    for (const [id, value] of permissionDraft) {
-      if (value === (inherited.has(id) ? 1 : 0)) permissionDraft.delete(id);
+  async function savePermissions(event) {
+    event.preventDefault();
+    if (!canEdit() || permissionsSaving) return;
+    permissionsSaving = true;
+    permissionsSave.disabled = true;
+    permissionsSave.textContent = 'Guardando…';
+    permissionsMessage.hidden = true;
+    permissionsPanel.querySelectorAll('[data-permission-code]').forEach((input) => { input.disabled = true; });
+    try {
+      const result = await http(`/api/usuarios/${permissionsUser.id_usuario}/permisos`, 'PUT', { permisos: [...permissionDraft].sort() });
+      closeModal(permissionsModal);
+      showToast(result?.sin_cambios ? 'No había cambios que guardar.' : 'Permisos actualizados.', 'success');
+    } catch (error) {
+      showMessage(permissionsMessage, error.message || 'No se pudieron guardar los permisos.');
+    } finally {
+      permissionsSaving = false;
+      permissionsSave.disabled = false;
+      permissionsSave.textContent = 'Guardar permisos';
+      permissionsPanel.querySelectorAll('[data-permission-code]').forEach((input) => { input.disabled = false; });
     }
-  }
-
-  function permissionExceptions() {
-    return [...permissionDraft].map(([id_permiso, permitido]) => ({ id_permiso, permitido }));
   }
 
   function createAction(label, action, user, { icon, className, disabled = false } = {}) {
@@ -309,6 +372,9 @@ export async function init() {
           icon: 'bi bi-pencil-square', className: 'btn-action-edit',
         }));
       }
+      actionWrap.append(createAction('Permisos', 'permissions', user, {
+        icon: 'bi bi-shield-lock', className: 'btn-action-view',
+      }));
       actionWrap.append(createAction('Cambiar contraseña', 'password', user, {
         icon: 'bi bi-key-fill', className: 'btn-action-view',
       }));
@@ -348,7 +414,6 @@ export async function init() {
 
   function fillForm(user = null, details = null) {
     editingUser = user;
-    permissionDraft = new Map();
     editorForm.reset();
     clearFormValidation(editorForm);
     editorMessage.hidden = true;
@@ -357,6 +422,9 @@ export async function init() {
     editorForm.elements.confirmacion.required = !user;
     document.getElementById('userEditorTitle').textContent = user ? 'Editar usuario' : 'Crear usuario';
     editorSave.textContent = user ? 'Guardar cambios' : 'Crear usuario';
+    document.getElementById('userEditorSubtitle').textContent = user
+      ? 'Datos personales y de acceso. Si cambias el rol, se retiran sus permisos individuales.'
+      : 'La cuenta se crea como Consulta (solo lectura) salvo que elijas Operador de confianza.';
 
     if (user) {
       for (const field of ['nombres', 'apellidos', 'tipo_documento', 'numero_documento', 'telefono', 'correo', 'username']) {
@@ -367,14 +435,11 @@ export async function init() {
         editorForm.elements.tipo_documento.value = legacyType.includes('extranj') ? 'CE' : '';
       }
       roleSelect.value = String(user.id_rol);
-      details.permisos.forEach((permission) => {
-        if (permission.excepcion !== null) permissionDraft.set(permission.id_permiso, permission.excepcion);
-      });
-      normalizeDraftForRole();
     } else {
-      roleSelect.value = String(catalogs.roles[0]?.id_rol ?? '');
+      const predeterminado = catalogs.roles.find((role) => role.predeterminado) ?? catalogs.roles[0];
+      roleSelect.value = String(predeterminado?.id_rol ?? '');
     }
-    renderPermissionEditor();
+    updateRoleHint();
   }
 
   async function openEditor(userId = null) {
@@ -389,7 +454,7 @@ export async function init() {
         showToast('La cuenta Administrador está protegida.', 'warning');
         return;
       }
-      fillForm(details.user, details);
+      fillForm(details.user);
       openModal(editor);
     } catch (error) {
       showToast(error.message || 'No se pudieron cargar los datos del usuario.', 'error');
@@ -402,11 +467,10 @@ export async function init() {
     const formData = new FormData(editorForm);
     const body = Object.fromEntries(formData.entries());
     body.id_rol = Number(body.id_rol);
-    body.permisos = permissionExceptions();
-    if (editingUser) {
-      delete body.password;
-      delete body.confirmacion;
-    }
+    if (editingUser && editingUser.id_rol !== body.id_rol
+      && !window.confirm(`Al cambiar el rol de ${editingUser.username} se retirarán sus permisos individuales. ¿Continuar?`)) return;
+    delete body.confirmacion;
+    if (editingUser) delete body.password;
 
     editorSave.disabled = true;
     editorSave.textContent = 'Guardando…';
@@ -517,6 +581,7 @@ export async function init() {
     if (button.dataset.userAction === 'edit') await openEditor(user.id_usuario);
     else if (button.dataset.userAction === 'status') await changeStatus(user);
     else if (button.dataset.userAction === 'password') openPasswordEditor(user);
+    else if (button.dataset.userAction === 'permissions') await openPermissions(user);
   });
 
   document.getElementById('userCreateButton').addEventListener('click', () => void openEditor());
@@ -524,6 +589,17 @@ export async function init() {
   document.getElementById('userEditorCancel').addEventListener('click', () => closeModal(editor));
   document.getElementById('userPasswordClose').addEventListener('click', () => closeModal(passwordModal));
   document.getElementById('userPasswordCancel').addEventListener('click', () => closeModal(passwordModal));
+  document.getElementById('userPermissionsClose').addEventListener('click', () => closeModal(permissionsModal));
+  document.getElementById('userPermissionsCancel').addEventListener('click', () => closeModal(permissionsModal));
+  permissionsModal.addEventListener('click', (event) => { if (event.target === permissionsModal) closeModal(permissionsModal); });
+  permissionsForm.addEventListener('submit', savePermissions);
+  permissionsPanel.addEventListener('change', (event) => {
+    const checkbox = event.target.closest('[data-permission-code]');
+    if (!checkbox || !canEdit()) return;
+    if (checkbox.checked) permissionDraft.add(checkbox.dataset.permissionCode);
+    else permissionDraft.delete(checkbox.dataset.permissionCode);
+    renderPermissionsSummary();
+  });
   editor.addEventListener('click', (event) => { if (event.target === editor) closeModal(editor); });
   passwordModal.addEventListener('click', (event) => { if (event.target === passwordModal) closeModal(passwordModal); });
   editorForm.addEventListener('submit', saveUser);
@@ -543,10 +619,7 @@ export async function init() {
       ? 'El DNI debe tener exactamente 8 dígitos.'
       : 'El carné de extranjería debe tener 9 dígitos.');
   });
-  roleSelect.addEventListener('change', () => {
-    normalizeDraftForRole();
-    renderPermissionEditor();
-  });
+  roleSelect.addEventListener('change', updateRoleHint);
   roleFilter.addEventListener('change', () => void loadUsers());
   statusFilter.addEventListener('change', () => void loadUsers());
   search.addEventListener('input', () => {

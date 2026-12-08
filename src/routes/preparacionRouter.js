@@ -4,12 +4,12 @@ import { requireAuthentication, requirePermission } from '../services/authRuntim
 import { csrfProtection } from '../middleware/authentication.js';
 import { auditar } from '../middleware/auditoria.js';
 
-// Consulta con compras.consultar; registrar avances de preparación con compras.confirmar (mismo permiso que Distribución).
+// Consulta con compras.consultar; registrar avances de preparación con preparacion.registrar (permiso propio del módulo).
 const router = Router();
 const consultar = [requireAuthentication, requirePermission('compras.consultar')];
 router.get('/contratos', ...consultar, preparacionController.listarContratos);
 router.get('/contratos/:contratoId', ...consultar, preparacionController.obtenerContrato);
-router.post('/contratos/:contratoId/avances', csrfProtection, requireAuthentication, requirePermission('compras.confirmar'),
+router.post('/contratos/:contratoId/avances', csrfProtection, requireAuthentication, requirePermission('preparacion.registrar'),
   auditar({ modulo: 'preparacion', accion: 'registrar_avance', entidad: 'contrato', idEntidad: req => req.params.contratoId }),
   preparacionController.registrarAvance);
 

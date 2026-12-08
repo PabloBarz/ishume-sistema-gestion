@@ -5,11 +5,11 @@ import { csrfProtection } from '../middleware/authentication.js';
 import { auditar } from '../middleware/auditoria.js';
 
 // Embalaje (cajas de despacho CD-): consulta con compras.consultar; crear, editar y anular cajas con
-// compras.confirmar, los mismos permisos de Preparación y Despacho. No se crean permisos nuevos.
+// embalaje.gestionar (permiso propio del módulo: no autoriza Preparación ni Despacho).
 export function createEmbalajeRouter(controller = embalajeController) {
   const router = Router();
   const consultar = [requireAuthentication, requirePermission('compras.consultar')];
-  const confirmar = [csrfProtection, requireAuthentication, requirePermission('compras.confirmar')];
+  const confirmar = [csrfProtection, requireAuthentication, requirePermission('embalaje.gestionar')];
   router.get('/contratos', ...consultar, controller.listarContratos);
   router.get('/contratos/:contratoId', ...consultar, controller.obtenerContrato);
   // Auditoría en la transacción de cada operación (crear, editar y anular cajas).
