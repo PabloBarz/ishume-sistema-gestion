@@ -103,20 +103,12 @@ export async function init() {
   function abrirModal(id){const modal=el(id);modal.hidden=false;openOverlay(id);}
   function cerrarModal(id){closeOverlay(id);el(id).hidden=true;}
   // Validación visual con los helpers compartidos de utils.js (borde rojo y mensaje bajo el campo).
+  // Campos de fecha nativos (type="date"): el valor es AAAA-MM-DD o vacío. Una fecha escrita a medias
+  // deja el valor vacío con validity.badInput: se pasa como texto inválido para conservar su mensaje.
+  const fechaCampo=id=>el(id).validity?.badInput?'invalida':el(id).value;
   const valoresCotizacion=()=>({archivo:el('cotizacionArchivo').files[0]||null,archivoGuardado,
-    importe:el('cotizacionImporte').value,fechaEntrega:el('cotizacionFechaEntrega').value,
-    fechaPago:el('cotizacionFechaPago').value,hoy:hoyLimaIso()});
-  function aplicarMascaraFecha(campo){
-    const posicion=campo.selectionStart??campo.value.length;
-    const digitosAntes=campo.value.slice(0,posicion).replace(/\D/g,'').length;
-    const digitos=campo.value.replace(/\D/g,'').slice(0,8);
-    let texto=digitos.slice(0,2);
-    if(digitos.length>2)texto+='/'+digitos.slice(2,4);
-    if(digitos.length>4)texto+='/'+digitos.slice(4);
-    campo.value=texto;
-    const nuevaPosicion=digitosAntes+(digitosAntes>=3?1:0)+(digitosAntes>=5?1:0);
-    campo.setSelectionRange(Math.min(nuevaPosicion,texto.length),Math.min(nuevaPosicion,texto.length));
-  }
+    importe:el('cotizacionImporte').value,fechaEntrega:fechaCampo('cotizacionFechaEntrega'),
+    fechaPago:fechaCampo('cotizacionFechaPago'),hoy:hoyLimaIso()});
   function limpiarVistaPreviaLocal(){
     if(vistaPreviaLocal?.url)URL.revokeObjectURL(vistaPreviaLocal.url);
     vistaPreviaLocal=null;el('cotizacionArchivoPreview').replaceChildren();el('cotizacionArchivoPreview').hidden=true;
@@ -381,8 +373,8 @@ export async function init() {
     limpiarVistaPreviaLocal();el('registrarCotizacionForm').reset();clearErrors(CAMPOS_COTIZACION);
     el('registrarCotizacionContexto').textContent=`${row.proveedor} · ${row.codigo}`;
     el('cotizacionImporte').value=row.importe_cotizado??'';
-    el('cotizacionFechaEntrega').value=isoAFechaManual(row.fecha_entrega_ofrecida);
-    el('cotizacionFechaPago').value=isoAFechaManual(row.fecha_limite_pago);
+    el('cotizacionFechaEntrega').value=String(row.fecha_entrega_ofrecida??'').slice(0,10);
+    el('cotizacionFechaPago').value=String(row.fecha_limite_pago??'').slice(0,10);
     el('registrarCotizacionEstado').textContent=archivoGuardado?'Ya hay un documento del proveedor guardado; adjunta otro solo si quieres reemplazarlo.':'';
     abrirModal('registrarCotizacionModal');el('cotizacionArchivo').focus();
   }
@@ -517,8 +509,9 @@ export async function init() {
     if(!mostrarErrores(CAMPOS_COTIZACION,erroresCotizacion(valoresCotizacion()))){showToast('Revisa los campos marcados.','warning');return;}
     const file=el('cotizacionArchivo').files[0]||null;
     const payload={clave_operacion:claveCotizacion,importe_acordado:importeNormalizado(el('cotizacionImporte').value),
-      fecha_entrega:el('cotizacionFechaEntrega').value.trim(),
-      fecha_limite_pago:el('cotizacionFechaPago').value.trim()||null};
+      // El backend recibe DD/MM/AAAA (normalizeQuoteRegistration): conversión de texto, sin Date ni zona horaria.
+      fecha_entrega:isoAFechaManual(el('cotizacionFechaEntrega').value),
+      fecha_limite_pago:isoAFechaManual(el('cotizacionFechaPago').value)||null};
     const raw=file?await file.arrayBuffer():new Uint8Array();
     const controlesForm=[...el('registrarCotizacionForm').querySelectorAll('input'),el('cotizacionGuardar'),el('registrarCotizacionModal').querySelector('[data-cerrar-cotizacion]')];
     controlesForm.forEach(n=>{n.disabled=true;});
@@ -531,8 +524,6 @@ export async function init() {
     }catch(error){el('registrarCotizacionEstado').textContent=error.message;showToast(error.message,'error');}
     finally{controlesForm.forEach(n=>{n.disabled=false;});}
   });
-  // Las fechas se escriben con máscara DD/MM/AAAA y el parser compartido valida fechas reales.
-  for(const id of ['cotizacionFechaEntrega','cotizacionFechaPago'])el(id).addEventListener('input',event=>aplicarMascaraFecha(event.target));
   el('cotizacionArchivo').addEventListener('change',()=>mostrarVistaPreviaLocal(el('cotizacionArchivo').files[0]||null));
   // Al corregir un campo marcado se actualiza o se quita su mensaje.
   for(const tipo of ['input','change'])el('registrarCotizacionForm').addEventListener(tipo,()=>revisarMarcados(CAMPOS_COTIZACION,erroresCotizacion(valoresCotizacion())));

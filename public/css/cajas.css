@@ -40,7 +40,6 @@
 .caja-editor-revision { margin-top: 8px; font-size: 13px; color: var(--text-muted); }
 .caja-editor-revision p { margin: 2px 0; }
 .recepciones-cantidad-calculada { width: 96px; min-height: 40px; padding: 0 6px; border: 1px dashed var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
-.caja-lote-linea a { color: var(--primary); }
 
 @media (max-width: 700px) {
   .caja-editor-acciones { margin-left: 0; }

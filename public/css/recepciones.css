@@ -196,23 +196,35 @@
 .recepciones-reparto li { margin: 4px 0; color: var(--text-muted); font-size: 13px; }
 
 /* ── Contenido de los modales compartidos (#inventoryModal) ── */
-.recepciones-modal-detalle { display: grid; gap: 12px; }
-.recepciones-modal-detalle h3 { margin: 8px 0 0; font-size: 14px; font-weight: 700; }
-.recepciones-modal-datos { display: grid; margin: 0; }
+.recepciones-page #inventoryModal .modal-panel { width: min(760px, 100%); max-width: 760px; }
+.recepciones-modal-detalle { display: grid; gap: 18px; }
+.recepciones-modal-detalle h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.recepciones-modal-seccion { display: grid; gap: 10px; min-width: 0; }
+.recepciones-modal-seccion + .recepciones-modal-seccion { padding-top: 16px; border-top: 1px solid var(--border); }
+.recepciones-modal-seccion > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.recepciones-modal-grupo { display: grid; gap: 8px; }
+.recepciones-modal-grupo h4 { margin: 0; color: var(--text-muted); font-size: 13px; font-weight: 700; }
+.recepciones-modal-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 24px; margin: 0; }
 .recepciones-modal-datos > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .recepciones-modal-datos dt { color: var(--text-muted); font-size: 13px; }
 .recepciones-modal-datos dd { margin: 0; color: var(--text); font-size: 14px; font-weight: 600; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.recepciones-historial-lineas { display: grid; gap: 8px; }
-.recepciones-historial-linea { display: grid; grid-template-columns: minmax(150px, 1.6fr) repeat(3, minmax(0, 1fr)); align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.recepciones-historial-linea > div:first-child { display: grid; gap: 2px; min-width: 0; }
-.recepciones-historial-linea > div:first-child strong { font-size: 14px; overflow-wrap: anywhere; }
-.recepciones-historial-linea > div:first-child span { color: var(--text-muted); font-size: 12px; }
-.recepciones-historial-linea > span { display: grid; gap: 2px; color: var(--text-muted); font-size: 12px; }
-.recepciones-historial-linea > span strong { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
-.recepciones-caso { display: grid; gap: 4px; padding: 10px 12px; border-left: 3px solid var(--warning); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: #fffbf2; }
+.recepciones-modal-nota { display: block; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.recepciones-modal-nota strong { color: var(--text); font-weight: 600; }
+.recepciones-modal-detalle .recepciones-incidencia-cifras { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.recepciones-modal-detalle .distribucion-tabla { min-width: 0; }
+.recepciones-modal-detalle .distribucion-tabla :is(th, td) { padding: 10px 12px; }
+.recepciones-modal-detalle .distribucion-tabla th:not(.num) { text-align: left; }
+.recepciones-modal-detalle td > a.cell-primary { color: var(--primary); }
+.recepciones-modal-lista { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.recepciones-modal-lista .badge { margin-left: 4px; }
+.recepciones-caso { display: grid; gap: 8px; padding: 12px 14px; border-left: 3px solid var(--warning); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: #fffbf2; }
 .recepciones-caso strong { font-size: 13px; }
 .recepciones-caso p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
-.recepciones-caso .recepciones-acciones { justify-content: flex-start; margin-top: 6px; }
+.recepciones-caso .recepciones-acciones { justify-content: flex-start; }
+.recepciones-caso .recepciones-incidencia-cifras { padding: 8px 0 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+.recepciones-caso .recepciones-incidencia-cifras strong { font-size: 15px; }
+.recepciones-caso-reposiciones { display: grid; gap: 6px; }
+.recepciones-caso-reposiciones > span { color: var(--text-muted); font-size: 12px; font-weight: 600; }
 .recepciones-issue-entry + .recepciones-issue-entry { padding-top: 12px; border-top: 1px solid var(--border); }
 
 /* ── Diálogo de revisión: misma cabecera y pie que los modales compartidos ── */
@@ -282,8 +294,9 @@
   .recepciones-reposicion { padding: 14px; }
   .recepciones-reposicion-modelo { grid-template-columns: minmax(0, 1fr) auto; }
   .recepciones-reposicion-modelo > span { grid-column: 1 / -1; text-align: left; }
-  .recepciones-historial-linea { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .recepciones-historial-linea > div:first-child { grid-column: 1 / -1; }
+  /* Detalle de recepción: el contenido de cada caja ocupa la tarjeta completa; la etiqueta del botón sobra. */
+  .recepciones-modal-detalle .distribucion-tabla-apilable tbody td.recepciones-modal-contenido { grid-column: 1 / -1; justify-items: start; text-align: left; }
+  .recepciones-modal-detalle .distribucion-tabla-apilable tbody td.distribucion-accion::before { display: none; }
   .recepciones-review-dialog header, .recepciones-review-dialog [data-review-content], .recepciones-review-dialog footer { padding-inline: 16px; }
   .recepciones-review-dialog footer { align-items: stretch; flex-direction: column-reverse; }
   .recepciones-review-dialog footer button { width: 100%; justify-content: center; }

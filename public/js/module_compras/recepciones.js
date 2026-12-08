@@ -8,6 +8,7 @@ import { ESTADOS_RECEPCION, TIPOS_INCIDENCIA, estadoRecepcion, filtrarListaRecep
 import { puedeDistribuirRecepcion, rutaDistribuirLote } from '../shared/distribucionCalculos.js';
 import { createCajasEditor } from '../components/cajasEditor.js';
 import { rutaConsultaCaja, rutaEtiquetasCajas } from '../shared/cajasCalculos.js';
+import { etiquetar, tabla } from './distribucion.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const entero = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) <= 1000000;
@@ -358,7 +359,8 @@ export async function init() {
 
   // Detalles en el modal compartido (mismo componente que Catálogo → Categorías).
   const modal = createInventoryModal(root);
-  const cuerpoModal = html => { const body = document.createElement('div'); body.className = 'recepciones-modal-detalle'; body.innerHTML = html; return body; };
+  // Las tablas del detalle usan el patrón compartido .distribucion-tabla-apilable (tarjetas en móvil).
+  const cuerpoModal = html => { const body = document.createElement('div'); body.className = 'recepciones-modal-detalle'; body.innerHTML = html; etiquetar(body); return body; };
   // Al pasar de un detalle a otro el contenido se reemplaza: el foco vuelve al botón de cierre.
   const abrirModal = (titulo, subtitulo, html, receipt = null) => {
     const botones = [modal.createButton('Cerrar', 'btn-cancel', () => modal.close())];
@@ -371,38 +373,56 @@ export async function init() {
     root.querySelector('#inventoryModalBody')?.scrollTo?.(0, 0);
     root.querySelector('#inventoryModalClose')?.focus();
   };
+  // Detalle por secciones: información general, resumen de cantidades, modelos, incidencias/reposiciones y cajas.
   const datosModal = items => `<dl class="recepciones-modal-datos">${items.filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`;
+    .map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${value?.html ?? esc(value)}</dd></div>`).join('')}</dl>`;
+  const seccionModal = (titulo, contenido, acciones = '') => `<section class="recepciones-modal-seccion"><header><h3>${esc(titulo)}</h3>${acciones}</header>${contenido}</section>`;
+  const cifrasModal = items => `<div class="recepciones-incidencia-cifras">${items.map(([label, value]) => `<div><span>${esc(label)}</span><strong>${formatNumber(value)}</strong></div>`).join('')}</div>`;
+  const notaModal = (etiqueta, texto) => (texto ? `<p class="recepciones-modal-nota"><strong>${esc(etiqueta)}:</strong> ${esc(texto)}</p>` : '');
+  const unidades = cantidad => `${formatNumber(cantidad)} ${Number(cantidad) === 1 ? 'unidad' : 'unidades'}`;
+  const badgeEstado = estado => `<span class="badge ${claseEstado(estado)}">${esc(estado)}</span>`;
+  const problemas = linea => Number(linea.cantidad_danada) + Number(linea.cantidad_incorrecta);
+  const generalModal = (receipt, extra = []) => `${datosModal([
+    ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
+    ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', { html: badgeEstado(receipt.estado) }], ['Responsable', receipt.responsable], ...extra])}${notaModal('Observación', receipt.observacion)}`;
+  const modelosModal = (detalles, columna) => (detalles.length ? `<div class="table-scroll">${tabla([['Modelo'], [columna, 1], ['Conformes', 1], ['Con incidencias', 1]],
+    detalles.map(line => `<tr><td><span class="cell-primary">${esc(line.modelo)}</span>${line.presentacion ? `<span class="cell-secondary">${esc(line.presentacion)}</span>` : ''}</td>
+      <td class="num">${formatNumber(line.cantidad_recibida)}</td><td class="num">${formatNumber(line.cantidad_conforme)}</td><td class="num">${formatNumber(problemas(line))}</td></tr>`).join(''), 'distribucion-tabla-apilable')}</div>`
+    : '<p class="recepciones-modal-nota">Sin modelos registrados.</p>');
   // Cajas CR- del lote: código (abre su consulta por QR), contenido y etiquetas para imprimir o reimprimir.
   const cajasLoteHtml = receipt => {
     const cajas = receipt.cajas || [];
-    if (!cajas.length) return '<h3>Cajas</h3><p class="recepciones-vacio">Este lote se registró sin cajas.</p>';
-    return `<h3>Cajas (${formatNumber(cajas.length)})</h3><div class="recepciones-acciones"><a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion)}"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir etiquetas</a></div>
-      <div class="recepciones-historial-lineas">${cajas.map(caja => `<div class="recepciones-historial-linea caja-lote-linea"><div><strong><a href="${rutaConsultaCaja(caja.codigo)}">${esc(caja.codigo)}</a></strong><span>Caja ${formatNumber(caja.numero_caja)} de ${formatNumber(cajas.length)}</span></div>
-        <span>${caja.contenidos.map(c => `${esc(c.modelo)} × ${formatNumber(c.cantidad_recibida)}${c.cantidad_danada + c.cantidad_incorrecta ? ` (${formatNumber(c.cantidad_danada + c.cantidad_incorrecta)} con problemas)` : ''}`).join(' · ')}</span>
-        ${caja.observaciones ? `<small>${esc(caja.observaciones)}</small>` : ''}<a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion, caja.codigo)}">Etiqueta</a></div>`).join('')}</div>`;
+    if (!cajas.length) return seccionModal('Cajas recibidas', '<p class="recepciones-modal-nota">Este lote se registró sin cajas.</p>');
+    const imprimir = `<a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion)}"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir etiquetas</a>`;
+    return seccionModal(`Cajas recibidas (${formatNumber(cajas.length)})`, `<div class="table-scroll">${tabla([['Caja'], ['Modelos y cantidades'], ['Etiqueta', 1]],
+      cajas.map(caja => `<tr><td><a class="cell-primary" href="${rutaConsultaCaja(caja.codigo)}">${esc(caja.codigo)}</a><span class="cell-secondary">Caja ${formatNumber(caja.numero_caja)} de ${formatNumber(cajas.length)}</span></td>
+        <td class="recepciones-modal-contenido"><ul class="recepciones-modal-lista">${caja.contenidos.map(c => `<li>${esc(c.modelo)} <strong>× ${formatNumber(c.cantidad_recibida)}</strong>${problemas(c) ? ` <span class="badge badge-warning">${formatNumber(problemas(c))} con problemas</span>` : ''}</li>`).join('')}</ul>${caja.observaciones ? `<small class="recepciones-modal-nota">${esc(caja.observaciones)}</small>` : ''}</td>
+        <td class="distribucion-accion"><a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion, caja.codigo)}"><i class="bi bi-qr-code" aria-hidden="true"></i> Etiqueta QR</a></td></tr>`).join(''), 'distribucion-tabla-apilable')}</div>`, imprimir);
   };
   const noDisponible = () => showToast('El registro ya no está disponible. Actualiza la vista.', 'warning');
   const incidenciasDeDetalle = idDetalle => data.incidencias.filter(issue => Number(issue.id_recepcion_detalle) === Number(idDetalle));
-  const botonReposicion = rep => `<button class="btn-secondary-action" type="button" data-ver-reposicion="${rep.id_recepcion}">Ver ${esc(rep.codigo_lote)}</button>`;
-  const casoHtml = (issue, { conModelo = false } = {}) => `<article class="recepciones-caso">
-    <strong>${conModelo ? `${esc(issue.modelo)} · ` : ''}${esc(issue.tipo)} · ${formatNumber(issue.cantidad_afectada)} ${Number(issue.cantidad_afectada) === 1 ? 'unidad' : 'unidades'}</strong>
-    <p>Recepción original ${esc(issue.codigo_lote)} · Orden ${esc(issue.codigo_orden)} · ${esc(issue.proveedor)}</p>
-    <p>Registrada ${esc(fechaHora(issue.fecha_registro))} · ${esc(issue.estado)} · ${formatNumber(issue.cantidad_repuesta)} repuestas · ${formatNumber(issue.por_reponer)} por reponer</p>
-    ${issue.descripcion ? `<p>Observación: ${esc(issue.descripcion)}</p>` : ''}${issue.resolucion ? `<p>Resolución: ${esc(issue.resolucion)}</p>` : ''}
-    ${(issue.reposiciones || []).length ? `<div class="recepciones-acciones">${issue.reposiciones.map(botonReposicion).join('')}</div>` : ''}</article>`;
+  const botonReposicion = rep => `<button class="btn-secondary-action" type="button" data-ver-reposicion="${rep.id_recepcion}">Ver ${esc(rep.codigo_lote)} · ${unidades(rep.cantidad_repuesta)}</button>`;
+  // Cada incidencia es un registro propio: tipo, estado, cifras y las reposiciones que la atendieron.
+  // `conOrigen`: en el detalle de la propia entrada no se repite su código ni su orden.
+  const casoHtml = (issue, { conOrigen = true } = {}) => `<article class="recepciones-caso">
+    <header class="recepciones-incidencia-cabecera"><div><strong>${esc(issue.tipo)}</strong><span>Registrada ${esc(fechaHora(issue.fecha_registro))}${conOrigen ? ` · Recepción original ${esc(issue.codigo_lote)} · Orden ${esc(issue.codigo_orden)}` : ''}</span></div>${badgeEstado(issue.estado)}</header>
+    ${cifrasModal([['Afectadas', issue.cantidad_afectada], ['Repuestas', issue.cantidad_repuesta], ['Por reponer', issue.por_reponer]])}
+    ${notaModal('Observación', issue.descripcion)}${notaModal('Resolución', issue.resolucion)}
+    ${(issue.reposiciones || []).length ? `<div class="recepciones-caso-reposiciones"><span>Reposiciones</span><div class="recepciones-acciones">${issue.reposiciones.map(botonReposicion).join('')}</div></div>` : ''}</article>`;
 
   function abrirDetalleEntrada(idRecepcion) {
     const receipt = data.recepciones.find(item => Number(item.id_recepcion) === Number(idRecepcion));
     if (!receipt) { noDisponible(); return; }
     const arrived = total(receipt.detalles, 'cantidad_recibida'), good = total(receipt.detalles, 'cantidad_conforme');
-    const lineas = receipt.detalles.map(line => { const issues = incidenciasDeDetalle(line.id_recepcion_detalle);
-      return `<div class="recepciones-historial-linea"><div><strong>${esc(line.modelo)}</strong>${line.presentacion ? `<span>${esc(line.presentacion)}</span>` : ''}</div><span>Llegaron <strong>${formatNumber(line.cantidad_recibida)}</strong></span><span>Conformes <strong>${formatNumber(line.cantidad_conforme)}</strong></span><span>Con incidencias <strong>${formatNumber(Number(line.cantidad_danada) + Number(line.cantidad_incorrecta))}</strong></span></div>${issues.map(issue => casoHtml(issue)).join('')}`; }).join('');
-    abrirModal(`Recepción ${receipt.codigo_lote}`, `${receipt.proveedor} · Orden ${receipt.codigo_orden}`, `${datosModal([
-      ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
-      ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', receipt.estado], ['Responsable', receipt.responsable],
-      ['Llegaron', formatNumber(arrived)], ['Conformes', formatNumber(good)], ['Con incidencias', formatNumber(arrived - good)],
-      ['Observación', receipt.observacion]])}<h3>Modelos recibidos</h3><div class="recepciones-historial-lineas">${lineas || '<p class="recepciones-vacio">Sin modelos registrados.</p>'}</div>${cajasLoteHtml(receipt)}`, receipt);
+    // Incidencias agrupadas por modelo, sin fusionar registros: cada una conserva su tarjeta y sus reposiciones.
+    const incidencias = receipt.detalles.map(line => ({ line, issues: incidenciasDeDetalle(line.id_recepcion_detalle) })).filter(item => item.issues.length)
+      .map(({ line, issues }) => `<div class="recepciones-modal-grupo"><h4>${esc(line.modelo)} · ${formatNumber(issues.length)} ${issues.length === 1 ? 'incidencia' : 'incidencias'}</h4>${issues.map(issue => casoHtml(issue, { conOrigen: false })).join('')}</div>`).join('');
+    abrirModal(`Recepción ${receipt.codigo_lote}`, `${receipt.proveedor} · Orden ${receipt.codigo_orden}`, [
+      seccionModal('Información general', generalModal(receipt)),
+      seccionModal('Resumen de unidades', cifrasModal([['Llegaron', arrived], ['Conformes', good], ['Con incidencias', arrived - good]])),
+      seccionModal('Modelos recibidos', modelosModal(receipt.detalles, 'Llegaron')),
+      seccionModal('Incidencias y reposiciones', incidencias || '<p class="recepciones-modal-nota">Sin incidencias registradas en esta entrada.</p>'),
+      cajasLoteHtml(receipt)].join(''), receipt);
   }
 
   function abrirDetalleReposicion(idRecepcion) {
@@ -411,18 +431,17 @@ export async function init() {
     const atendidas = data.incidencias.flatMap(issue => (issue.reposiciones || [])
       .filter(rep => Number(rep.id_recepcion) === Number(receipt.id_recepcion)).map(rep => ({ issue, cantidad: rep.cantidad_repuesta })));
     const originales = [...new Set(atendidas.map(item => item.issue.codigo_lote))];
-    const lineas = receipt.detalles.map(line => `<div class="recepciones-historial-linea"><div><strong>${esc(line.modelo)}</strong>${line.presentacion ? `<span>${esc(line.presentacion)}</span>` : ''}</div><span>Repuestas <strong>${formatNumber(line.cantidad_recibida)}</strong></span><span>Conformes <strong>${formatNumber(line.cantidad_conforme)}</strong></span><span>Con incidencias <strong>${formatNumber(Number(line.cantidad_danada) + Number(line.cantidad_incorrecta))}</strong></span></div>`).join('');
-    const casos = atendidas.map(({ issue, cantidad }) => `<article class="recepciones-caso"><strong>${esc(issue.modelo)} · ${esc(issue.tipo)}</strong>
-      <p>${formatNumber(cantidad)} ${Number(cantidad) === 1 ? 'unidad aplicada' : 'unidades aplicadas'} a la incidencia de la recepción ${esc(issue.codigo_lote)} (${esc(fechaHora(issue.fecha_recepcion))})</p>
-      <p>Estado actual de la incidencia: ${esc(issue.estado)}${issue.descripcion ? ` · Observación: ${esc(issue.descripcion)}` : ''}</p>
+    const repuestas = total(receipt.detalles, 'cantidad_recibida'), conformes = total(receipt.detalles, 'cantidad_conforme');
+    const casos = atendidas.map(({ issue, cantidad }) => `<article class="recepciones-caso">
+      <header class="recepciones-incidencia-cabecera"><div><strong>${esc(issue.modelo)} · ${esc(issue.tipo)}</strong><span>${unidades(cantidad)} ${Number(cantidad) === 1 ? 'aplicada' : 'aplicadas'} a la incidencia de la recepción ${esc(issue.codigo_lote)} (${esc(fechaHora(issue.fecha_recepcion))})</span></div>${badgeEstado(issue.estado)}</header>
+      ${notaModal('Observación', issue.descripcion)}
       <div class="recepciones-acciones"><button class="btn-secondary-action" type="button" data-ver-entrada="${issue.id_recepcion}">Ver ${esc(issue.codigo_lote)}</button></div></article>`).join('');
-    abrirModal(`Reposición ${receipt.codigo_lote}`, `${receipt.proveedor} · Orden ${receipt.codigo_orden}`, `${datosModal([
-      ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
-      ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', receipt.estado], ['Responsable', receipt.responsable],
-      ['Recepción original', originales.join(', ')], ['Unidades repuestas', formatNumber(total(receipt.detalles, 'cantidad_recibida'))],
-      ['Conformes', formatNumber(total(receipt.detalles, 'cantidad_conforme'))], ['Observación', receipt.observacion]])}
-      <h3>Modelos repuestos</h3><div class="recepciones-historial-lineas">${lineas}</div>
-      <h3>Incidencias atendidas</h3>${casos || '<p class="recepciones-vacio">No hay incidencias vinculadas a esta reposición.</p>'}${cajasLoteHtml(receipt)}`, receipt);
+    abrirModal(`Reposición ${receipt.codigo_lote}`, `${receipt.proveedor} · Orden ${receipt.codigo_orden}`, [
+      seccionModal('Información general', generalModal(receipt, [['Recepción original', originales.join(', ')]])),
+      seccionModal('Resumen de unidades', cifrasModal([['Repuestas', repuestas], ['Conformes', conformes], ['Con incidencias', repuestas - conformes]])),
+      seccionModal('Modelos repuestos', modelosModal(receipt.detalles, 'Repuestas')),
+      seccionModal('Incidencias atendidas', casos || '<p class="recepciones-modal-nota">No hay incidencias vinculadas a esta reposición.</p>'),
+      cajasLoteHtml(receipt)].join(''), receipt);
   }
 
   function abrirDetalleIncidencias(idModelo) {

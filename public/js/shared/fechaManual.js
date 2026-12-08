@@ -1,5 +1,5 @@
-// Fechas escritas a mano como DD/MM/AAAA (sin calendario). La usan el formulario de
-// cotización y el backend, que guarda la fecha en formato de MySQL (AAAA-MM-DD).
+// Fechas DD/MM/AAAA. El backend las valida y guarda en formato de MySQL (AAAA-MM-DD); el formulario
+// de cotización usa calendarios nativos (AAAA-MM-DD) y las convierte a DD/MM/AAAA al enviarlas.
 
 // Devuelve 'AAAA-MM-DD' si el texto es una fecha real en DD/MM/AAAA; si no, null.
 export function fechaManualAIso(texto) {
