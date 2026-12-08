@@ -2,6 +2,7 @@
 import { appState } from './appState.js';
 import { hasPermission, initializeSession, signOut } from './auth.js';
 import { closeOverlay, showToast } from './utils.js';
+import { guardarRutaPendiente, tomarRutaPendiente } from './shared/rutaPendiente.js';
 
 const routes = {
   'compras/colegios': {
@@ -62,6 +63,16 @@ const routes = {
   seguimiento: {
     title: 'Seguimiento del despacho', permission: 'compras.consultar', view: '/views/seguimiento.html',
     loadModule: () => import('./module_compras/seguimiento.js'),
+  },
+  // Destino del QR de las cajas (/cajas/:codigo). Sin sesión, vuelve aquí después de iniciarla.
+  cajas: {
+    title: 'Consulta de caja', permission: 'compras.consultar', view: '/views/caja.html', volverTrasLogin: true,
+    loadModule: () => import('./module_compras/caja.js'),
+  },
+  // Etiquetas A4 (dos por fila) de las cajas CR- de un lote; reimprimir reutiliza los mismos códigos.
+  'cajas/etiquetas': {
+    title: 'Etiquetas de cajas', permission: 'compras.consultar', view: '/views/cajas-etiquetas.html',
+    loadModule: () => import('./module_compras/cajasEtiquetas.js'),
   },
   dashboard: {
     title: 'Dashboard', permission: 'dashboard.consultar',
@@ -239,7 +250,7 @@ async function loadLoginView() {
     }
     container.innerHTML = loginViewCache;
     const loginModule = await import('./module_auth/login.js');
-    loginModule.initLoginView({ onSuccess: () => { window.location.hash = '#/dashboard'; } });
+    loginModule.initLoginView({ onSuccess: () => { window.location.hash = tomarRutaPendiente() || '#/dashboard'; } });
   } catch (error) {
     console.error('No se pudo cargar la vista de inicio de sesión:', error);
     renderMessage(container, 'No se pudo cargar el acceso', 'Actualiza la página para volver a intentarlo.', { retry: true });
@@ -283,6 +294,7 @@ async function loadCurrentRoute() {
   }
 
   if (!appState.auth.user) {
+    if (routes[routeName]?.volverTrasLogin) guardarRutaPendiente(window.location.hash);
     window.location.hash = '#/login';
     return;
   }

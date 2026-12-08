@@ -1,4 +1,4 @@
--- 34 tablas: 27 operativas y 7 de autenticacion/autorizacion.
+-- 37 tablas: 30 operativas y 7 de autenticacion/autorizacion.
 -- Esquema completo propuesto; las funcionalidades futuras aun requieren backend.
 -- Ejecutar solo en base vacia. Fuente unica del esquema de desarrollo.
 -- DB_NAME debe apuntar a bd_ishume al utilizar esta instalacion.
@@ -308,6 +308,16 @@ CREATE TABLE secuencias_codigo_recepcion (
   CONSTRAINT ck_secuencia_recepcion_no_negativa CHECK (ultimo_numero >= 0)
 ) ENGINE=InnoDB;
 
+-- 14.1 Contadores de codigos de caja: CR-000001 (caja de recepcion) y
+-- CD-000001 (caja de despacho, reservado para una fase posterior). Se bloquea
+-- la fila del tipo DESPUES de secuencias_codigo_recepcion, dentro de la misma
+-- transaccion que registra el lote.
+CREATE TABLE secuencias_codigo_caja (
+  tipo ENUM('CR','CD') NOT NULL PRIMARY KEY,
+  ultimo_numero BIGINT UNSIGNED NOT NULL DEFAULT 0,
+  CONSTRAINT ck_secuencia_caja_no_negativa CHECK (ultimo_numero >= 0)
+) ENGINE=InnoDB;
+
 -- 15. Recepciones: lote real mezclado, ligado a orden interna por proveedor.
 -- No obliga a asignar fisicamente cajas a colegios al momento de recibir.
 -- tipo_lote distingue recepcion original (REC) de reposicion (REP);
@@ -347,6 +357,47 @@ CREATE TABLE recepcion_detalles (
     REFERENCES recepciones(id_recepcion) ON UPDATE CASCADE ON DELETE RESTRICT,
   CONSTRAINT fk_rd_orden_detalle FOREIGN KEY (id_orden_detalle)
     REFERENCES orden_detalles(id_orden_detalle) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- 16.1 Cajas fisicas de un lote (REC o REP), registradas durante la inspeccion.
+-- Una caja pertenece a un solo lote y, por el, a una sola orden y proveedor.
+-- Su codigo (CR-000001) es el contenido del QR y no cambia al reimprimir.
+-- Se crean junto con el lote y no se editan; se conservan si el lote se cancela.
+CREATE TABLE recepcion_cajas (
+  id_recepcion_caja INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  codigo VARCHAR(20) NOT NULL,
+  id_recepcion INT UNSIGNED NOT NULL,
+  numero_caja SMALLINT UNSIGNED NOT NULL,
+  observaciones VARCHAR(255) NULL,
+  CONSTRAINT uq_rc_codigo UNIQUE (codigo),
+  CONSTRAINT uq_rc_recepcion_numero UNIQUE (id_recepcion,numero_caja),
+  CONSTRAINT ck_rc_codigo CHECK (codigo LIKE 'CR-%' AND CHAR_LENGTH(codigo) BETWEEN 9 AND 15),
+  CONSTRAINT ck_rc_numero CHECK (numero_caja > 0),
+  CONSTRAINT fk_rc_recepcion FOREIGN KEY (id_recepcion)
+    REFERENCES recepciones(id_recepcion) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- 16.2 Contenido de cada caja: una fila por linea del lote (modelo). La suma de
+-- las cajas de un lote coincide con recepcion_detalles (validado por el backend).
+-- Los modelos incorrectos se describen en las observaciones de sus incidencias.
+CREATE TABLE recepcion_caja_contenidos (
+  id_recepcion_caja_contenido INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id_recepcion_caja INT UNSIGNED NOT NULL,
+  id_recepcion_detalle INT UNSIGNED NOT NULL,
+  cantidad_recibida INT UNSIGNED NOT NULL,
+  cantidad_conforme INT UNSIGNED NOT NULL DEFAULT 0,
+  cantidad_danada INT UNSIGNED NOT NULL DEFAULT 0,
+  cantidad_incorrecta INT UNSIGNED NOT NULL DEFAULT 0,
+  CONSTRAINT uq_rcc_caja_linea UNIQUE (id_recepcion_caja,id_recepcion_detalle),
+  CONSTRAINT ck_rcc_recibida CHECK (cantidad_recibida > 0),
+  CONSTRAINT ck_rcc_cantidades CHECK (
+    cantidad_conforme + cantidad_danada + cantidad_incorrecta = cantidad_recibida
+  ),
+  CONSTRAINT fk_rcc_caja FOREIGN KEY (id_recepcion_caja)
+    REFERENCES recepcion_cajas(id_recepcion_caja) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_rcc_recepcion_detalle FOREIGN KEY (id_recepcion_detalle)
+    REFERENCES recepcion_detalles(id_recepcion_detalle) ON UPDATE CASCADE ON DELETE RESTRICT,
+  INDEX idx_rcc_recepcion_detalle (id_recepcion_detalle)
 ) ENGINE=InnoDB;
 
 -- 17. Clasificacion FISICA posterior: cuantas unidades conformes de un lote
@@ -626,6 +677,11 @@ CREATE TABLE sesiones_usuario (
 INSERT INTO secuencias_codigo_recepcion (tipo, ultimo_numero) VALUES
   ('REC', 0),
   ('REP', 0);
+
+-- Contadores de codigos de caja; deben existir antes de registrar cajas.
+INSERT INTO secuencias_codigo_caja (tipo, ultimo_numero) VALUES
+  ('CR', 0),
+  ('CD', 0);
 
 INSERT INTO roles (codigo, nombre, descripcion) VALUES
   ('administrador', 'Administrador',

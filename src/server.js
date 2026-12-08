@@ -20,6 +20,9 @@ import distribucionRouter from './routes/distribucionRouter.js';
 import preparacionRouter from './routes/preparacionRouter.js';
 import despachoRouter from './routes/despachoRouter.js';
 import seguimientoRouter from './routes/seguimientoRouter.js';
+import cajasRouter from './routes/cajasRouter.js';
+import { cajasController } from './controllers/cajasController.js';
+import { verificarAppPublicUrl } from './config/appPublicUrl.js';
 import { createModelImageStaticMiddleware } from './services/modelImageService.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +55,10 @@ app.use('/api/distribuciones', distribucionRouter);
 app.use('/api/preparaciones', preparacionRouter);
 app.use('/api/despachos', despachoRouter);
 app.use('/api/seguimientos', seguimientoRouter);
+app.use('/api/cajas', cajasRouter);
+
+// Destino de los QR de cajas: redirige a la vista protegida de la SPA sin exponer datos.
+app.get('/cajas/:codigo', cajasController.redirigir);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'Ruta de API no encontrada.' });
@@ -67,6 +74,8 @@ app.use((error, req, res, next) => {
   console.error(error);
   res.status(error.status || 500).json({ error: 'Error interno del servidor.' });
 });
+
+verificarAppPublicUrl();
 
 app.listen(port, () => {
   console.log(`ISHUME está disponible en http://localhost:${port}`);

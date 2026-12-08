@@ -1,6 +1,8 @@
 import { pool } from '../config/db.js';
 import { cumplimientoLinea, resumirCumplimiento } from '../../public/js/shared/cumplimientoRecepcion.js';
 import { TIPOS_INCIDENCIA } from '../../public/js/shared/incidencias.js';
+import { asignarCajasRecepcion, asignarCajasReposicion, cargarCajasPorRecepcion, errorDeConcurrencia, insertarCajasRecepcion,
+  prepararCajasRecepcion, prepararCajasReposicion, verificarCajasRepetidas } from './recepcionCajasService.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const idValido = value => Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -228,6 +230,9 @@ async function cargarDatos(conn, idSolicitud) {
       cantidad_danada: Number(row.cantidad_danada), cantidad_incorrecta: Number(row.cantidad_incorrecta),
     });
   }
+  // Cajas CR- de todos los lotes con una sola consulta; los lotes anteriores a las cajas quedan con [].
+  const cajasPorRecepcion = await cargarCajasPorRecepcion(conn, [...recepcionesMap.keys()]);
+  for (const receipt of recepcionesMap.values()) receipt.cajas = cajasPorRecepcion.get(Number(receipt.id_recepcion)) || [];
 
   const [incidenciasRaw] = await conn.query(`SELECT i.id_incidencia,i.tipo,i.cantidad_afectada,i.descripcion,i.estado,
       i.resolucion,i.fecha_registro,i.fecha_resolucion,r.id_recepcion,r.id_orden,r.codigo_lote,r.fecha_recepcion,
@@ -565,6 +570,8 @@ export const recepcionesService = {
         if (!Array.isArray(body.lineas) || !body.lineas.length || body.lineas.length > 500) throw fail('Agrega al menos una línea recibida.');
         const recibidas = normalizarLineasRecepcion(body.lineas);
         if (!recibidas.length) throw fail('Indica al menos una pieza que llegó hoy.');
+        // Cajas opcionales: si llegan, deben sumar exactamente cada línea (sin cajas, comportamiento anterior).
+        const cajas = prepararCajasRecepcion(body.cajas, recibidas);
         const lineasOrden = await validarLineas(conn, Number(idSolicitud), recibidas, idOrden);
         const preparadosMap = new Map();
         for (const line of recibidas) {
@@ -578,9 +585,11 @@ export const recepcionesService = {
           item.lineas.push(line);
         }
         const preparados = [...preparadosMap.values()].sort((a, b) => a.id_orden - b.id_orden);
+        asignarCajasRecepcion(cajas, preparados);
         const expected = preparados.flatMap(item => item.lineas.map(line => ({ ...line, observacion, id_orden: item.id_orden })));
         const repetida = await buscarRepetida(conn, 'REC', clave, expected, 'recepcion');
         if (repetida) {
+          await verificarCajasRepetidas(conn, repetida, cajas, 'recepcion');
           await conn.commit();
           return { repetida: true, recepciones: await Promise.all(repetida.map(id => idOrden == null
             ? this.obtenerRecepcion(idSolicitud, id) : this.obtenerRecepcionOrden(idOrden, id))) };
@@ -589,6 +598,7 @@ export const recepcionesService = {
         if ([...lineasOrden.values()].some(row => row.estado === 'Cancelada')) throw fail('No se puede recibir una orden interna cancelada.', 409);
         const confirmarAhora = body.confirmar === true;
         const ids = await insertarLotes(conn, Number(idSolicitud), 'REC', clave, preparados, confirmarAhora ? 'Confirmada' : 'Borrador');
+        await insertarCajasRecepcion(conn, preparados, ids);
         if (confirmarAhora) {
           await registrarEntradasKardex(conn, preparados);
           for (const item of preparados) await actualizarEstadoOrdenTrasRecepcion(conn, item.id_orden);
@@ -607,9 +617,11 @@ export const recepcionesService = {
         if (cantidad) solicitados.set(id_modelo, cantidad);
       }
       if (!solicitados.size) throw fail('Indica al menos una unidad recibida como reposición.');
+      const cajasReposicion = prepararCajasReposicion(body.cajas, solicitados);
       const observacionReposicion = observacion || 'Reposición de incidencias';
       const reposicionRepetida = await buscarReposicionRepetida(conn, Number(idSolicitud), clave, solicitados, observacion, idOrden);
       if (reposicionRepetida) {
+        await verificarCajasRepetidas(conn, reposicionRepetida, cajasReposicion, 'reposicion');
         await conn.commit();
         return { repetida: true, recepciones: await Promise.all(reposicionRepetida.map(id => idOrden == null
           ? this.obtenerRecepcion(idSolicitud, id) : this.obtenerRecepcionOrden(idOrden, id))) };
@@ -662,15 +674,18 @@ export const recepcionesService = {
       const preparados = [...preparadosMap.values()].sort((a, b) => a.id_orden - b.id_orden).map(item => ({
         ...item, lineas: [...item.lineasMap.values()].sort((a, b) => a.id_orden_detalle - b.id_orden_detalle),
       }));
+      asignarCajasReposicion(cajasReposicion, preparados, new Map(abiertas.map(caso => [caso.id_orden_detalle, caso.id_modelo])));
       const expected = preparados.flatMap(item => item.lineas.map(line => ({ ...line, observacion: item.observacion, id_orden: item.id_orden })));
       const repetida = await buscarRepetida(conn, 'REP', clave, expected, 'reposicion');
       if (repetida) {
+        await verificarCajasRepetidas(conn, repetida, cajasReposicion, 'reposicion');
         await conn.commit();
         return { repetida: true, recepciones: await Promise.all(repetida.map(id => idOrden == null
           ? this.obtenerRecepcion(idSolicitud, id) : this.obtenerRecepcionOrden(idOrden, id))) };
       }
       for (const item of preparados) item.responsable = responsable;
       const ids = await insertarLotes(conn, Number(idSolicitud), 'REP', clave, preparados, 'Confirmada');
+      await insertarCajasRecepcion(conn, preparados, ids);
       await registrarEntradasKardex(conn, preparados);
       for (const [idIncidencia, aplicada] of aplicacionesPorIncidencia) {
         const caso = abiertas.find(item => item.id_incidencia === idIncidencia);
@@ -688,7 +703,7 @@ export const recepcionesService = {
     } catch (error) {
       await conn.rollback();
       if (error.code === 'ER_DUP_ENTRY' && /uq_recepcion_(lote|operacion)/.test(error.message)) throw fail('Esta recepción ya se registró. Actualiza la vista para ver el lote guardado.', 409);
-      throw error;
+      throw errorDeConcurrencia(error) || error;
     } finally { conn.release(); }
   },
 

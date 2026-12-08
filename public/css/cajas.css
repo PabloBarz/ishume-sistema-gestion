@@ -1,0 +1,83 @@
+/* ══════════════════════════════════════════
+   CAJAS (consulta por QR)
+   Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom, .badge-*
+   y la línea de tiempo de Seguimiento (.seguimiento-linea). Aquí solo va la identificación de la caja.
+══════════════════════════════════════════ */
+.caja-tipo { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.caja-identificacion { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.caja-qr { width: 160px; height: 160px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.caja-url { margin: 0; min-width: 0; font-size: 13px; }
+.caja-url code { overflow-wrap: anywhere; font-family: 'DM Mono', monospace; }
+
+@media (max-width: 600px) {
+  .caja-page .distribucion-encabezado h2 { font-size: 18px; }
+  .caja-identificacion { flex-direction: column; align-items: flex-start; }
+}
+
+/* ── Editor de cajas (Recepciones y Reposiciones) ───────────────────────── */
+.caja-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.caja-editor { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.caja-editor-encabezado { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.caja-editor-encabezado h3, .caja-editor-encabezado h4 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.caja-editor-encabezado p { margin: 0; max-width: 72ch; color: var(--text-muted); font-size: 13px; }
+.caja-editor-lista { display: grid; gap: 12px; }
+.caja-editor-caja { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fafbfc; }
+.caja-editor-caja > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.caja-editor-caja > header h4 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 700; }
+.caja-editor-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.caja-editor-tabla { width: 100%; }
+.caja-editor-tabla td { vertical-align: middle; }
+.caja-editor-tabla select { min-width: 180px; }
+.caja-editor-numero { width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+.caja-editor-quitar-fila { width: 48px; text-align: right; }
+.caja-editor-quitar-fila .btn-icon-outline { width: 32px; height: 32px; }
+.caja-editor-pie { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.caja-editor-observacion { display: grid; flex: 1 1 260px; gap: 4px; margin: 0; }
+.caja-editor-barra { display: flex; flex-wrap: wrap; gap: 8px; }
+.caja-editor-total { margin: 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.caja-editor-revision { margin-top: 8px; font-size: 13px; color: var(--text-muted); }
+.caja-editor-revision p { margin: 2px 0; }
+.recepciones-cantidad-calculada { width: 96px; min-height: 40px; padding: 0 6px; border: 1px dashed var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+.caja-lote-linea a { color: var(--primary); }
+
+@media (max-width: 700px) {
+  .caja-editor-acciones { margin-left: 0; }
+  .caja-editor-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .caja-editor-tabla tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .caja-editor-tabla td { display: grid; gap: 4px; border: 0; }
+  .caja-editor-tabla td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-size: 12px; font-weight: 600; }
+  .caja-editor-tabla td[data-label="Modelo"] { grid-column: 1 / -1; }
+  .caja-editor-tabla select { min-width: 0; width: 100%; }
+  .caja-editor-numero { width: 100%; }
+}
+
+/* ── Etiquetas A4, dos por fila ─────────────────────────────────────────── */
+.cajas-etiquetas-hoja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6mm; width: 100%; max-width: 190mm; margin: 0 auto; padding: 6mm; background: #fff; }
+.caja-etiqueta { display: grid; gap: 2mm; align-content: start; min-height: 62mm; padding: 4mm; border: 1px dashed #8a8f98; border-radius: 2mm; color: #111; font-size: 9pt; break-inside: avoid; page-break-inside: avoid; }
+.caja-etiqueta header { display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; }
+.caja-etiqueta-codigo { font-family: 'DM Mono', monospace; font-size: 15pt; letter-spacing: .03em; }
+.caja-etiqueta-cuerpo { display: grid; grid-template-columns: 32mm 1fr; gap: 3mm; align-items: start; }
+.caja-etiqueta-qr { width: 32mm; height: 32mm; }
+.caja-etiqueta dl { display: grid; gap: 1mm; margin: 0; }
+.caja-etiqueta dl div { display: grid; grid-template-columns: 18mm 1fr; gap: 1mm; }
+.caja-etiqueta dt { color: #555; font-weight: 600; }
+.caja-etiqueta dd { margin: 0; overflow-wrap: anywhere; }
+.caja-etiqueta-contenido { display: grid; gap: 1mm; margin: 0; padding: 0; list-style: none; }
+.caja-etiqueta-contenido li { display: grid; grid-template-columns: 1fr auto; gap: 0 2mm; padding-top: 1mm; border-top: 1px solid #ddd; }
+.caja-etiqueta-contenido small { grid-column: 1 / -1; color: #555; font-size: 7.5pt; }
+.caja-etiqueta-nota { margin: 0; font-size: 8pt; font-style: italic; }
+.caja-etiqueta-url { margin: 0; font-family: 'DM Mono', monospace; font-size: 7pt; color: #333; overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+  .cajas-etiquetas-hoja { grid-template-columns: 1fr; }
+}
+
+/* Impresión: solo la hoja de etiquetas. El resto de la aplicación (menú, barra superior, avisos) no se imprime. */
+@media print {
+  @page { size: A4; margin: 8mm; }
+  body:has(.cajas-etiquetas-hoja:not([hidden])) { background: #fff; }
+  body:has(.cajas-etiquetas-hoja:not([hidden])) :is(.sidebar, .topbar, .sidebar-overlay, .cajas-etiquetas-no-imprimir, #toastContainer) { display: none !important; }
+  body:has(.cajas-etiquetas-hoja:not([hidden])) :is(.main-content, .page-wrapper) { margin: 0 !important; padding: 0 !important; max-width: none !important; min-height: 0 !important; }
+  .cajas-etiquetas-hoja { max-width: none; padding: 0; gap: 4mm; }
+  .caja-etiqueta { border-color: #666; }
+}
