@@ -1,4 +1,4 @@
-import { formatNumber } from '../utils.js';
+import { clearErrors, formatNumber, setError } from '../utils.js';
 import { normalizarCajas, totalizarCajas } from '../shared/cajasCalculos.js';
 
 // Editor de cajas físicas para Recepciones (modo 'recepcion'), Reposiciones (modo 'reposicion')
@@ -13,6 +13,7 @@ import { normalizarCajas, totalizarCajas } from '../shared/cajasCalculos.js';
 //   unaCajaPorModelo(Map clave→cantidad)            «Recibir todo»: una caja por modelo
 //   limpiar(), totales() → Map(clave → totales), cantidadCajas()
 //   validar() → { ok, mensaje }                      mismas reglas que el servidor + máximos
+//   (además, cada cantidad se valida al escribirla: mensaje junto al campo y tope en el saldo del modelo)
 //   payload() → cajas para la API
 //   cargar([{ observaciones, contenidos: [{ id_modelo, cantidad }] }])  cajas existentes (edición)
 // unaSola: edita una única caja (sin agregar, duplicar ni quitar cajas).
@@ -80,7 +81,7 @@ export function createCajasEditor(contenedor, {
 
   function filaHtml(c, i, j) {
     const id = `${idEditor}-${i}-${j}`;
-    const campo = (nombre, etiqueta, valor) => `<td data-label="${etiqueta}"><input class="input-custom caja-editor-numero" id="${id}-${nombre}" type="number" min="0" step="1" inputmode="numeric" value="${esc(valor)}" data-caja-campo="${nombre}" aria-label="${etiqueta} · caja ${i + 1}"></td>`;
+    const campo = (nombre, etiqueta, valor) => `<td data-label="${etiqueta}"><input class="input-custom caja-editor-numero" id="${id}-${nombre}" type="number" min="0" step="1" inputmode="numeric" value="${esc(valor)}" data-caja-campo="${nombre}" aria-label="${etiqueta} · caja ${i + 1}"><small class="field-error" id="err-${id}-${nombre}" role="alert"></small></td>`;
     const recibida = numero(c.recibida), conforme = Math.max(0, recibida - numero(c.danada) - numero(c.incorrecta));
     return `<tr data-caja-fila="${j}">
       <td data-label="Modelo"><select class="input-custom" id="${id}-modelo" data-caja-campo="clave" aria-label="Modelo · caja ${i + 1}">${opciones(c.clave)}</select></td>
@@ -120,7 +121,33 @@ export function createCajasEditor(contenedor, {
 
   function actualizarResumen() {
     contenedor.querySelector('[data-cajas-resumen]').innerHTML = resumenHtml();
+    revisarCantidades();
     onChange();
+  }
+
+  // Mensajes junto a cada cantidad, recalculados desde las cajas en cada cambio (escribir, agregar,
+  // duplicar o quitar cajas y modelos): entero ≥ 0, dañadas + incorrectas ≤ llegaron y, por modelo,
+  // la suma de todas las cajas ≤ su máximo (lo pendiente de recibir que entrega el servidor).
+  function revisarCantidades() {
+    const porModelo = totales();
+    cajas.forEach((caja, i) => caja.contenidos.forEach((c, j) => {
+      const id = `${idEditor}-${i}-${j}`;
+      const modelo = modelos.find(m => String(m.clave) === String(c.clave));
+      const total = porModelo.get(Number(c.clave))?.cantidad_recibida || 0;
+      for (const nombre of conClasificacion ? ['recibida', 'danada', 'incorrecta'] : ['recibida']) {
+        const input = globalThis.document?.getElementById(`${id}-${nombre}`);
+        if (!input) continue; // sin DOM (pruebas con contenedor simulado) no hay campos que marcar
+        const texto = String(c[nombre]).trim();
+        let mensaje = '';
+        if (input.validity?.badInput || (texto !== '' && !/^\d+$/.test(texto))) mensaje = 'Usa una cantidad entera de cero o mayor.';
+        else if (nombre === 'recibida' && modelo && total > modelo.maximo) {
+          mensaje = `Las cajas suman ${formatNumber(total)} de «${modelo.nombre}»; solo quedan ${formatNumber(modelo.maximo)}.`;
+        } else if (nombre === 'danada' && numero(c.danada) + numero(c.incorrecta) > numero(c.recibida)) {
+          mensaje = 'Dañadas e incorrectas no pueden superar las que llegaron.';
+        }
+        if (mensaje) setError(input.id, `err-${input.id}`, mensaje); else clearErrors([input.id]);
+      }
+    }));
   }
 
   contenedor.innerHTML = `<div class="caja-editor-lista" data-cajas-lista></div>
@@ -167,6 +194,11 @@ export function createCajasEditor(contenedor, {
     const fila = event.target.closest('[data-caja-fila]');
     if (!campo || !fila) return;
     const contenido = caja.contenidos[Number(fila.dataset.cajaFila)];
+    // Llegaron/unidades: no se admite más que el saldo del modelo menos lo ya puesto en las otras cajas.
+    const modelo = campo === 'recibida' ? modelos.find(m => String(m.clave) === String(contenido.clave)) : null;
+    const disponible = modelo ? Math.max(0, modelo.maximo - ((totales().get(Number(modelo.clave))?.cantidad_recibida || 0) - numero(contenido.recibida))) : null;
+    const ajustada = modelo && /^\d+$/.test(event.target.value.trim()) && Number(event.target.value) > disponible;
+    if (ajustada) event.target.value = String(disponible);
     contenido[campo] = event.target.value;
     if (conClasificacion) {
       const conformes = numero(contenido.recibida) - numero(contenido.danada) - numero(contenido.incorrecta);
@@ -175,6 +207,9 @@ export function createCajasEditor(contenedor, {
     const unidades = caja.contenidos.reduce((s, c) => s + numero(c.recibida), 0);
     articulo.querySelector('[data-caja-unidades]').textContent = `${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}`;
     actualizarResumen();
+    if (ajustada) {
+      setError(event.target.id, `err-${event.target.id}`, `Máximo ${formatNumber(disponible)} en esta caja: quedan ${formatNumber(modelo.maximo)} de «${modelo.nombre}» entre todas las cajas.`);
+    }
   });
   contenedor.addEventListener('change', (event) => {
     if (event.target.matches('select[data-caja-campo="clave"]')) render();

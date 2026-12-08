@@ -317,6 +317,9 @@ async function validarLineas(conn, idSolicitud, lineas, idOrden = null) {
   return new Map(rows.map(row => [Number(row.id_orden_detalle), row]));
 }
 
+// Saldo por modelo con datos de la base, dentro de la transacción. Lectura con bloqueo (FOR UPDATE):
+// lee lo último confirmado aunque la transacción ya tenga una instantánea y bloquea las líneas, de
+// modo que registrar y confirmarBorrador (por orden o por solicitud) no consumen a la vez el mismo saldo.
 async function validarCantidadPendiente(conn, lineas) {
   const ids = lineas.map(line => line.id_orden_detalle);
   const [rows] = await conn.query(`SELECT od.id_orden_detalle,od.cantidad_pedida,
@@ -324,7 +327,7 @@ async function validarCantidadPendiente(conn, lineas) {
     FROM orden_detalles od
     LEFT JOIN recepcion_detalles rd ON rd.id_orden_detalle=od.id_orden_detalle
     LEFT JOIN recepciones r ON r.id_recepcion=rd.id_recepcion AND r.estado='Confirmada'
-    WHERE od.id_orden_detalle IN (?) GROUP BY od.id_orden_detalle,od.cantidad_pedida`, [ids]);
+    WHERE od.id_orden_detalle IN (?) GROUP BY od.id_orden_detalle,od.cantidad_pedida FOR UPDATE`, [ids]);
   const actuales = new Map(rows.map(row => [Number(row.id_orden_detalle), row]));
   for (const line of lineas) {
     const actual = actuales.get(Number(line.id_orden_detalle));
@@ -519,7 +522,7 @@ export const recepcionesService = {
           entradas_kardex: details.reduce((total, d) => total + Number(d.cantidad_conforme), 0) } });
       await conn.commit();
       return this.obtenerRecepcionOrden(Number(idOrden), Number(idRecepcion));
-    } catch (error) { await conn.rollback(); throw error; }
+    } catch (error) { await conn.rollback(); throw errorDeConcurrencia(error) || error; }
     finally { conn.release(); }
   },
   async cancelarBorrador(idOrden,idRecepcion) {

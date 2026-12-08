@@ -29,6 +29,8 @@
 .caja-editor-tabla td { vertical-align: middle; }
 .caja-editor-tabla select { min-width: 180px; }
 .caja-editor-numero { width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+.caja-editor-tabla .field-error { display: block; max-width: 220px; }
+.caja-editor-tabla .field-error:empty { display: none; }
 .caja-editor-quitar-fila { width: 48px; text-align: right; }
 .caja-editor-quitar-fila .btn-icon-outline { width: 32px; height: 32px; }
 .caja-editor-pie { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--border); }
