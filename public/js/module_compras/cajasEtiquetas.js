@@ -1,16 +1,22 @@
 import { http, formatNumber } from '../utils.js';
 import { esc } from './ordenesCompraUi.js';
-import { fechaHora } from './distribucion.js';
+import { fechaCorta, fechaHora } from './distribucion.js';
+import { rutaEmbalajeContrato } from '../shared/embalajeCalculos.js';
 
-// Etiquetas imprimibles de las cajas CR- de un lote (A4, dos por fila). Cada etiqueta lleva el código,
-// el QR (que solo contiene la URL pública /cajas/CODIGO), la URL legible y los datos del lote.
-// Los códigos ya existen: imprimir o reimprimir no crea ni cambia nada.
+// Etiquetas imprimibles (A4, dos por fila) de las cajas CR- de un lote y de las cajas CD- activas de un contrato.
+// Cada etiqueta lleva el código, el QR (que solo contiene la URL pública /cajas/CODIGO), la URL legible y
+// los datos de su origen. Los códigos ya existen: imprimir o reimprimir no crea ni cambia nada.
 
 const idValido = valor => /^\d+$/.test(String(valor || '')) && Number(valor) > 0;
+export const NOTA_CONTENIDO_VARIABLE = 'Contenido sujeto a cambios hasta confirmar el despacho.';
 
+// CR-: { orden, recepcion, caja }. CD-: { contrato, caja }. null si el enlace no es válido.
 export function parametrosEtiquetas(hash = globalThis.location?.hash || '') {
   const params = new URLSearchParams(String(hash).split('?')[1] || '');
-  const orden = params.get('orden'), recepcion = params.get('recepcion'), caja = params.get('caja');
+  const orden = params.get('orden'), recepcion = params.get('recepcion'), caja = params.get('caja'), contrato = params.get('contrato');
+  if (contrato != null && orden == null && recepcion == null) {
+    return idValido(contrato) ? { contrato: Number(contrato), caja: caja || null } : null;
+  }
   if (!idValido(orden) || !idValido(recepcion)) return null;
   return { orden: Number(orden), recepcion: Number(recepcion), caja: caja || null };
 }
@@ -48,6 +54,41 @@ export function etiquetaHtml(caja, recepcion) {
   </article>`;
 }
 
+const imagenQr = codigo => `<img class="caja-etiqueta-qr" src="/api/cajas/${encodeURIComponent(codigo)}/qr.svg" alt="QR de la caja ${esc(codigo)}" width="120" height="120">`;
+
+// Etiqueta de una caja de despacho CD- activa. Mientras no se confirme el despacho, avisa que el contenido puede cambiar.
+export function etiquetaDespachoHtml(caja, embalaje) {
+  const despacho = embalaje.despacho?.estado === 'Confirmado' ? embalaje.despacho : null;
+  const contenido = caja.contenidos.map(c => `<li><span>${esc(c.modelo)}${c.presentacion ? ` · ${esc(c.presentacion)}` : ''}</span><strong>${formatNumber(c.cantidad)}</strong></li>`).join('');
+  return `<article class="caja-etiqueta" aria-label="Etiqueta ${esc(caja.codigo)}">
+    <header><strong class="caja-etiqueta-codigo">${esc(caja.codigo)}</strong><span>Caja ${formatNumber(caja.numero_caja)}</span></header>
+    <div class="caja-etiqueta-cuerpo">
+      ${imagenQr(caja.codigo)}
+      <dl><div><dt>Colegio</dt><dd>${esc(embalaje.colegio || '—')}</dd></div>
+        <div><dt>Contrato</dt><dd>${esc(embalaje.id_contrato_api ? `Contrato ${embalaje.id_contrato_api}` : 'Contrato manual')}</dd></div>
+        <div><dt>Despacho</dt><dd>${esc(embalaje.codigo_despacho)}${despacho ? '' : ' (pendiente)'}</dd></div>
+        <div><dt>Entrega</dt><dd>${esc(embalaje.fecha_entrega ? fechaCorta(embalaje.fecha_entrega) : '—')}</dd></div></dl>
+    </div>
+    <ul class="caja-etiqueta-contenido">${contenido}</ul>
+    ${caja.observaciones ? `<p class="caja-etiqueta-nota">${esc(caja.observaciones)}</p>` : ''}
+    ${despacho ? '' : `<p class="caja-etiqueta-nota caja-etiqueta-aviso">${esc(NOTA_CONTENIDO_VARIABLE)}</p>`}
+    <p class="caja-etiqueta-url">${esc(caja.url || '')}</p>
+  </article>`;
+}
+
+// Cajas CD- imprimibles: solo activas. Pedir una anulada o ajena se informa en lugar de imprimirla.
+export function cajasDespachoImprimibles(embalaje, codigo = null) {
+  const cajas = embalaje.cajas || [];
+  if (codigo) {
+    const caja = cajas.find(c => c.codigo === codigo);
+    if (!caja) return { error: 'La caja indicada no pertenece a este contrato.' };
+    if (caja.estado !== 'Activa') return { error: `La caja ${caja.codigo} está anulada: no se imprime su etiqueta. Retira la etiqueta anterior si existe.` };
+    return { cajas: [caja] };
+  }
+  const activas = cajas.filter(c => c.estado === 'Activa');
+  return activas.length ? { cajas: activas } : { error: 'El contrato no tiene cajas activas: no hay etiquetas que imprimir.' };
+}
+
 export async function init() {
   const raiz = document.getElementById('cajasEtiquetasModulo');
   const estado = raiz.querySelector('[data-estado]');
@@ -56,18 +97,35 @@ export async function init() {
   const imprimir = raiz.querySelector('[data-imprimir]');
   const error = (texto) => { estado.textContent = texto; estado.classList.add('distribucion-error'); estado.setAttribute('role', 'alert'); hoja.hidden = true; };
 
+  const nota = raiz.querySelector('[data-nota]');
+
   const params = parametrosEtiquetas();
-  if (!params) { error('El enlace de etiquetas no es válido. Ábrelo desde el detalle de un lote en Recepciones.'); return; }
-  raiz.querySelector('[data-volver]').href = `#/recepciones/entradas?orden=${params.orden}`;
+  if (!params) { error('El enlace de etiquetas no es válido. Ábrelo desde el detalle de un lote en Recepciones o de un contrato en Embalaje.'); return; }
+  const despacho = params.contrato != null;
+  raiz.querySelector('[data-volver]').href = despacho ? rutaEmbalajeContrato(params.contrato) : `#/recepciones/entradas?orden=${params.orden}`;
   try {
-    const { data: recepcion } = await http(`/api/recepciones/ordenes/${params.orden}/recepciones/${params.recepcion}`);
-    const cajas = (recepcion.cajas || []).filter(caja => !params.caja || caja.codigo === params.caja);
-    if (!cajas.length) { error(params.caja ? 'La caja indicada no pertenece a este lote.' : 'Este lote se registró sin cajas: no hay etiquetas que imprimir.'); return; }
-    hoja.innerHTML = cajas.map(caja => etiquetaHtml(caja, recepcion)).join('');
+    let cajas;
+    if (despacho) {
+      const { data: embalaje } = await http(`/api/embalajes/contratos/${params.contrato}`);
+      const imprimibles = cajasDespachoImprimibles(embalaje, params.caja);
+      if (imprimibles.error) { error(imprimibles.error); return; }
+      cajas = imprimibles.cajas;
+      hoja.innerHTML = cajas.map(caja => etiquetaDespachoHtml(caja, embalaje)).join('');
+      estado.textContent = `${embalaje.colegio || 'Contrato'} · ${embalaje.codigo_despacho} · ${formatNumber(cajas.length)} ${cajas.length === 1 ? 'etiqueta' : 'etiquetas'}`;
+      if (nota && embalaje.despacho?.estado !== 'Confirmado') {
+        nota.textContent = `El despacho aún no está confirmado: ${NOTA_CONTENIDO_VARIABLE.toLowerCase()} Si cambias una caja, reimprime su etiqueta; conserva el mismo código.`;
+        nota.hidden = false;
+      }
+    } else {
+      const { data: recepcion } = await http(`/api/recepciones/ordenes/${params.orden}/recepciones/${params.recepcion}`);
+      cajas = (recepcion.cajas || []).filter(caja => !params.caja || caja.codigo === params.caja);
+      if (!cajas.length) { error(params.caja ? 'La caja indicada no pertenece a este lote.' : 'Este lote se registró sin cajas: no hay etiquetas que imprimir.'); return; }
+      hoja.innerHTML = cajas.map(caja => etiquetaHtml(caja, recepcion)).join('');
+      estado.textContent = `${recepcion.codigo_lote} · ${formatNumber(cajas.length)} ${cajas.length === 1 ? 'etiqueta' : 'etiquetas'}${recepcion.estado !== 'Confirmada' ? ` · Lote ${recepcion.estado.toLowerCase()}` : ''}`;
+    }
     const aviso = advertenciaOrigen(cajas[0].url);
     advertencia.textContent = aviso;
     advertencia.hidden = !aviso;
-    estado.textContent = `${recepcion.codigo_lote} · ${formatNumber(cajas.length)} ${cajas.length === 1 ? 'etiqueta' : 'etiquetas'}${recepcion.estado !== 'Confirmada' ? ` · Lote ${recepcion.estado.toLowerCase()}` : ''}`;
     hoja.hidden = false;
     // Se imprime cuando los QR terminaron de cargar; si alguno falla, se avisa en lugar de imprimir una etiqueta sin QR.
     const resultados = await Promise.allSettled([...hoja.querySelectorAll('img')].map(img => img.decode()));
@@ -79,6 +137,6 @@ export async function init() {
     imprimir.disabled = false;
     imprimir.addEventListener('click', () => window.print());
   } catch (e) {
-    error(e?.status === 403 ? 'Acceso denegado: no tienes permiso para consultar recepciones.' : e?.message || 'No se pudieron cargar las etiquetas.');
+    error(e?.status === 403 ? `Acceso denegado: no tienes permiso para consultar ${despacho ? 'el embalaje' : 'recepciones'}.` : e?.message || 'No se pudieron cargar las etiquetas.');
   }
 }

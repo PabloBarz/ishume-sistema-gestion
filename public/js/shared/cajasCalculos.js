@@ -44,10 +44,11 @@ export function rutaConsultaCaja(codigo) {
 // conformes son el resto. En reposiciones todas las unidades son conformes y solo se indica la cantidad.
 //   recepción:  { observaciones?, contenidos: [{ id_orden_detalle, cantidad_recibida, cantidad_danada, cantidad_incorrecta }] }
 //   reposición: { observaciones?, contenidos: [{ id_modelo, cantidad }] }
+//   despacho (CD-, módulo Embalaje): misma forma que reposición; cantidad = unidades embaladas.
 // El resultado normalizado usa `clave` (id_orden_detalle o id_modelo) y las cuatro cantidades.
 
 export const LIMITES_CAJAS = Object.freeze({ cajas: 200, contenidos: 100, cantidad: 1000000, observaciones: 255 });
-export const MODOS_CAJA = Object.freeze({ recepcion: 'id_orden_detalle', reposicion: 'id_modelo' });
+export const MODOS_CAJA = Object.freeze({ recepcion: 'id_orden_detalle', reposicion: 'id_modelo', despacho: 'id_modelo' });
 
 const errorCajas = message => Object.assign(new Error(message), { status: 400 });
 const entero = valor => (valor === '' || valor == null || typeof valor === 'boolean' ? NaN : Number(valor));
@@ -82,7 +83,7 @@ export function normalizarCajas(cajas, modo) {
         if (!Number.isSafeInteger(clave) || clave < 1) throw errorCajas(`La caja ${numero} tiene un modelo inválido.`);
         if (vistos.has(clave)) throw errorCajas(`La caja ${numero} repite un modelo: suma sus cantidades en una sola fila.`);
         vistos.add(clave);
-        if (modo === 'reposicion') {
+        if (modo === 'reposicion' || modo === 'despacho') {
           const cantidad = entero(contenido.cantidad);
           if (!cantidadCaja(cantidad) || cantidad < 1) throw errorCajas(`Revisa las cantidades de la caja ${numero}.`);
           return { clave, cantidad_recibida: cantidad, cantidad_conforme: cantidad, cantidad_danada: 0, cantidad_incorrecta: 0 };
@@ -150,6 +151,13 @@ export function verificarCajasContraLineas(cajas, lineas) {
 // Ruta interna de la vista de etiquetas de un lote; con `codigo`, solo la etiqueta de esa caja.
 export function rutaEtiquetasCajas(idOrden, idRecepcion, codigo = null) {
   const params = new URLSearchParams({ orden: String(idOrden), recepcion: String(idRecepcion) });
+  if (codigo) params.set('caja', codigo);
+  return `#/cajas/etiquetas?${params}`;
+}
+
+// Ruta de las etiquetas de las cajas CD- activas de un contrato; con `codigo`, solo la de esa caja.
+export function rutaEtiquetasContrato(idContrato, codigo = null) {
+  const params = new URLSearchParams({ contrato: String(idContrato) });
   if (codigo) params.set('caja', codigo);
   return `#/cajas/etiquetas?${params}`;
 }

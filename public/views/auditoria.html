@@ -1,0 +1,69 @@
+<section class="auditoria-page" aria-labelledby="auditoria-title">
+  <header class="page-header auditoria-header">
+    <div>
+      <h1 class="page-title" id="auditoria-title">Auditoría</h1>
+      <p class="page-subtitle">Registro de acciones de los usuarios del sistema. Solo lectura: los eventos no se pueden modificar ni eliminar.</p>
+    </div>
+  </header>
+
+  <section class="card-panel auditoria-panel" aria-labelledby="auditoria-list-title">
+    <div class="panel-header auditoria-panel-header">
+      <div>
+        <h2 class="panel-title" id="auditoria-list-title">Eventos registrados</h2>
+        <span class="panel-caption">Del más reciente al más antiguo</span>
+      </div>
+    </div>
+
+    <form class="auditoria-filters" id="auditoriaFiltros" novalidate>
+      <label class="auditoria-field auditoria-search-field">
+        <span>Buscar usuario</span>
+        <span class="search-input-wrap">
+          <i class="bi bi-search search-icon" aria-hidden="true"></i>
+          <input class="search-input" id="auditoriaBuscarUsuario" type="search" placeholder="Usuario o nombre" autocomplete="off" maxlength="60">
+        </span>
+      </label>
+      <label class="auditoria-field">
+        <span>Usuario</span>
+        <select class="filter-select" id="auditoriaUsuario">
+          <option value="">Todos los usuarios</option>
+        </select>
+      </label>
+      <label class="auditoria-field">
+        <span>Módulo</span>
+        <select class="filter-select" id="auditoriaModulo">
+          <option value="">Todos los módulos</option>
+        </select>
+      </label>
+      <label class="auditoria-field">
+        <span>Tipo de acción</span>
+        <select class="filter-select" id="auditoriaAccion">
+          <option value="">Todas las acciones</option>
+        </select>
+      </label>
+      <label class="auditoria-field">
+        <span>Resultado</span>
+        <select class="filter-select" id="auditoriaResultado">
+          <option value="">Todos</option>
+        </select>
+      </label>
+      <label class="auditoria-field">
+        <span>Desde</span>
+        <input class="input-custom" id="auditoriaDesde" type="date">
+      </label>
+      <label class="auditoria-field">
+        <span>Hasta</span>
+        <input class="input-custom" id="auditoriaHasta" type="date">
+      </label>
+      <button class="btn-cancel auditoria-clear" id="auditoriaLimpiar" type="button" hidden>
+        <i class="bi bi-x-circle" aria-hidden="true"></i> Limpiar filtros
+      </button>
+    </form>
+
+    <p class="auditoria-filter-error" id="auditoriaErrorFiltros" role="alert" hidden></p>
+    <small class="auditoria-catalog-error" id="auditoriaErrorCatalogo" role="status" hidden></small>
+    <div class="auditoria-state" id="auditoriaEstado" role="status" aria-live="polite" hidden></div>
+    <div class="auditoria-table-panel" id="auditoriaTabla" aria-busy="false"></div>
+
+    <footer id="auditoriaPaginacion"></footer>
+  </section>
+</section>

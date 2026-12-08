@@ -55,6 +55,7 @@ export function fichaHtml(caja) {
       <h2><span>${esc(caja.codigo)}</span> <span class="badge ${CLASE_TONO[caja.estado.tono] || 'badge-neutral'}">${esc(caja.estado.texto)}</span></h2>
       ${caja.titulo ? `<p>${esc(caja.titulo)}${caja.subtitulo ? ` · ${esc(caja.subtitulo)}` : ''}</p>` : ''}
     </div><button class="btn-secondary-action" type="button" data-actualizar><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button></header>
+    ${caja.aviso ? `<p class="distribucion-error caja-aviso" role="alert"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> ${esc(caja.aviso)}</p>` : ''}
     <section class="card-panel" aria-labelledby="cajaDatosTitulo"><div class="panel-header"><h3 class="panel-title" id="cajaDatosTitulo">Datos de la caja</h3></div>
       <div class="distribucion-vacio-panel">${resumen}</div></section>
     ${caja.secciones.map(seccionHtml).join('')}

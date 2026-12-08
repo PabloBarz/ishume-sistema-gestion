@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { registrarAuditoria } from './auditoriaService.js';
 
 export class AuthenticationError extends Error {
   constructor(message = 'Credenciales o sesión no válidas.') {
@@ -76,11 +77,18 @@ export function createAuthService({ pool, config, bcryptImpl = bcrypt, jwtImpl =
         'UPDATE usuarios SET ultimo_acceso = NOW() WHERE id_usuario = ?',
         [row.id_usuario],
       );
-      await connection.execute(
+      const sessionInsert = await connection.execute(
         `INSERT INTO sesiones_usuario (id_usuario, jti_hash, expira_en)
          VALUES (?, ?, ?)`,
         [row.id_usuario, hashJti(jti), sessionExpiry],
       );
+      // Auditoría en la misma transacción: identifica usuario y sesión (nunca el token ni el jti).
+      await registrarAuditoria(connection, {
+        usuario: { id_usuario: row.id_usuario },
+        id_sesion: sessionInsert?.[0]?.insertId,
+        id_entidad: row.id_usuario,
+        descripcion: `Inicio de sesión de ${row.username}.`,
+      });
       await connection.commit();
       transactionStarted = false;
       return { token, user: safeUser(row), expiresAt: null };

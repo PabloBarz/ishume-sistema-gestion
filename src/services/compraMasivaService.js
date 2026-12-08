@@ -5,6 +5,7 @@ import { pool } from '../config/db.js';
 import { contratoService } from './contratoService.js';
 import { proveedorService } from './proveedorService.js';
 import { withModelImageUrl } from './modelImageService.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 const revisiones = new Map();
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -114,6 +115,8 @@ export const compraMasivaService = {
         orden.importe_acordado!=null&&
         (orden.adelanto_acordado==null||Number(orden.adelanto_acordado)<=Number(orden.importe_acordado)));
       await conn.query("UPDATE ordenes_compra SET estado='Pendiente de aprobación' WHERE id_orden=? AND estado='Borrador'", [Number(id)]);
+      await registrarAuditoria(conn, { id_entidad: Number(id), descripcion: 'Orden enviada a aprobación.',
+        antes: { estado: orden.estado }, despues: { estado: 'Pendiente de aprobación' } });
       await conn.commit();
       return { id_orden: Number(id), estado: 'Pendiente de aprobación' };
     } catch (error) { await conn.rollback(); throw error; }
@@ -133,6 +136,8 @@ export const compraMasivaService = {
         throw fail('La orden no tiene una cotización aceptada.',409);
       validarAprobacionOrden(orden.estado);
       await conn.query("UPDATE ordenes_compra SET estado='Aprobada' WHERE id_orden=?", [Number(id)]);
+      await registrarAuditoria(conn, { id_entidad: Number(id), descripcion: 'Orden aprobada.',
+        antes: { estado: orden.estado }, despues: { estado: 'Aprobada' } });
       await conn.commit();
       return { id_orden: Number(id), estado: 'Aprobada' };
     } catch (error) { await conn.rollback(); throw error; }
@@ -164,6 +169,10 @@ export const compraMasivaService = {
       }
       for (const orden of pendientes) validarAprobacionOrden(orden.estado);
       await conn.query("UPDATE ordenes_compra SET estado='Aprobada' WHERE id_orden IN (?) AND estado='Pendiente de aprobación'", [pendientes.map(o => o.id_orden)]);
+      await registrarAuditoria(conn, { id_entidad: Number(idSolicitud),
+        descripcion: `Órdenes aprobadas: ${pendientes.map(o => o.codigo).join(', ')}.`,
+        antes: { ordenes: pendientes.map(o => ({ codigo: o.codigo, estado: o.estado })) },
+        despues: { ordenes: pendientes.map(o => ({ codigo: o.codigo, estado: 'Aprobada' })) } });
       await conn.commit();
       return { id_solicitud: Number(idSolicitud), aprobadas: pendientes.map(o => o.codigo), repetida: false };
     } catch (error) { await conn.rollback(); throw error; }
@@ -302,6 +311,15 @@ export const compraMasivaService = {
         generadas.push({ id_orden: insert.insertId, codigo, id_proveedor: orden.id_proveedor });
       }
       const ordenes = await resumenes(conn, generadas.map((o) => o.id_orden));
+      await registrarAuditoria(conn, {
+        id_entidad: generadas.map((o) => o.codigo).join(','),
+        descripcion: `Compra confirmada: ${generadas.length} ${generadas.length === 1 ? 'orden' : 'órdenes'} en borrador.`,
+        despues: {
+          contratos: actual.contratos.map((c) => c.id_contrato),
+          ordenes: actual.ordenes.map((o, i) => ({ codigo: generadas[i].codigo, proveedor: o.razon_social,
+            productos: o.productos.map((p) => ({ id_modelo: p.id_modelo, cantidad: p.cantidad })) })),
+        },
+      });
       await conn.commit();
       revisiones.delete(token);
       return { ordenes, repetida: false };

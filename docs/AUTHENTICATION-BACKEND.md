@@ -22,7 +22,7 @@ The cookie is HttpOnly, uses `Path=/api`, and is Secure by default in production
 
 ## Create the first administrator
 
-After applying the database schema and configuring database/JWT environment variables, run this once from an interactive terminal:
+After applying `database/ishume_bd_unificada.sql` (structure) and `database/ishume_inserts_seguridad.sql` (roles, permissions and role inheritance; the script needs the `administrador` role), and configuring database/JWT environment variables, run this once from an interactive terminal:
 
 ```sh
 node scripts/create-admin.js

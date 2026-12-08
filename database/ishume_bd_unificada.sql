@@ -1,10 +1,20 @@
--- 37 tablas: 30 operativas y 7 de autenticacion/autorizacion.
--- Esquema completo propuesto; las funcionalidades futuras aun requieren backend.
--- Ejecutar solo en base vacia. Fuente unica del esquema de desarrollo.
--- DB_NAME debe apuntar a bd_ishume al utilizar esta instalacion.
--- ISHUME | ESQUEMA UNIFICADO DE DESARROLLO
--- MySQL 8.0.16+ / MariaDB con CHECK y JSON.
--- Ejecutar en una BASE NUEVA. No migra ni borra datos de bases anteriores.
+-- ISHUME | ESQUEMA UNIFICADO (fuente unica de la estructura de la base de datos)
+-- 40 tablas: 32 operativas, 7 de autenticacion/autorizacion y 1 de auditoria.
+-- Incluye cajas de recepcion (CR-), cajas de despacho (CD-) y la auditoria del sistema
+-- con sus triggers. No hay migraciones: en desarrollo la base se recrea desde este archivo.
+--
+-- Instalacion desde cero, en una BASE NUEVA y en este orden:
+--   1. database/ishume_bd_unificada.sql        estructura + contadores de codigos
+--   2. database/ishume_inserts_seguridad.sql   roles, permisos y herencia por rol
+--   3. database/ishume_insert_proveedores.sql  proveedores iniciales
+--   4. database/ishume_inserts_catalogo.sql    categorias, disenios y modelos
+--   Despues, crear el primer Administrador con el bootstrap seguro de Node.js
+--   (scripts/create-admin.js) y configurar DB_NAME=bd_ishume.
+-- Este archivo no carga datos de negocio ni de prueba. No migra ni borra datos de
+-- bases anteriores: no ejecutarlo sobre una base con datos.
+--
+-- MySQL 8.0.16+ (CHECK y JSON). Los triggers de auditoria tienen cuerpo de una sola
+-- sentencia (no requieren DELIMITER) y necesitan el privilegio TRIGGER.
 -- Convencion: identificadores INT UNSIGNED, InnoDB, utf8mb4_unicode_ci.
 -- El sistema externo consume nuestro catalogo y devuelve nuestros id_modelo.
 -- NOTA: la asignacion contractual no equivale a clasificacion fisica.
@@ -309,9 +319,10 @@ CREATE TABLE secuencias_codigo_recepcion (
 ) ENGINE=InnoDB;
 
 -- 14.1 Contadores de codigos de caja: CR-000001 (caja de recepcion) y
--- CD-000001 (caja de despacho, reservado para una fase posterior). Se bloquea
--- la fila del tipo DESPUES de secuencias_codigo_recepcion, dentro de la misma
--- transaccion que registra el lote.
+-- CD-000001 (caja de despacho, modulo Embalaje). Recepciones bloquea la fila CR
+-- DESPUES de secuencias_codigo_recepcion; Embalaje bloquea la fila CD al final,
+-- despues del contrato y de sus cajas. Siempre dentro de la transaccion que
+-- registra las cajas.
 CREATE TABLE secuencias_codigo_caja (
   tipo ENUM('CR','CD') NOT NULL PRIMARY KEY,
   ultimo_numero BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -590,6 +601,79 @@ CREATE TABLE despacho_evidencias (
     REFERENCES usuarios(id_usuario) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+-- 23.3 Cajas de despacho (CD-) de un contrato, armadas en el modulo Embalaje.
+--      Pertenecen al CONTRATO (no al despacho): el despacho se crea recien al confirmarse y se
+--      obtiene por despachos.id_contrato (UNIQUE). Sin relacion con las cajas de recepcion (CR-).
+--      codigo (CD-000001) es el contenido del QR: nunca cambia ni se reutiliza.
+--      numero_caja: MAX+1 del contrato (anuladas incluidas); no cambia y puede tener huecos.
+--      clave_operacion: UUID generado por el cliente para cada caja nueva (idempotencia).
+--      estado es el UNICO estado guardado y solo indica la anulacion logica; los demas
+--      estados (en embalaje, completo, despachada) se calculan. Nunca se borra una caja.
+--      responsable: usuario de la sesion que la registro; se conserva al editar.
+--      fecha_actualizacion: solo la ULTIMA modificacion (no hay historial de versiones).
+--      Se edita o anula solo mientras no exista despacho Pendiente o Confirmado del contrato.
+CREATE TABLE despacho_cajas (
+  id_despacho_caja INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  codigo VARCHAR(20) NOT NULL,
+  id_contrato INT UNSIGNED NOT NULL,
+  numero_caja SMALLINT UNSIGNED NOT NULL,
+  clave_operacion CHAR(36) NOT NULL,
+  estado ENUM('Activa','Anulada') NOT NULL DEFAULT 'Activa',
+  observaciones VARCHAR(255) NULL,
+  responsable VARCHAR(120) NOT NULL,
+  fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  fecha_actualizacion DATETIME NULL,
+  fecha_anulacion DATETIME NULL,
+  responsable_anulacion VARCHAR(120) NULL,
+  motivo_anulacion VARCHAR(255) NULL,
+  CONSTRAINT uq_dc_codigo UNIQUE (codigo),
+  CONSTRAINT uq_dc_contrato_numero UNIQUE (id_contrato, numero_caja),
+  CONSTRAINT uq_dc_clave_operacion UNIQUE (clave_operacion),
+  CONSTRAINT ck_dc_codigo CHECK (codigo LIKE 'CD-%' AND CHAR_LENGTH(codigo) BETWEEN 9 AND 15),
+  CONSTRAINT ck_dc_numero CHECK (numero_caja > 0),
+  CONSTRAINT ck_dc_responsable CHECK (CHAR_LENGTH(TRIM(responsable)) > 0),
+  -- Activa: sin datos de anulacion. Anulada: fecha, responsable y motivo obligatorios,
+  -- y responsable y motivo no pueden contener solo espacios.
+  CONSTRAINT ck_dc_anulacion CHECK (
+    (
+      estado = 'Activa'
+      AND fecha_anulacion IS NULL
+      AND responsable_anulacion IS NULL
+      AND motivo_anulacion IS NULL
+    )
+    OR
+    (
+      estado = 'Anulada'
+      AND fecha_anulacion IS NOT NULL
+      AND responsable_anulacion IS NOT NULL
+      AND CHAR_LENGTH(TRIM(responsable_anulacion)) > 0
+      AND motivo_anulacion IS NOT NULL
+      AND CHAR_LENGTH(TRIM(motivo_anulacion)) > 0
+    )
+  ),
+  CONSTRAINT fk_dc_contrato FOREIGN KEY (id_contrato)
+    REFERENCES contratos_referencia(id_contrato) ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- 23.4 Contenido de cada caja de despacho, por modelo (sin trazabilidad unitaria).
+--      Un modelo aparece una sola vez por caja. El backend valida que el modelo pertenezca
+--      al contrato y que las cajas activas no superen lo preparado por modelo.
+--      Se modifica solo mientras la caja esta activa y el contrato no tiene despacho;
+--      el contenido de una caja anulada se conserva intacto.
+CREATE TABLE despacho_caja_contenidos (
+  id_despacho_caja_contenido INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id_despacho_caja INT UNSIGNED NOT NULL,
+  id_modelo INT UNSIGNED NOT NULL,
+  cantidad INT UNSIGNED NOT NULL,
+  CONSTRAINT uq_dcc_caja_modelo UNIQUE (id_despacho_caja, id_modelo),
+  CONSTRAINT ck_dcc_cantidad CHECK (cantidad > 0),
+  CONSTRAINT fk_dcc_caja FOREIGN KEY (id_despacho_caja)
+    REFERENCES despacho_cajas(id_despacho_caja) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_dcc_modelo FOREIGN KEY (id_modelo)
+    REFERENCES modelos(id_modelo) ON UPDATE CASCADE ON DELETE RESTRICT,
+  INDEX idx_dcc_modelo (id_modelo)
+) ENGINE=InnoDB;
+
 -- 24. Kardex: movimientos fisicos vinculados a su detalle de origen.
 CREATE TABLE movimientos_inventario (
   id_movimiento INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -670,8 +754,68 @@ CREATE TABLE sesiones_usuario (
   INDEX idx_sesiones_usuario_vigencia (id_usuario, revocada_en, expira_en)
 ) ENGINE=InnoDB;
 
--- Datos iniciales. El primer usuario Administrador se crea posteriormente
--- mediante el proceso seguro de bootstrap en Node.js.
+-- 32. Auditoria del sistema: registro centralizado de acciones de usuarios (solo insercion).
+--     Cada evento se escribe en la MISMA transaccion de la operacion de negocio que describe:
+--     si la operacion se revierte, el evento tambien. Los intentos rechazados o con error se
+--     registran despues, fuera de esa transaccion (resultado Rechazado o Error).
+--     id_usuario: usuario de la sesion; NULL solo en un inicio de sesion fallido.
+--     usuario_intento: siempre NULL (ck_auditoria_usuario). Un inicio de sesion fallido NO guarda
+--     el texto escrito en el campo de usuario, que podria ser una contrasena tecleada por error.
+--     id_sesion: fila de sesiones_usuario (que guarda el hash del jti, no el token).
+--     datos_anteriores / datos_nuevos: instantaneas JSON saneadas por el backend; nunca contienen
+--     contrasenas, hashes, JWT, cookies, claves CSRF ni otras credenciales.
+--     ip / agente_usuario: datos tecnicos de la peticion (ip segun Express; detras de un proxy
+--     requiere configurar trust proxy).
+--     Inmutable: el backend no tiene rutas para modificar ni eliminar eventos y los triggers
+--     trg_auditoria_eventos_sin_update / _sin_delete rechazan UPDATE y DELETE.
+--     Las FK usan RESTRICT (sin CASCADE: las acciones en cascada no activan triggers).
+CREATE TABLE auditoria_eventos (
+  id_evento BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  fecha_evento DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT 'America/Lima (sesion -05:00)',
+  id_usuario INT UNSIGNED NULL,
+  id_sesion BIGINT UNSIGNED NULL,
+  usuario_intento VARCHAR(60) NULL,
+  modulo VARCHAR(40) NOT NULL,
+  accion VARCHAR(60) NOT NULL,
+  entidad VARCHAR(60) NULL,
+  id_entidad VARCHAR(64) NULL,
+  resultado ENUM('Exitoso','Rechazado','Error') NOT NULL,
+  codigo_http SMALLINT UNSIGNED NULL,
+  descripcion VARCHAR(255) NULL,
+  datos_anteriores JSON NULL,
+  datos_nuevos JSON NULL,
+  metodo_http VARCHAR(10) NULL,
+  ruta VARCHAR(255) NULL,
+  ip VARCHAR(45) NULL,
+  agente_usuario VARCHAR(255) NULL,
+  CONSTRAINT ck_auditoria_modulo CHECK (CHAR_LENGTH(TRIM(modulo)) > 0),
+  CONSTRAINT ck_auditoria_accion CHECK (CHAR_LENGTH(TRIM(accion)) > 0),
+  CONSTRAINT ck_auditoria_usuario CHECK (usuario_intento IS NULL),
+  CONSTRAINT ck_auditoria_codigo_http CHECK (codigo_http IS NULL OR codigo_http BETWEEN 100 AND 599),
+  CONSTRAINT fk_auditoria_usuario FOREIGN KEY (id_usuario)
+    REFERENCES usuarios(id_usuario) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  CONSTRAINT fk_auditoria_sesion FOREIGN KEY (id_sesion)
+    REFERENCES sesiones_usuario(id_sesion) ON UPDATE RESTRICT ON DELETE RESTRICT,
+  INDEX idx_auditoria_fecha (fecha_evento, id_evento),
+  INDEX idx_auditoria_usuario_fecha (id_usuario, fecha_evento),
+  INDEX idx_auditoria_modulo_accion_fecha (modulo, accion, fecha_evento),
+  INDEX idx_auditoria_resultado_fecha (resultado, fecha_evento),
+  INDEX idx_auditoria_entidad (entidad, id_entidad),
+  INDEX idx_auditoria_sesion (id_sesion)
+) ENGINE=InnoDB;
+
+-- Rechazo de UPDATE y DELETE (cuerpo de una sola sentencia: no requiere DELIMITER).
+-- TRUNCATE y DROP no activan triggers: el usuario de la aplicacion no debe tener el privilegio DROP.
+CREATE TRIGGER trg_auditoria_eventos_sin_update BEFORE UPDATE ON auditoria_eventos
+  FOR EACH ROW SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'auditoria_eventos es de solo insercion: no se permite modificar eventos.';
+CREATE TRIGGER trg_auditoria_eventos_sin_delete BEFORE DELETE ON auditoria_eventos
+  FOR EACH ROW SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'auditoria_eventos es de solo insercion: no se permite eliminar eventos.';
+
+-- Valores iniciales que forman parte de la estructura: los contadores de codigos.
+-- Sin estas filas el backend no puede numerar lotes ni cajas. Los roles y permisos
+-- se cargan desde database/ishume_inserts_seguridad.sql.
 
 -- Contadores de codigos de lote; deben existir antes de registrar recepciones.
 INSERT INTO secuencias_codigo_recepcion (tipo, ultimo_numero) VALUES
@@ -682,91 +826,6 @@ INSERT INTO secuencias_codigo_recepcion (tipo, ultimo_numero) VALUES
 INSERT INTO secuencias_codigo_caja (tipo, ultimo_numero) VALUES
   ('CR', 0),
   ('CD', 0);
-
-INSERT INTO roles (codigo, nombre, descripcion) VALUES
-  ('administrador', 'Administrador',
-   'Acceso completo y administracion del sistema.'),
-  ('consulta', 'Consulta', 'Perfil base de solo lectura.'),
-  ('operador_confianza', 'Operador de confianza',
-   'Perfil base de lectura; escrituras asignadas por usuario.')
-ON DUPLICATE KEY UPDATE
-  nombre = VALUES(nombre),
-  descripcion = VALUES(descripcion);
-
-INSERT INTO permisos (codigo, modulo, accion, descripcion) VALUES
-  ('usuarios.consultar', 'usuarios', 'consultar', 'Consultar usuarios.'),
-  ('usuarios.registrar', 'usuarios', 'registrar', 'Crear usuarios.'),
-  ('usuarios.editar', 'usuarios', 'editar', 'Editar datos y rol de usuarios.'),
-  ('usuarios.desactivar', 'usuarios', 'desactivar', 'Desactivar usuarios.'),
-  ('usuarios.gestionar_permisos', 'usuarios', 'gestionar_permisos',
-   'Gestionar excepciones individuales.'),
-  ('roles.consultar', 'roles', 'consultar', 'Consultar roles.'),
-  ('roles.gestionar', 'roles', 'gestionar', 'Gestionar roles.'),
-  ('permisos.consultar', 'permisos', 'consultar', 'Consultar permisos.'),
-  ('permisos.gestionar', 'permisos', 'gestionar', 'Gestionar permisos.'),
-
-  ('dashboard.consultar', 'dashboard', 'consultar', 'Consultar dashboard.'),
-  ('inventario.consultar', 'inventario', 'consultar', 'Consultar catalogo.'),
-
-  ('categorias.consultar', 'categorias', 'consultar', 'Consultar categorias.'),
-  ('categorias.registrar', 'categorias', 'registrar', 'Registrar categorias.'),
-  ('categorias.editar', 'categorias', 'editar', 'Editar categorias.'),
-  ('categorias.cambiar_estado', 'categorias', 'cambiar_estado',
-   'Activar o desactivar categorias.'),
-
-  ('disenios.consultar', 'disenios', 'consultar', 'Consultar disenios.'),
-  ('disenios.registrar', 'disenios', 'registrar', 'Registrar disenios.'),
-  ('disenios.editar', 'disenios', 'editar', 'Editar disenios.'),
-  ('disenios.cambiar_estado', 'disenios', 'cambiar_estado',
-   'Activar o desactivar disenios.'),
-
-  ('modelos.consultar', 'modelos', 'consultar', 'Consultar modelos.'),
-  ('modelos.registrar', 'modelos', 'registrar', 'Registrar modelos.'),
-  ('modelos.editar', 'modelos', 'editar', 'Editar modelos.'),
-  ('modelos.cambiar_estado', 'modelos', 'cambiar_estado',
-   'Activar o desactivar modelos.'),
-
-  ('proveedores.consultar', 'proveedores', 'consultar', 'Consultar proveedores.'),
-
-  ('compras.consultar', 'compras', 'consultar', 'Consultar compras y solicitudes.'),
-  ('compras.revisar', 'compras', 'revisar', 'Revisar compras.'),
-  ('compras.confirmar', 'compras', 'confirmar', 'Confirmar compras.'),
-  ('compras.aprobar', 'compras', 'aprobar', 'Aprobar órdenes de compra.'),
-
-  ('colegios.consultar', 'colegios', 'consultar', 'Consultar colegios.'),
-  ('contratos.consultar', 'contratos', 'consultar', 'Consultar contratos.'),
-
-  ('pagos.consultar', 'pagos', 'consultar', 'Consultar pagos, documentos y abonos.'),
-  ('pagos.registrar_documento', 'pagos', 'registrar_documento',
-   'Registrar documentos de pago.'),
-  ('pagos.registrar_abono', 'pagos', 'registrar_abono', 'Registrar abonos.'),
-  ('pagos.corregir_abono', 'pagos', 'corregir_abono', 'Corregir abonos.'),
-  ('kardex.consultar', 'kardex', 'consultar', 'Consultar movimientos de inventario.')
-ON DUPLICATE KEY UPDATE
-  modulo = VALUES(modulo),
-  accion = VALUES(accion),
-  descripcion = VALUES(descripcion);
-
--- Administrador queda asociado a todo el catalogo inicial.
-INSERT IGNORE INTO rol_permisos (id_rol, id_permiso)
-SELECT r.id_rol, p.id_permiso
-FROM roles AS r
-CROSS JOIN permisos AS p
-WHERE r.codigo = 'administrador';
-
--- Consulta y Operador heredan lectura operativa; sus escrituras se asignan
--- como excepciones en usuario_permisos.
-INSERT IGNORE INTO rol_permisos (id_rol, id_permiso)
-SELECT r.id_rol, p.id_permiso
-FROM roles AS r
-JOIN permisos AS p
-  ON p.accion = 'consultar'
- AND p.modulo IN (
-   'dashboard', 'inventario', 'categorias', 'disenios', 'modelos',
-   'proveedores', 'compras', 'colegios', 'contratos', 'pagos', 'kardex'
- )
-WHERE r.codigo IN ('consulta', 'operador_confianza');
-
 
 -- REGLAS TRANSACCIONALES A IMPLEMENTAR EN EL BACKEND:
 -- A. Los contratos externos devuelven modelos.id_modelo de nuestro catalogo.
@@ -782,8 +841,8 @@ WHERE r.codigo IN ('consulta', 'operador_confianza');
 --    a esa linea (extras incluidas). Preparar no genera movimientos de Kardex.
 -- G. Confirmar despacho completo exige todas las lineas preparadas,
 --    sin duplicar confirmacion; registrar cantidades por pedido.
--- H. movimientos_inventario ya existe; falta integrar su generacion
---    transaccional con la confirmacion de recepciones y despachos.
+-- H. movimientos_inventario: entradas al confirmar recepciones (REC/REP, unidades conformes)
+--    y salidas al confirmar el despacho, en la misma transaccion de cada operacion.
 -- I. Usar transacciones, bloqueo de filas y controles de idempotencia.
 -- J. No asumir que productos asignados documentalmente ya estan separados.
 -- L. No usar modelos.precio como costo real de compra; solicitudes_cotizacion.importe_acordado

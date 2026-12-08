@@ -6,6 +6,7 @@ import {
   createOptionalAuthenticationMiddleware,
   createPermissionMiddleware,
 } from '../middleware/authentication.js';
+import { registrarAccesoDenegado } from '../middleware/auditoria.js';
 
 let runtime;
 let lastConfigurationError;
@@ -48,15 +49,28 @@ export function requirePermission(permissionCode) {
       return current.service.hasPermission(idUsuario, code);
     },
   })(permissionCode);
-  return (req, res, next) => {
+  // La decisión es la de createPermissionMiddleware, sin cambios. Solo cuando esa decisión fue
+  // «403: sin permiso» (no continuó la cadena) se deja constancia en la auditoría, tras responder.
+  return async (req, res, next) => {
     if (!getAuthRuntime()) return res.status(503).json({ error: 'Autenticación no configurada.' });
-    return checkPermission(req, res, next);
+    let continuo = false;
+    await checkPermission(req, res, (...argumentos) => { continuo = true; return next(...argumentos); });
+    if (!continuo && res.statusCode === 403) {
+      await registrarAccesoDenegado(req, {
+        entidad: 'permiso', requisito: permissionCode,
+        descripcion: `Acceso denegado: se requiere el permiso ${permissionCode}.`,
+      });
+    }
   };
 }
 
 export function requireAdministrator(req, res, next) {
   if (req.auth?.rol !== 'administrador') {
-    return res.status(403).json({ error: 'Solo el Administrador puede gestionar usuarios.' });
+    res.status(403).json({ error: 'Solo el Administrador puede gestionar usuarios.' });
+    return registrarAccesoDenegado(req, {
+      entidad: 'rol', requisito: 'administrador',
+      descripcion: 'Acceso denegado: la gestión de usuarios requiere el rol Administrador.',
+    });
   }
   return next();
 }

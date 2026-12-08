@@ -6,6 +6,7 @@ import {
   lineasSinCobertura, pendientePreparacion, porcentajePreparacion,
 } from '../../public/js/shared/preparacionCalculos.js';
 import { ESTADOS_DESPACHO_BLOQUEANTE } from '../../public/js/shared/despachoCalculos.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 // Preparación (armado) por contrato: registra avances progresivos sobre las unidades que Distribución
 // ya clasificó hacia cada línea contractual (id_detalle_contrato), extras incluidas.
@@ -295,6 +296,13 @@ export function createPreparacionService({ pool = poolPredeterminado } = {}) {
             SELECT ?,a.id_avance,?,?,a.fecha_registro FROM preparacion_avances a WHERE a.id_avance=?`,
           [idPreparacion, item.id_detalle_contrato, item.cantidad, idAvance]);
         }
+        await registrarAuditoria(conn, () => {
+          const unidadesAvance = total(items, 'cantidad');
+          return { id_entidad: idContrato, descripcion: `Avance ${idAvance} registrado: ${unidades(unidadesAvance)} ${unidadesAvance === 1 ? 'preparada' : 'preparadas'}.`,
+            antes: { preparadas_por_linea: Object.fromEntries(items.map(item => [item.id_detalle_contrato, preparadas.get(n(item.id_detalle_contrato)) || 0])) },
+            despues: { id_avance: idAvance, observaciones: solicitud.observaciones ?? null,
+              lineas: items.map(item => ({ id_detalle_contrato: item.id_detalle_contrato, cantidad: item.cantidad })) } };
+        });
         await conn.commit();
         const cantidadTotal = total(items, 'cantidad');
         return { repetida: false, id_avance: idAvance, cantidad_total: cantidadTotal, lineas: items,

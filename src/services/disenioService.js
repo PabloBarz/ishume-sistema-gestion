@@ -1,4 +1,11 @@
 import { pool } from '../config/db.js';
+import { registrarAuditoria } from './auditoriaService.js';
+
+// Datos del diseño que se guardan en la auditoría (antes/después).
+const auditoriaDisenio = (d) => ({
+  nombre_diseno: d.nombre_diseno, id_categoria: Number(d.id_categoria), categoria: d.nombre_categoria ?? null,
+  id_proveedor: Number(d.id_proveedor), proveedor: d.nombre_proveedor ?? null, estado: Number(d.estado),
+});
 
 function apiError(message, status) {
   return Object.assign(new Error(message), { status });
@@ -135,7 +142,11 @@ export const disenioService = {
           VALUES (?, ?, ?)`,
         [idCategoria, idProveedor, nombre],
       );
-      return buscarPorId(result.insertId, connection);
+      const creado = await buscarPorId(result.insertId, connection);
+      await registrarAuditoria(connection, {
+        id_entidad: creado.id_diseno, descripcion: `Diseño ${creado.nombre_diseno} creado.`, despues: auditoriaDisenio(creado),
+      });
+      return creado;
     });
   },
 
@@ -161,7 +172,12 @@ export const disenioService = {
         [idCategoria, idProveedor, nombre, id],
       );
       if (result.affectedRows === 0) await buscarPorId(id, connection);
-      return buscarPorId(id, connection);
+      const actualizado = await buscarPorId(id, connection);
+      await registrarAuditoria(connection, {
+        id_entidad: id, descripcion: `Diseño ${actualizado.nombre_diseno} editado.`,
+        antes: auditoriaDisenio(categoriaAnterior), despues: auditoriaDisenio(actualizado),
+      });
+      return actualizado;
     });
   },
 
@@ -204,6 +220,10 @@ export const disenioService = {
            WHERE id_diseno = ?`,
           [estado, id],
         );
+        await registrarAuditoria(connection, {
+          id_entidad: id, descripcion: `Diseño ${disenio.nombre_diseno} ${estado === 1 ? 'activado' : 'desactivado'}.`,
+          antes: { estado: Number(disenio.estado) }, despues: { estado },
+        });
       }
       return { ...disenio, estado };
     });

@@ -143,5 +143,5 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 
 - Seguimiento.
 - Sistema de cajas.
-- Migración para bases existentes.
+- Bases existentes: el proyecto no usa migraciones; en desarrollo se recrean desde `database/ishume_bd_unificada.sql`.
 - Si una compra se cancela después de distribuir y preparar, lo preparado puede superar lo distribuido. El detalle lo muestra como alerta y no se corrige automáticamente.

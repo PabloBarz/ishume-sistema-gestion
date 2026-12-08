@@ -24,11 +24,17 @@ test('correcciones: importes exactos, fecha real, método, observación, motivo 
 test('MariaDB/MySQL aislado: edición, auditoría, concurrencia, idempotencia, rollback y recuperación',{
   skip:process.env.TEST_CORRECCIONES_MYSQL!=='1',timeout:60000,
 },async()=>{
-  // Nunca usa bd_ishume para operaciones de escritura. Servicio importado tras elegir base temporal.
+  // Nunca usa DB_* (.env): solo el servidor de pruebas explícito TEST_DB_HOST/PORT/USER/PASSWORD, en una
+  // base temporal propia. Sin esa configuración falla antes de abrir cualquier conexión.
   const base='ishume_test_correcciones_'+randomUUID().replaceAll('-','');
   assert.match(base,/^ishume_test_correcciones_[a-f0-9]{32}$/);
-  const opciones={host:process.env.DB_HOST||'localhost',user:process.env.DB_USER,password:process.env.DB_PASSWORD,port:Number(process.env.DB_PORT||3306),multipleStatements:true};
-  const admin=await mysql.createConnection(opciones),nombreAnterior=process.env.DB_NAME;
+  const nombreAnterior=process.env.TEST_DB_NAME;
+  process.env.TEST_DB_NAME=base;
+  const restaurarNombre=()=>{if(nombreAnterior===undefined)delete process.env.TEST_DB_NAME;else process.env.TEST_DB_NAME=nombreAnterior;};
+  const db=await import('../src/config/db.js');
+  const {opciones:aislada,motivo}=db.configuracionBasePruebas(process.env);
+  if(!aislada){restaurarNombre();assert.fail(`Prueba MySQL sin base de pruebas aislada: ${motivo}`);}
+  const admin=await mysql.createConnection({host:aislada.host,port:Number(aislada.port),user:aislada.user,password:aislada.password,multipleStatements:true});
   let pool,server;
   try{
     await admin.query('CREATE DATABASE `'+base+'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
@@ -37,8 +43,8 @@ test('MariaDB/MySQL aislado: edición, auditoría, concurrencia, idempotencia, r
     esquema=esquema.replaceAll('bd_ishume',base);
     assert.ok(!esquema.includes('bd_ishume'));
     await admin.query(esquema);
-    process.env.DB_NAME=base;
-    ({pool}=await import('../src/config/db.js'));
+    ({pool}=db);
+    assert.ok(!pool.bloqueadoParaPruebas,'el pool usa la base temporal de TEST_DB_*');
     setupAuthTest(pool);
     const {pagosService}=await import('../src/services/pagosService.js');
     const [[identidad]]=await pool.query('SELECT DATABASE() AS nombre');assert.equal(identidad.nombre,base);
@@ -100,7 +106,7 @@ test('MariaDB/MySQL aislado: edición, auditoría, concurrencia, idempotencia, r
   }finally{
     if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
     if(pool)await pool.end();
-    if(nombreAnterior===undefined)delete process.env.DB_NAME;else process.env.DB_NAME=nombreAnterior;
+    restaurarNombre();
     try{await admin.query('DROP DATABASE `'+base+'`');}finally{await admin.end();}
   }
 });

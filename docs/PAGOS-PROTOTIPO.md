@@ -10,13 +10,13 @@
 
 Saldo = importe acordado - SUM(abonos). No se guarda otro saldo duplicado.
 
-El esquema base de Pagos ya esta instalado en la base local revisada. No repetir 003 ni 004. Para instalaciones vacias, database/ishume_bd_unificada.sql contiene directamente las 25 tablas y relaciones, sin ejecutar ALTER adicionales.
+No hay migraciones de Pagos. database/ishume_bd_unificada.sql contiene directamente todas las tablas y relaciones, sin ALTER adicionales; en desarrollo la base se recrea desde ese archivo.
 
 ## Fecha automatica
 
 El navegador envia monto, metodo y clave de operacion. No envia fecha_pago. El servicio valida el metodo (Yape/Transferencia), monto, saldo y clave. La fecha_pago se calcula dentro del INSERT con DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00')). No depende del reloj del navegador ni de tablas de zonas horarias instaladas en MySQL.
 
-fecha_pago es DATE en la base actual y conserva la fecha real de los registros anteriores. fecha_registro DATETIME es opcional: si existe, el mismo INSERT guarda tambien el instante de Peru. Si no existe, el abono funciona con fecha_pago; no se inventa una hora en las respuestas del historial. La migracion 006 para agregar hora sigue siendo una propuesta manual, no un requisito para guardar la fecha. No se ejecuto ninguna migracion automaticamente.
+fecha_pago es DATE en la base actual y conserva la fecha real de los registros anteriores. fecha_registro DATETIME es opcional: si existe, el mismo INSERT guarda tambien el instante de Peru. Si no existe, el abono funciona con fecha_pago; no se inventa una hora en las respuestas del historial. El esquema unificado ya incluye pagos_proveedor.fecha_registro; no hay migraciones que aplicar.
 
 El pool configura cada sesion SQL con time_zone=-05:00, de modo que CURRENT_TIMESTAMP de otras tablas mantiene el horario Peru. No modifica registros anteriores.
 

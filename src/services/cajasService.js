@@ -2,11 +2,12 @@ import QRCode from 'qrcode';
 import { construirUrlCaja, getAppPublicUrl } from '../config/appPublicUrl.js';
 import { ETIQUETAS_TIPO_CAJA, analizarCodigoCaja } from '../../public/js/shared/cajasCalculos.js';
 import { consultarCajaRecepcion } from './cajaRecepcionConsulta.js';
+import { consultarCajaDespacho } from './cajaDespachoConsulta.js';
 
 // Cajas con QR: base común para las cajas de recepción (CR-) y de despacho (CD-).
 // - El QR solo contiene la URL pública /cajas/:codigo; los datos se consultan siempre en la base.
 // - La consulta es de solo lectura: este servicio no escribe en ninguna tabla.
-// - Cada tipo de caja aporta su consultor (Recepciones en la Fase 2, Embalaje en la Fase 4), que
+// - Cada tipo de caja aporta su consultor (Recepciones en la Fase 2, Embalaje en la Fase 3), que
 //   devuelve la ficha de la caja a partir de los servicios existentes o null si no existe.
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -37,6 +38,8 @@ export function normalizarFicha(ficha, { tipo, codigo, url }) {
   return {
     tipo, tipo_etiqueta: ETIQUETAS_TIPO_CAJA[tipo], codigo, url,
     estado: { texto: texto(ficha.estado?.texto) || 'Sin estado', tono },
+    // Aviso destacado antes de la ficha (por ejemplo, «caja anulada: retira su etiqueta»).
+    aviso: texto(ficha.aviso),
     titulo: texto(ficha.titulo),
     subtitulo: texto(ficha.subtitulo),
     resumen: lista(ficha.resumen).map(item => ({ etiqueta: texto(item?.etiqueta), valor: texto(item?.valor) })),
@@ -86,8 +89,8 @@ export function createCajasService({ consultores = {}, origenPublico = getAppPub
   };
 }
 
-// Consultores por tipo de caja: recepcion (CR-) desde la Fase 2; despacho (CD-) se agregará en la Fase 4.
-// Mientras un tipo no tenga consultor, toda consulta de ese tipo responde 404.
-const CONSULTORES = Object.freeze({ recepcion: consultarCajaRecepcion });
+// Consultores por tipo de caja: recepcion (CR-) desde la Fase 2 y despacho (CD-, Embalaje) desde la Fase 3.
+// Un tipo sin consultor respondería 404 a toda consulta.
+const CONSULTORES = Object.freeze({ recepcion: consultarCajaRecepcion, despacho: consultarCajaDespacho });
 
 export const cajasService = createCajasService({ consultores: CONSULTORES });

@@ -4,6 +4,7 @@ import { esc } from './ordenesCompraUi.js';
 import { ESTADOS_DESPACHO, rutaDespachoContrato } from '../shared/despachoCalculos.js';
 import { rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
 import { rutaSeguimientoContrato } from '../shared/seguimientoCalculos.js';
+import { embalajeCompleto, rutaEmbalajeContrato } from '../shared/embalajeCalculos.js';
 import { fechaCorta, fechaHora, kpi, etiquetar, tabla } from './distribucion.js';
 import { createPagination } from '../components/dataTable.js';
 
@@ -41,6 +42,22 @@ export function construirPayloadDespacho(contrato, observaciones = '') {
     observaciones: String(observaciones || '').trim() || null,
     lineas: (contrato?.lineas || []).map(l => ({ id_detalle_contrato: l.id_detalle_contrato, cantidad: l.cantidad })),
   };
+}
+
+// Panel informativo de Embalaje: se consulta aparte y NO interviene en la confirmación del despacho
+// (no cambia el botón, la nota ni las condiciones; un embalaje incompleto no bloquea nada).
+export function resumenEmbalajeDespacho(e) {
+  const completo = embalajeCompleto(e.estado);
+  const cajas = `${num(e.cajas_activas)} ${Number(e.cajas_activas) === 1 ? 'caja activa' : 'cajas activas'}`;
+  const despachado = e.despacho?.estado === 'Confirmado';
+  let texto;
+  if (completo) texto = `Embalaje completo: ${cajas} con ${unidades(e.cantidad_embalada)}.`;
+  else if (despachado) texto = `${e.estado}: ${unidades(e.cantidad_embalada)} embaladas de ${unidades(e.cantidad_a_despachar)} despachadas, en ${cajas}.`;
+  else {
+    texto = `${e.estado}: ${unidades(e.cantidad_embalada)} embaladas de ${unidades(e.cantidad_a_despachar)} preparadas, en ${cajas}.`
+      + ' El despacho puede confirmarse igualmente; el embalaje quedará registrado como incompleto.';
+  }
+  return { completo, etiqueta: completo ? 'Completo' : 'Incompleto', clase: completo ? 'badge-success' : 'badge-warning', texto };
 }
 
 export async function init() {
@@ -120,11 +137,29 @@ export async function init() {
     const observacion = get('#despachoObservacion');
     const boton = get('[data-confirmar-despacho]');
 
+    // Consulta independiente del módulo Embalaje: si falla, solo este panel lo indica.
+    const cargarEmbalaje = async () => {
+      const estadoEmbalaje = get('[data-embalaje-estado]');
+      const nota = get('[data-embalaje-nota]');
+      get('[data-ir-embalaje]').href = rutaEmbalajeContrato(id);
+      try {
+        const resumen = resumenEmbalajeDespacho((await http(`/api/embalajes/contratos/${id}`)).data);
+        estadoEmbalaje.className = `badge ${resumen.clase}`;
+        estadoEmbalaje.textContent = resumen.etiqueta;
+        estadoEmbalaje.hidden = false;
+        nota.textContent = resumen.texto;
+      } catch {
+        estadoEmbalaje.hidden = true;
+        nota.textContent = 'Estado del embalaje no disponible.';
+      }
+    };
+
     const cargar = async () => {
       if (!contrato) mostrarCarga('[data-estado-contrato]', '[data-contenido-contrato]', 'Cargando contrato...');
       try {
         contrato = (await http(`${API}/contratos/${id}`)).data;
         render();
+        void cargarEmbalaje();
         mostrarCarga('[data-estado-contrato]', '[data-contenido-contrato]', '');
       } catch (error) {
         const mensaje = error.status === 404 ? 'El contrato no existe en los registros de ISHUME.' : (error.message || 'No se pudo cargar el contrato.');

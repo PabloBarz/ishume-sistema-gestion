@@ -56,6 +56,11 @@ const routes = {
     title: 'Preparación por contrato', permission: 'compras.consultar', view: '/views/preparacion.html',
     loadModule: () => import('./module_compras/preparacion.js'),
   },
+  // Embalaje: cajas de despacho CD- por contrato, entre Preparación y Despacho.
+  embalaje: {
+    title: 'Embalaje por contrato', permission: 'compras.consultar', view: '/views/embalaje.html',
+    loadModule: () => import('./module_compras/embalaje.js'),
+  },
   despacho: {
     title: 'Despacho por contrato', permission: 'compras.consultar', view: '/views/despacho.html',
     loadModule: () => import('./module_compras/despacho.js'),
@@ -69,7 +74,8 @@ const routes = {
     title: 'Consulta de caja', permission: 'compras.consultar', view: '/views/caja.html', volverTrasLogin: true,
     loadModule: () => import('./module_compras/caja.js'),
   },
-  // Etiquetas A4 (dos por fila) de las cajas CR- de un lote; reimprimir reutiliza los mismos códigos.
+  // Etiquetas A4 (dos por fila) de las cajas CR- de un lote o de las CD- activas de un contrato;
+  // reimprimir reutiliza los mismos códigos.
   'cajas/etiquetas': {
     title: 'Etiquetas de cajas', permission: 'compras.consultar', view: '/views/cajas-etiquetas.html',
     loadModule: () => import('./module_compras/cajasEtiquetas.js'),
@@ -88,6 +94,12 @@ const routes = {
     title: 'Kardex', permission: 'kardex.consultar',
     view: '/views/kardex.html',
     loadModule: () => import('./modules/kardex.js'),
+  },
+  // Auditoría: consulta de solo lectura del registro de acciones (auditoria.consultar).
+  auditoria: {
+    title: 'Auditoría', permission: 'auditoria.consultar',
+    view: '/views/auditoria.html',
+    loadModule: () => import('./module_auditoria/auditoria.js'),
   },
   usuarios: {
     title: 'Administración de usuarios', permission: 'usuarios.consultar', adminOnly: true,
@@ -189,7 +201,7 @@ const NAV_GROUPS = [
   ['ordenesMenu', (route) => route.startsWith('ordenes/') || route === 'pagos' || route === 'compras/colegios'],
   ['recepcionesMenu', (route) => route === 'recepciones' || route.startsWith('recepciones/')],
   ['distribucionMenu', (route) => route === 'distribucion' || route.startsWith('distribucion/')],
-  ['operacionesMenu', (route) => /^(?:preparacion|despacho|seguimiento)(?:\/|$)/.test(route)],
+  ['operacionesMenu', (route) => /^(?:preparacion|embalaje|despacho|seguimiento)(?:\/|$)/.test(route)],
 ];
 
 function updateShell(routeName, title) {

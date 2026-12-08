@@ -1,6 +1,7 @@
 import { compraMasivaService } from '../services/compraMasivaService.js';
 import { generarOrdenCompraPdf } from '../services/ordenCompraPdfService.js';
 import { solicitudCotizacionService } from '../services/solicitudCotizacionService.js';
+import { anotarAuditoria } from '../services/auditoriaService.js';
 
 async function responder(res, action) {
   try {
@@ -31,6 +32,7 @@ export const compraMasivaController = {
       const proveedor = orden.proveedor.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,80) || 'Proveedor';
       const nombre = orden.version_documento >= 3 ? `${codigo}_${proveedor}`
         : `${orden.version_documento === 2 ? 'Orden-compra' : 'Solicitud-cotizacion'}-${codigo}`;
+      anotarAuditoria({ descripcion: `PDF de la orden ${orden.codigo}${req.query.vista === '1' ? ' (vista previa)' : ''}.` });
       res.set('Cache-Control', 'no-store').attachment(`${nombre}.pdf`).type('application/pdf');
       if (req.query.vista === '1') res.set('Content-Disposition', `inline; filename="${nombre}.pdf"`);
       res.send(pdf);
@@ -57,7 +59,7 @@ export const compraMasivaController = {
   aprobarSolicitud: (req,res) => responder(res,()=>compraMasivaService.aprobarSolicitud(Number(req.params.solicitudId))),
   aceptarCotizacion: (req,res) => responder(res,()=>solicitudCotizacionService.aceptarCotizacion(Number(req.params.solicitudId), req.body)),
   async archivoCotizacion(req,res) {
-    try{const r=await solicitudCotizacionService.archivoCotizacion(Number(req.params.solicitudId));res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'",'Cross-Origin-Resource-Policy':'same-origin','Content-Disposition':"inline; filename*=UTF-8''"+encodeURIComponent(r.archivo_nombre)}).type(r.archivo_mime).sendFile(r.ruta,e=>{if(e&&!res.headersSent)res.status(404).json({message:'Archivo no disponible.'});});}
+    try{const r=await solicitudCotizacionService.archivoCotizacion(Number(req.params.solicitudId));anotarAuditoria({descripcion:`Documento de cotización ${r.archivo_nombre}.`});res.set({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; frame-ancestors 'self'",'Cross-Origin-Resource-Policy':'same-origin','Content-Disposition':"inline; filename*=UTF-8''"+encodeURIComponent(r.archivo_nombre)}).type(r.archivo_mime).sendFile(r.ruta,e=>{if(e&&!res.headersSent)res.status(404).json({message:'Archivo no disponible.'});});}
     catch(e){res.status(e.status||500).json({success:false,message:e.status?e.message:'No se pudo abrir el documento de cotización.'});}
   },
   obtenerSolicitud: (req,res) => responder(res,()=>solicitudCotizacionService.obtener(Number(req.params.solicitudId))),

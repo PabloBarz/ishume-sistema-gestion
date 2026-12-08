@@ -107,9 +107,9 @@ test.after(async()=>{await pool.end();});
 
 
 
-test('instalacion limpia: 37 tablas unificadas con secuencias de recepcion; pagos vinculados a solicitudes',async()=>{
+test('instalacion limpia: 40 tablas unificadas con secuencias de recepcion; pagos vinculados a solicitudes',async()=>{
   const sql=await readFile(new URL('../database/ishume_bd_unificada.sql',import.meta.url),'utf8');
-  assert.equal((sql.match(/CREATE TABLE/g)||[]).length,37);
+  assert.equal((sql.match(/CREATE TABLE/g)||[]).length,40);
   assert.match(sql,/CREATE TABLE secuencias_codigo_recepcion/);
   assert.doesNotMatch(sql,/ALTER TABLE/);
   assert.doesNotMatch(sql,/fecha_documento DATE/);

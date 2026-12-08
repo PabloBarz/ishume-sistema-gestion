@@ -1,5 +1,6 @@
 import { pool } from '../config/db.js';
 import { modelImageStorage, withModelImageUrl } from './modelImageService.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 function apiError(message, status) {
   return Object.assign(new Error(message), { status });
@@ -48,6 +49,13 @@ export function projectIntegrationCatalogModel(model) {
 function withLegacyPresentationAlias(model) {
   return { ...model, descripcion: model.presentacion };
 }
+
+// Datos del modelo que se guardan en la auditoría (la ruta de la imagen no se registra).
+const auditoriaModelo = (m) => ({
+  nombre_modelo: m.nombre_modelo, id_diseno: Number(m.id_diseno), nivel_educativo: m.nivel_educativo ?? null,
+  precio: m.precio === null || m.precio === undefined ? null : Number(m.precio), presentacion: m.presentacion ?? null,
+  estado: Number(m.estado), con_imagen: Boolean(m.imagen_path),
+});
 
 async function enTransaccion(callback) {
   const connection = await pool.getConnection();
@@ -180,6 +188,11 @@ export const modeloService = {
          VALUES (?, ?, ?, ?, ?, ?)`,
         [idDiseno, nombre, nivelEducativo, precio, presentacion, imagenPath],
       );
+      await registrarAuditoria(connection, {
+        id_entidad: result.insertId, descripcion: `Modelo ${nombre} creado.`,
+        despues: auditoriaModelo({ nombre_modelo: nombre, id_diseno: idDiseno, nivel_educativo: nivelEducativo,
+          precio, presentacion, estado: 1, imagen_path: imagenPath }),
+      });
       return withModelImageUrl({
         id_modelo: result.insertId,
         id_diseno: idDiseno,
@@ -216,6 +229,10 @@ export const modeloService = {
         );
       if (result.affectedRows === 0) await buscarPorId(id, connection);
       const modelo = await buscarPorId(id, connection);
+      await registrarAuditoria(connection, {
+        id_entidad: id, descripcion: `Modelo ${modelo.nombre_modelo} editado${imagenPath === undefined ? '' : ' (imagen reemplazada)'}.`,
+        antes: auditoriaModelo(modeloActual), despues: auditoriaModelo(modelo),
+      });
       return { modelo, previousImagePath: imagenPath === undefined ? null : modeloActual.imagen_path };
     });
   },
@@ -240,6 +257,10 @@ export const modeloService = {
            WHERE id_modelo = ?`,
           [estado, id],
         );
+        await registrarAuditoria(connection, {
+          id_entidad: id, descripcion: `Modelo ${modelo.nombre_modelo} ${estado === 1 ? 'activado' : 'desactivado'}.`,
+          antes: { estado: Number(modelo.estado) }, despues: { estado },
+        });
       }
       return { ...modelo, estado };
     });

@@ -1,4 +1,5 @@
 import { seguimientoService } from '../services/seguimientoService.js';
+import { anotarAuditoria } from '../services/auditoriaService.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -42,6 +43,7 @@ export function createSeguimientoController(service = seguimientoService) {
       try {
         const evidencia = await service.obtenerEvidencia(id(req.params.evidenciaId, 'Evidencia inválida.'));
         const disposicion = req.query.descargar === '1' ? 'attachment' : 'inline';
+        anotarAuditoria({ descripcion: `Evidencia ${evidencia.nombre} ${disposicion === 'attachment' ? 'descargada' : 'abierta'}.` });
         res.set({
           'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
           'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'", 'Cross-Origin-Resource-Policy': 'same-origin',

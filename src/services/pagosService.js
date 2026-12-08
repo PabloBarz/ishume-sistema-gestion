@@ -3,6 +3,7 @@ import {permisosPagos} from '../config/pagosConfig.js';
 import {createHash} from 'node:crypto';
 import {fallo,esOrdenMasiva,importeCentimos,decimal,validarAbono,claveValida,validarCorreccionAbono} from './pagoValidaciones.js';
 import {paymentEligible} from './purchaseWorkflowRules.js';
+import {registrarAuditoria} from './auditoriaService.js';
 
 const hash=p=>createHash('sha256').update(JSON.stringify(p)).digest('hex');
 // Filtro por estado de pago: misma regla que estado_economico en listar() (sin abonos: Pendiente;
@@ -127,7 +128,11 @@ export const pagosService = {
       if(!actual.documento)throw fallo('Primero registra el documento y el importe acordado.',409);
       if(a.monto>importeCentimos(actual.saldo,true))throw fallo('El abono no puede superar el saldo pendiente.',409);
       await insertarAbono(conn,id,a,clave,huella);
-      const data=await economia(conn,o);await conn.commit();return data;
+      const data=await economia(conn,o);
+      await registrarAuditoria(conn,{id_entidad:id,descripcion:`Abono de S/ ${decimal(a.monto)} registrado.`,
+        antes:{abonado:actual.abonado,saldo:actual.saldo},
+        despues:{monto:decimal(a.monto),metodo_pago:a.metodo,numero_operacion:a.operacion,abonado:data.abonado,saldo:data.saldo}});
+      await conn.commit();return data;
     }catch(e){await conn.rollback();throw e;}finally{conn.release();}
   },
   async corregirAbono(id,idPago,p){
@@ -153,7 +158,12 @@ export const pagosService = {
         (id_pago,monto_anterior,monto_nuevo,metodo_anterior,metodo_nuevo,fecha_pago_anterior,fecha_pago_nueva,motivo,fecha_correccion,responsable_identificador,clave_operacion,huella)
         VALUES (?,?,?,?,?,?,?,?,CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'),NULL,?,?)`,
         [idPago,pago.monto,decimal(a.monto),pago.metodo_pago,a.metodo,pago.fecha_pago,a.fecha,a.motivo,clave,huella]);
-      const data=await economia(conn,o);await conn.commit();return data;
+      const data=await economia(conn,o);
+      // La fuente financiera de la corrección sigue siendo correcciones_pago_proveedor; aquí solo queda quién la hizo.
+      await registrarAuditoria(conn,{entidad:'abono',id_entidad:idPago,descripcion:`Abono ${idPago} de la orden ${id} corregido. Motivo: ${a.motivo}`,
+        antes:{monto:String(pago.monto),fecha_pago:pago.fecha_pago,metodo_pago:pago.metodo_pago},
+        despues:{monto:decimal(a.monto),fecha_pago:a.fecha,metodo_pago:a.metodo}});
+      await conn.commit();return data;
     }catch(e){await conn.rollback();if(e.code==='ER_DUP_ENTRY')throw fallo('La corrección ya fue procesada o su clave pertenece a otra operación. Consulta el historial.',409);throw e;}finally{conn.release();}
   },
 

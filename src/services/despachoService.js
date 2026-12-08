@@ -3,6 +3,7 @@ import { catalogoModelosSql } from './catalogoCompraService.js';
 import { cargarAvance } from './distribucionService.js';
 import { construirPreparacion, cargarPreparadas } from './preparacionService.js';
 import { saldosPorModelo } from './kardexService.js';
+import { registrarAuditoria } from './auditoriaService.js';
 import {
   ESTADOS_DESPACHO, MAX_LINEAS_DESPACHO, codigoDespacho, estadoDespacho, lineasADespachar, mismasLineas, unidadesPorModelo,
 } from '../../public/js/shared/despachoCalculos.js';
@@ -249,6 +250,13 @@ export function createDespachoService({ pool = poolPredeterminado } = {}) {
             SELECT 'Salida',?,d.fecha_despacho,?,? FROM despachos d WHERE d.id_despacho=?`,
           [linea.cantidad, n(detalle.insertId), `Salida por despacho ${codigo}`, idDespacho]);
         }
+        await registrarAuditoria(conn, () => {
+          const unidadesDespacho = total(lineas, 'cantidad');
+          return { entidad: 'despacho', id_entidad: idDespacho,
+            descripcion: `Despacho ${codigo} del contrato ${idContrato} confirmado: ${unidades(unidadesDespacho)} y ${lineas.length} ${lineas.length === 1 ? 'salida' : 'salidas'} de Kardex.`,
+            despues: { codigo, id_contrato: idContrato, estado: 'Confirmado', observaciones: solicitud.observaciones ?? null,
+              lineas: lineas.map(l => ({ id_detalle_contrato: l.id_detalle_contrato, id_modelo: l.id_modelo, cantidad: l.cantidad })) } };
+        });
         await conn.commit();
         const cantidadTotal = total(lineas, 'cantidad');
         return { repetida: false, id_despacho: idDespacho, codigo, cantidad_total: cantidadTotal, movimientos: lineas.length,

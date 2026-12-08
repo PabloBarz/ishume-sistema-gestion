@@ -10,7 +10,7 @@ import { reservarCodigosCaja } from './cajaCodigoService.js';
 // Este módulo no importa recepcionesService: recibe lo que necesita como argumentos.
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
-export const SCRIPT_CAJAS = 'database/migraciones/2026-12_fase2_cajas_recepcion.sql';
+export const SCRIPT_CAJAS = 'database/ishume_bd_unificada.sql';
 const TABLA_FALTANTE = 'ER_NO_SUCH_TABLE';
 const ERRORES_CONCURRENCIA = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
 
@@ -26,7 +26,7 @@ export function errorDeConcurrencia(error) {
   return null;
 }
 
-const tablasFaltantes = () => fail(`Las tablas de cajas no están instaladas. Ejecuta ${SCRIPT_CAJAS} en la base de datos.`, 503);
+const tablasFaltantes = () => fail(`Las tablas de cajas no están instaladas: el esquema de la base está desactualizado. Recrea la base con ${SCRIPT_CAJAS}.`, 503);
 
 // Recepción: valida las cajas contra las líneas ya normalizadas (normalizarLineasRecepcion).
 // Además, con cajas, las incidencias de cada tipo deben sumar exactamente las dañadas/incorrectas.

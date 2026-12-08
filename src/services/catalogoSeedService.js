@@ -1,14 +1,12 @@
 import { appendFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool } from '../config/db.js';
+import { esEntornoDePrueba, pool } from '../config/db.js';
 
-const seedPath = path.resolve(
+const SEED_CATALOGO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../database/ishume_inserts_catalogo.sql',
 );
-
-let colaEscritura = Promise.resolve();
 
 function literalSql(value) {
   if (value === null || value === undefined) return 'NULL';
@@ -65,25 +63,41 @@ function generarInsert(modelo) {
   ].join('\r\n');
 }
 
-async function anexarInsert(idModelo) {
-  const [rows] = await pool.query(
-    `SELECT m.id_modelo, m.nombre_modelo, m.presentacion, m.nivel_educativo, m.precio,
-            m.imagen_path, m.estado, d.nombre_diseno, c.nombre_categoria,
-            p.razon_social AS nombre_proveedor
-     FROM modelos m
-     JOIN disenios d ON d.id_diseno = m.id_diseno
-     JOIN categorias c ON c.id_categoria = d.id_categoria
-     JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-     WHERE m.id_modelo = ?`,
-    [idModelo],
-  );
+// Anexa al SQL de catálogo del repositorio el INSERT del modelo recién creado.
+// En pruebas no se toca el archivo del repositorio ni se consulta la base: la operación falla de
+// forma segura antes de enviar SQL, salvo que la prueba inyecte su propio pool y archivo.
+export function createCatalogoSeedService({ db = pool, seedPath = SEED_CATALOGO, entornoPrueba = esEntornoDePrueba() } = {}) {
+  let colaEscritura = Promise.resolve();
 
-  if (!rows.length) throw new Error('No se encontró el modelo para actualizar el SQL de catálogo.');
-  await appendFile(seedPath, generarInsert(rows[0]), { encoding: 'utf8' });
+  async function anexarInsert(idModelo) {
+    if (entornoPrueba && seedPath === SEED_CATALOGO) {
+      throw Object.assign(new Error('En pruebas no se actualiza el SQL de catálogo del repositorio ni se consulta la base.'),
+        { code: 'ERR_SEED_EN_PRUEBAS' });
+    }
+    const [rows] = await db.query(
+      `SELECT m.id_modelo, m.nombre_modelo, m.presentacion, m.nivel_educativo, m.precio,
+              m.imagen_path, m.estado, d.nombre_diseno, c.nombre_categoria,
+              p.razon_social AS nombre_proveedor
+       FROM modelos m
+       JOIN disenios d ON d.id_diseno = m.id_diseno
+       JOIN categorias c ON c.id_categoria = d.id_categoria
+       JOIN proveedores p ON p.id_proveedor = d.id_proveedor
+       WHERE m.id_modelo = ?`,
+      [idModelo],
+    );
+
+    if (!rows.length) throw new Error('No se encontró el modelo para actualizar el SQL de catálogo.');
+    await appendFile(seedPath, generarInsert(rows[0]), { encoding: 'utf8' });
+  }
+
+  return {
+    registrarModeloEnSeed(idModelo) {
+      const operacion = colaEscritura.then(() => anexarInsert(idModelo));
+      colaEscritura = operacion.catch(() => {});
+      return operacion;
+    },
+  };
 }
 
-export function registrarModeloEnSeed(idModelo) {
-  const operacion = colaEscritura.then(() => anexarInsert(idModelo));
-  colaEscritura = operacion.catch(() => {});
-  return operacion;
-}
+const catalogoSeed = createCatalogoSeedService();
+export const registrarModeloEnSeed = idModelo => catalogoSeed.registrarModeloEnSeed(idModelo);

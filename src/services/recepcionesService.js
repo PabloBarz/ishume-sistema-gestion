@@ -3,6 +3,7 @@ import { cumplimientoLinea, resumirCumplimiento } from '../../public/js/shared/c
 import { TIPOS_INCIDENCIA } from '../../public/js/shared/incidencias.js';
 import { asignarCajasRecepcion, asignarCajasReposicion, cargarCajasPorRecepcion, errorDeConcurrencia, insertarCajasRecepcion,
   prepararCajasRecepcion, prepararCajasReposicion, verificarCajasRepetidas } from './recepcionCajasService.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const idValido = value => Number.isSafeInteger(Number(value)) && Number(value) > 0;
@@ -477,6 +478,11 @@ async function registrarEntradasKardex(conn, preparados) {
   }
 }
 
+// Resumen de líneas para la auditoría (cantidades por línea de la orden; sin datos de cajas).
+const lineasAuditoria = lineas => lineas.map(l => ({ id_orden_detalle: Number(l.id_orden_detalle),
+  recibida: Number(l.cantidad_recibida || 0), conforme: Number(l.cantidad_conforme || 0),
+  danada: Number(l.cantidad_danada || 0), incorrecta: Number(l.cantidad_incorrecta || 0) }));
+
 async function actualizarEstadoOrdenTrasRecepcion(conn, idOrden) {
   const [[totales]] = await conn.query(`SELECT COUNT(*) AS total,SUM(CASE WHEN COALESCE(x.recibidas,0)>=od.cantidad_pedida THEN 1 ELSE 0 END) AS completas
     FROM orden_detalles od LEFT JOIN (SELECT rd.id_orden_detalle,SUM(rd.cantidad_recibida) AS recibidas FROM recepcion_detalles rd
@@ -506,6 +512,11 @@ export const recepcionesService = {
       for (const d of details) if (Number(d.cantidad_conforme)>0) await conn.query("INSERT INTO movimientos_inventario (tipo,cantidad,id_recepcion_detalle,descripcion) VALUES ('Entrada',?,?,?)",
         [Number(d.cantidad_conforme),Number(d.id_recepcion_detalle),'Entrada por recepción confirmada']);
       await actualizarEstadoOrdenTrasRecepcion(conn, Number(idOrden));
+      await registrarAuditoria(conn, { id_entidad: Number(idRecepcion),
+        descripcion: `Recepción ${idRecepcion} de la orden ${idOrden} confirmada; entradas registradas en Kardex.`,
+        antes: { estado: recepcion.estado, estado_orden: orden.estado },
+        despues: { estado: 'Confirmada', lineas: lineasAuditoria(details),
+          entradas_kardex: details.reduce((total, d) => total + Number(d.cantidad_conforme), 0) } });
       await conn.commit();
       return this.obtenerRecepcionOrden(Number(idOrden), Number(idRecepcion));
     } catch (error) { await conn.rollback(); throw error; }
@@ -518,6 +529,8 @@ export const recepcionesService = {
       if(!row)throw fail('Recepción no encontrada.',404);
       if(row.estado!=='Borrador')throw fail('Solo se pueden cancelar recepciones en borrador.',409);
       await conn.query("UPDATE recepciones SET estado='Cancelada' WHERE id_recepcion=?",[Number(idRecepcion)]);
+      await registrarAuditoria(conn,{id_entidad:Number(idRecepcion),descripcion:`Borrador de recepción ${idRecepcion} cancelado.`,
+        antes:{estado:row.estado},despues:{estado:'Cancelada'}});
       await conn.commit(); return {id_recepcion:Number(idRecepcion),estado:'Cancelada'};
     } catch(error){await conn.rollback();throw error;} finally{conn.release();}
   },
@@ -603,6 +616,12 @@ export const recepcionesService = {
           await registrarEntradasKardex(conn, preparados);
           for (const item of preparados) await actualizarEstadoOrdenTrasRecepcion(conn, item.id_orden);
         }
+        await registrarAuditoria(conn, { accion: confirmarAhora ? 'confirmar_recepcion' : 'registrar_recepcion',
+          entidad: 'recepcion', id_entidad: ids.join(','),
+          descripcion: confirmarAhora ? `Recepción confirmada: ${ids.length} lote(s); entradas registradas en Kardex.` : `Borrador de recepción guardado: ${ids.length} lote(s).`,
+          despues: { tipo: 'REC', estado: confirmarAhora ? 'Confirmada' : 'Borrador', observacion,
+            lotes: preparados.map((item, i) => ({ id_recepcion: ids[i], id_orden: item.id_orden, lineas: lineasAuditoria(item.lineas) })),
+            cajas: Array.isArray(cajas) ? cajas.length : 0 } });
         await conn.commit();
         return { repetida: false, recepciones: await Promise.all(ids.map(id => idOrden == null
           ? this.obtenerRecepcion(idSolicitud, id) : this.obtenerRecepcionOrden(idOrden, id))),
@@ -694,6 +713,12 @@ export const recepcionesService = {
         await conn.execute(`UPDATE incidencias SET estado=?,fecha_resolucion=${resuelta ? "CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00')" : 'NULL'}
           WHERE id_incidencia=?`, [resuelta ? 'Resuelta' : 'En seguimiento', idIncidencia]);
       }
+      await registrarAuditoria(conn, { entidad: 'recepcion', id_entidad: ids.join(','),
+        descripcion: `Reposición registrada y confirmada: ${ids.length} lote(s); entradas registradas en Kardex.`,
+        despues: { tipo: 'REP', estado: 'Confirmada', observacion: observacionReposicion,
+          lotes: preparados.map((item, i) => ({ id_recepcion: ids[i], id_orden: item.id_orden, lineas: lineasAuditoria(item.lineas) })),
+          incidencias: [...aplicacionesPorIncidencia].map(([id_incidencia, cantidad]) => ({ id_incidencia, cantidad_repuesta: cantidad })),
+          cajas: Array.isArray(cajasReposicion) ? cajasReposicion.length : 0 } });
       await conn.commit();
       const data = idOrden == null ? await cargarDatos(pool, Number(idSolicitud)) : await this.obtenerOrden(Number(idOrden));
       const casosActualizados = data.incidencias.filter(item => aplicacionesPorIncidencia.has(Number(item.id_incidencia)));

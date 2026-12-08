@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pool as poolPredeterminado } from '../config/db.js';
 import { cargarLineasRegistradas } from './despachoService.js';
+import { registrarAuditoria } from './auditoriaService.js';
 import { crearAlmacenArchivos, validarContenidoArchivo } from './archivoPagoService.js';
 import { contratoService } from './contratoService.js';
 import {
@@ -294,6 +295,14 @@ export function createSeguimientoService({
               VALUES (?,?,?,?,?,?,${AHORA_LIMA},?)`,
             [idSeguimiento, claves[i], evidencia.meta.nombre, evidencia.meta.tipo, evidencia.meta.bytes, evidencia.meta.sha, idUsuario]);
           }
+          // El documento del receptor no se copia a la auditoría; queda solo en despacho_seguimientos.
+          await registrarAuditoria(conn, { entidad: 'seguimiento', id_entidad: idSeguimiento,
+            descripcion: `${etiqueta(evento.tipo)} registrada para el despacho ${despacho.codigo}.`,
+            antes: { estado: estadoSeguimiento(eventos) },
+            despues: { estado: estadoSeguimiento([...eventos, { tipo: evento.tipo }]), tipo: evento.tipo, fecha_evento: evento.fecha_evento,
+              responsable, receptor_nombre: evento.receptor_nombre ?? null, receptor_cargo: evento.receptor_cargo ?? null,
+              conformidad: evento.conformidad ?? null, observaciones: evento.observaciones ?? null,
+              evidencias: evento.evidencias.map(e => ({ nombre: e.meta.nombre, tipo: e.meta.tipo, bytes: e.meta.bytes })) } });
           await conn.commit();
           guardado = true;
           const cantidad = evento.evidencias.length;

@@ -18,9 +18,11 @@ import kardexRouter from './routes/kardexRouter.js';
 import dashboardRouter from './routes/dashboardRouter.js';
 import distribucionRouter from './routes/distribucionRouter.js';
 import preparacionRouter from './routes/preparacionRouter.js';
+import embalajeRouter from './routes/embalajeRouter.js';
 import despachoRouter from './routes/despachoRouter.js';
 import seguimientoRouter from './routes/seguimientoRouter.js';
 import cajasRouter from './routes/cajasRouter.js';
+import auditoriaRouter from './routes/auditoriaRouter.js';
 import { cajasController } from './controllers/cajasController.js';
 import { verificarAppPublicUrl } from './config/appPublicUrl.js';
 import { createModelImageStaticMiddleware } from './services/modelImageService.js';
@@ -53,9 +55,11 @@ app.use('/api/kardex', kardexRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/distribuciones', distribucionRouter);
 app.use('/api/preparaciones', preparacionRouter);
+app.use('/api/embalajes', embalajeRouter);
 app.use('/api/despachos', despachoRouter);
 app.use('/api/seguimientos', seguimientoRouter);
 app.use('/api/cajas', cajasRouter);
+app.use('/api/auditoria', auditoriaRouter);
 
 // Destino de los QR de cajas: redirige a la vista protegida de la SPA sin exponer datos.
 app.get('/cajas/:codigo', cajasController.redirigir);

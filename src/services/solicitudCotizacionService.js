@@ -6,6 +6,7 @@ import { siguienteCodigoMasivo } from './serieOrdenMasivaService.js';
 import { normalizePurchaseConfiguration, normalizeQuoteRegistration, normalizeSupplierResponseDate, solicitationFilterSql } from './purchaseWorkflowRules.js';
 import { hoyLimaIso } from '../../public/js/shared/fechaManual.js';
 import { validarContenidoArchivo, almacenarArchivo, borrarArchivo, comprobarArchivo } from './archivoPagoService.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const entero = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
@@ -197,6 +198,8 @@ export const solicitudCotizacionService = {
       const [insert]=await conn.query(`INSERT INTO solicitudes_cotizacion (codigo,id_proveedor,fecha_emision,clave_operacion,huella)
         VALUES (?,?,DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00')),?,?)`,[codigo,id_proveedor,clave_operacion,huella]);
       for(const id of ids)await conn.query('INSERT INTO solicitud_ordenes (id_solicitud,id_orden) VALUES (?,?)',[insert.insertId,id]);
+      await registrarAuditoria(conn,{id_entidad:insert.insertId,descripcion:`Solicitud ${codigo} confirmada para ${data.proveedor}.`,
+        despues:{codigo,estado:'Generada',id_proveedor,proveedor:data.proveedor,ordenes:data.ordenes?.map(o=>o.codigo)??ids}});
       await conn.commit();
       const documento={...data,id_solicitud:insert.insertId,codigo,fecha:fecha.fecha,estado:'Generada',version_documento:4};
       return {...resumen(documento),repetida:false};
@@ -239,6 +242,8 @@ export const solicitudCotizacionService = {
         if(solicitud.estado!=='Generada'||ordenes.some(o=>o.estado!=='Borrador'))
           throw fail('Solo se pueden marcar como enviadas órdenes generadas que sigan en borrador.',409);
         await conn.query("UPDATE solicitudes_cotizacion SET estado='Enviada',fecha_envio=COALESCE(fecha_envio,DATE(CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'))) WHERE id_solicitud=?",[Number(id)]);
+        await registrarAuditoria(conn,{id_entidad:Number(id),descripcion:'Solicitud marcada como enviada al proveedor.',
+          antes:{estado:solicitud.estado},despues:{estado:'Enviada'}});
       }
       await conn.commit();
       return {id_solicitud:Number(id),estado:'Enviada',repetida:yaEnviada};
@@ -285,6 +290,10 @@ export const solicitudCotizacionService = {
         documento_revision=documento_revision+IF(? IS NULL,0,1),documento_operacion=?,documento_huella=?,
         fecha_registro_documento=CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'),fecha_respuesta=? WHERE id_solicitud=?`,
         [importe, condiciones || null, fechaEntrega, plazo, observaciones || null,uploaded,meta?.nombre??null,meta?.tipo??null,uploaded,clave_operacion,huella,fechaRespuesta,Number(id)]);
+      await registrarAuditoria(conn,{id_entidad:Number(id),descripcion:'Respuesta del proveedor registrada.',
+        antes:{estado:sol.estado},
+        despues:{estado:sol.estado==='Enviada'?'Respondida':sol.estado,importe_cotizado:importe,fecha_entrega_ofrecida:fechaEntrega,
+          plazo_entrega_dias:plazo,fecha_respuesta:fechaRespuesta,documento:meta?.nombre??null}});
       await conn.commit();
       saved=true;
       if(oldFile&&oldFile!==uploaded)await borrarArchivo(oldFile).catch(()=>{});
@@ -324,6 +333,8 @@ export const solicitudCotizacionService = {
         fecha_primer_lote=?,cantidad_primer_lote=?,condiciones_entregas_siguientes=?,adelanto_acordado=?,observaciones_compra=?
         WHERE id_solicitud=?`, [config.importe_acordado,config.fecha_limite_pago,config.fecha_primer_lote,
         config.cantidad_primer_lote,config.condiciones_entregas_siguientes,config.adelanto_acordado,config.observaciones_compra,Number(id)]);
+      await registrarAuditoria(conn,{id_entidad:Number(id),descripcion:'Cotización aceptada.',
+        antes:{estado:sol.estado,importe_cotizado:Number(sol.importe_cotizado)},despues:{estado:'Cerrada',...config}});
       await conn.commit();
       return { id_solicitud: Number(id), estado: 'Cerrada', cotizacion_aceptada: true, ...config };
     } catch (error) { await conn.rollback(); throw error; }
@@ -383,6 +394,10 @@ export const solicitudCotizacionService = {
       // Mismo cambio que enviarOrdenAprobacion: Borrador → Pendiente de aprobación, nunca Aprobada.
       const [cambio] = await conn.query("UPDATE ordenes_compra SET estado='Pendiente de aprobación' WHERE id_orden IN (?) AND estado='Borrador'", [ids]);
       if (Number(cambio.affectedRows) !== ids.length) throw fail('Las órdenes internas cambiaron. Actualiza la lista.', 409);
+      await registrarAuditoria(conn, { id_entidad: Number(id), descripcion: 'Cotización registrada y órdenes enviadas a aprobación.',
+        antes: { estado: sol.estado, ordenes: ordenes.map(o => ({ id_orden: o.id_orden, estado: o.estado })) },
+        despues: { estado: 'Cerrada', ...config, documento: meta?.nombre ?? null,
+          ordenes: ids.map(id_orden => ({ id_orden, estado: 'Pendiente de aprobación' })) } });
       await conn.commit();
       saved = true;
       if (oldFile && oldFile !== uploaded) await borrarArchivo(oldFile).catch(() => {});

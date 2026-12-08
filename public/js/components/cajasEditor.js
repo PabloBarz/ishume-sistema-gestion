@@ -1,24 +1,30 @@
 import { formatNumber } from '../utils.js';
 import { normalizarCajas, totalizarCajas } from '../shared/cajasCalculos.js';
 
-// Editor de cajas físicas para Recepciones (modo 'recepcion') y Reposiciones (modo 'reposicion').
+// Editor de cajas físicas para Recepciones (modo 'recepcion'), Reposiciones (modo 'reposicion')
+// y Embalaje (modo 'despacho': cajas CD- con uno o varios modelos y solo la cantidad embalada).
 // Una caja agrupa uno o varios modelos. En recepción, por modelo se indican las unidades que llegaron
 // en la caja y cuántas están dañadas o son de un modelo incorrecto; las conformes se calculan.
 // En reposición todas las unidades son conformes y solo se indica la cantidad.
-// Los códigos CR- los asigna el servidor al guardar: aquí las cajas solo se numeran 1..n.
+// Los códigos CR-/CD- los asigna el servidor al guardar: aquí las cajas solo se numeran 1..n.
 //
-// createCajasEditor(contenedor, { modo, onChange }) →
+// createCajasEditor(contenedor, { modo, onChange, unaSola, textoVacio, titulo }) →
 //   setModelos([{ clave, nombre, detalle, maximo }])  modelos disponibles y su máximo (pendiente)
 //   unaCajaPorModelo(Map clave→cantidad)            «Recibir todo»: una caja por modelo
 //   limpiar(), totales() → Map(clave → totales), cantidadCajas()
 //   validar() → { ok, mensaje }                      mismas reglas que el servidor + máximos
 //   payload() → cajas para la API
+//   cargar([{ observaciones, contenidos: [{ id_modelo, cantidad }] }])  cajas existentes (edición)
+// unaSola: edita una única caja (sin agregar, duplicar ni quitar cajas).
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const numero = value => (/^\d+$/.test(String(value).trim()) ? Number(value) : 0);
 let secuenciaEditor = 0;
 
-export function createCajasEditor(contenedor, { modo = 'recepcion', onChange = () => {} } = {}) {
+export function createCajasEditor(contenedor, {
+  modo = 'recepcion', onChange = () => {}, unaSola = false,
+  textoVacio = 'Aún no hay cajas. Agrega una caja por cada caja física recibida.', titulo = numeroCaja => `Caja ${numeroCaja}`,
+} = {}) {
   const conClasificacion = modo === 'recepcion';
   const idEditor = `cajasEditor${++secuenciaEditor}`;
   let modelos = [];
@@ -87,8 +93,8 @@ export function createCajasEditor(contenedor, { modo = 'recepcion', onChange = (
   function cajaHtml(caja, i) {
     const unidades = caja.contenidos.reduce((s, c) => s + numero(c.recibida), 0);
     return `<article class="caja-editor-caja" data-caja="${i}" aria-labelledby="${idEditor}-titulo-${i}">
-      <header><h4 id="${idEditor}-titulo-${i}"><i class="bi bi-box-seam" aria-hidden="true"></i> Caja ${i + 1}</h4><span class="cell-secondary" data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span>
-        <div class="caja-editor-acciones"><button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button><button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div></header>
+      <header><h4 id="${idEditor}-titulo-${i}"><i class="bi bi-box-seam" aria-hidden="true"></i> ${esc(titulo(i + 1))}</h4><span class="cell-secondary" data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span>
+        ${unaSola ? '' : '<div class="caja-editor-acciones"><button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button><button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div>'}</header>
       <div class="table-scroll"><table class="recepciones-tabla caja-editor-tabla"><thead><tr><th>Modelo</th><th>${conClasificacion ? 'Llegaron' : 'Unidades'}</th>${conClasificacion ? '<th>Dañadas</th><th>Modelo incorrecto</th><th>Conformes</th>' : ''}<th><span class="caja-oculto">Quitar</span></th></tr></thead>
       <tbody>${caja.contenidos.map((c, j) => filaHtml(c, i, j)).join('')}</tbody></table></div>
       <div class="caja-editor-pie"><button class="btn-secondary-action" type="button" data-caja-agregar-modelo ${caja.contenidos.length >= modelos.length ? 'disabled' : ''}><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar modelo</button>
@@ -105,8 +111,10 @@ export function createCajasEditor(contenedor, { modo = 'recepcion', onChange = (
   function render() {
     const lista = contenedor.querySelector('[data-cajas-lista]');
     lista.innerHTML = cajas.length ? cajas.map(cajaHtml).join('')
-      : '<p class="recepciones-vacio">Aún no hay cajas. Agrega una caja por cada caja física recibida.</p>';
-    contenedor.querySelector('[data-cajas-agregar]').disabled = !modelos.length;
+      : `<p class="recepciones-vacio">${esc(textoVacio)}</p>`;
+    const agregar = contenedor.querySelector('[data-cajas-agregar]');
+    agregar.disabled = !modelos.length || (unaSola && cajas.length > 0);
+    agregar.hidden = unaSola && cajas.length > 0;
     actualizarResumen();
   }
 
@@ -188,6 +196,11 @@ export function createCajasEditor(contenedor, { modo = 'recepcion', onChange = (
       render();
     },
     limpiar() { cajas = []; render(); },
+    cargar(lista = []) {
+      cajas = lista.map(caja => ({ observaciones: caja.observaciones || '', contenidos: (caja.contenidos || []).map(c => ({
+        ...contenidoVacio(c.id_modelo ?? c.clave), recibida: String(c.cantidad ?? c.cantidad_recibida ?? ''), danada: '0', incorrecta: '0' })) }));
+      render();
+    },
     totales,
     cantidadCajas: () => cajas.length,
     validar,

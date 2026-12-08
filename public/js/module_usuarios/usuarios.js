@@ -8,7 +8,7 @@ const MODULE_NAMES = {
   dashboard: 'Panel', inventario: 'Inventario', categorias: 'Categorías', disenios: 'Diseños',
   modelos: 'Modelos', proveedores: 'Proveedores', compras: 'Compras', colegios: 'Colegios',
   contratos: 'Contratos', pagos: 'Pagos',
-  usuarios: 'Usuarios', roles: 'Roles', permisos: 'Permisos',
+  usuarios: 'Usuarios', roles: 'Roles', permisos: 'Permisos', auditoria: 'Auditoría',
 };
 const ACTION_NAMES = {
   consultar: 'Consultar', registrar: 'Registrar', editar: 'Editar', eliminar: 'Eliminar',

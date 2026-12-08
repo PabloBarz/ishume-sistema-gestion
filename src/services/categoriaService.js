@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 function apiError(message, status) {
   return Object.assign(new Error(message), { status });
@@ -27,8 +28,8 @@ const relacionesConteos = `
     GROUP BY d.id_categoria
   ) AS m ON m.id_categoria = c.id_categoria`;
 
-async function buscarPorId(id) {
-  const [rows] = await pool.query(
+async function buscarPorId(id, connection = pool) {
+  const [rows] = await connection.query(
     `SELECT ${columnasCategoria}
      ${relacionesConteos}
      WHERE c.id_categoria = ?`,
@@ -36,6 +37,25 @@ async function buscarPorId(id) {
   );
   if (!rows.length) throw apiError('Categoría no encontrada.', 404);
   return rows[0];
+}
+
+// Crear y renombrar son una sola sentencia; se ejecutan en una transacción para que el evento de
+// auditoría se confirme o se revierta junto con el cambio.
+async function enTransaccion(callback) {
+  const connection = await pool.getConnection();
+  let iniciada = false;
+  try {
+    await connection.beginTransaction();
+    iniciada = true;
+    const result = await callback(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    if (iniciada) await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 export const categoriaService = {
@@ -58,12 +78,19 @@ export const categoriaService = {
 
   async crear(nombreCategoria) {
     try {
-      const [result] = await pool.query(
-        `INSERT INTO categorias (nombre_categoria)
-         VALUES (?)`,
-        [nombreCategoria],
-      );
-      return { id_categoria: result.insertId, nombre_categoria: nombreCategoria, estado: 1 };
+      return await enTransaccion(async (connection) => {
+        const [result] = await connection.query(
+          `INSERT INTO categorias (nombre_categoria)
+           VALUES (?)`,
+          [nombreCategoria],
+        );
+        const creada = { id_categoria: result.insertId, nombre_categoria: nombreCategoria, estado: 1 };
+        await registrarAuditoria(connection, {
+          id_entidad: creada.id_categoria, descripcion: `Categoría ${nombreCategoria} creada.`,
+          despues: { nombre_categoria: nombreCategoria, estado: 1 },
+        });
+        return creada;
+      });
     } catch (error) {
       traducirDuplicado(error);
     }
@@ -71,14 +98,30 @@ export const categoriaService = {
 
   async actualizarNombre(id, nombreCategoria) {
     try {
-      const [result] = await pool.query(
-        `UPDATE categorias
-         SET nombre_categoria = ?
-         WHERE id_categoria = ?`,
-        [nombreCategoria, id],
-      );
-      if (result.affectedRows === 0) return buscarPorId(id);
-      return buscarPorId(id);
+      return await enTransaccion(async (connection) => {
+        const [anteriores] = await connection.query(
+          `SELECT nombre_categoria, estado
+           FROM categorias
+           WHERE id_categoria = ?
+           FOR UPDATE`,
+          [id],
+        );
+        const [result] = await connection.query(
+          `UPDATE categorias
+           SET nombre_categoria = ?
+           WHERE id_categoria = ?`,
+          [nombreCategoria, id],
+        );
+        const categoria = await buscarPorId(id, connection);
+        if (result.affectedRows > 0 && anteriores.length) {
+          await registrarAuditoria(connection, {
+            id_entidad: id, descripcion: `Categoría ${nombreCategoria} editada.`,
+            antes: { nombre_categoria: anteriores[0].nombre_categoria },
+            despues: { nombre_categoria: categoria.nombre_categoria },
+          });
+        }
+        return categoria;
+      });
     } catch (error) {
       traducirDuplicado(error);
     }
@@ -120,6 +163,10 @@ export const categoriaService = {
            WHERE id_categoria = ?`,
           [estado, id],
         );
+        await registrarAuditoria(connection, {
+          id_entidad: id, descripcion: `Categoría ${rows[0].nombre_categoria} ${estado === 1 ? 'activada' : 'desactivada'}.`,
+          antes: { estado: Number(rows[0].estado) }, despues: { estado },
+        });
       }
 
       await connection.commit();

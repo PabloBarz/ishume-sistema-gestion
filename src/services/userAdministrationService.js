@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { auditoriaActiva, registrarAuditoria } from './auditoriaService.js';
 
 const ASSIGNABLE_ROLE_CODES = ['consulta', 'operador_confianza'];
 
@@ -185,6 +186,24 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
     return rows[0] || null;
   }
 
+  // Auditoría: datos de identidad y acceso del usuario, nunca la contraseña ni su hash.
+  const auditUser = (row) => (row ? {
+    username: row.username, nombres: row.nombres, apellidos: row.apellidos,
+    tipo_documento: row.tipo_documento ?? null, numero_documento: row.numero_documento ?? null,
+    telefono: row.telefono ?? null, correo: row.correo ?? null,
+    rol: row.rol_codigo, estado: Number(row.estado),
+  } : null);
+
+  async function auditExceptions(connection, userId) {
+    const [rows] = await connection.execute(
+      `SELECT p.codigo, up.permitido
+       FROM usuario_permisos AS up JOIN permisos AS p ON p.id_permiso = up.id_permiso
+       WHERE up.id_usuario = ? ORDER BY p.codigo`,
+      [userId],
+    );
+    return rows.map((row) => ({ permiso: row.codigo, permitido: Number(row.permitido) === 1 }));
+  }
+
   async function listUsers(filters = {}) {
     const conditions = [];
     const params = [];
@@ -310,8 +329,17 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
          VALUES (?, ?, ?, ?)`,
         [personResult.insertId, user.username, passwordHash, role.id_rol],
       );
-      await saveExceptions(connection, Number(userResult.insertId), Number(role.id_rol), exceptions);
-      return { id_usuario: Number(userResult.insertId) };
+      const newId = Number(userResult.insertId);
+      await saveExceptions(connection, newId, Number(role.id_rol), exceptions);
+      await registrarAuditoria(connection, async () => ({
+        id_entidad: newId,
+        descripcion: `Usuario ${user.username} creado.`,
+        despues: {
+          ...auditUser({ ...user, rol_codigo: role.codigo, estado: 1 }),
+          excepciones: await auditExceptions(connection, newId),
+        },
+      }));
+      return { id_usuario: newId };
     });
   }
 
@@ -329,6 +357,7 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
       }
       const role = await assignableRole(connection, user.id_rol);
       await ensureUniqueIdentity(connection, user, Number(current.id_persona), id);
+      const previousExceptions = auditoriaActiva() ? await auditExceptions(connection, id) : null;
       await connection.execute(
         `UPDATE personas
          SET nombres = ?, apellidos = ?, tipo_documento = ?, numero_documento = ?, telefono = ?, correo = ?
@@ -350,6 +379,15 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
           id_permiso: Number(row.id_permiso), permitido: Number(row.permitido),
         })));
       }
+      await registrarAuditoria(connection, async () => ({
+        id_entidad: id,
+        descripcion: `Usuario ${user.username} editado.`,
+        antes: { ...auditUser(current), excepciones: previousExceptions },
+        despues: {
+          ...auditUser({ ...user, rol_codigo: role.codigo, estado: current.estado }),
+          excepciones: await auditExceptions(connection, id),
+        },
+      }));
       return { id_usuario: id };
     });
   }
@@ -367,7 +405,14 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
       if (target.rol_codigo === 'administrador') {
         throw conflict('La cuenta Administrador tiene acceso completo y no admite excepciones individuales.');
       }
+      const before = auditoriaActiva() ? await auditExceptions(connection, id) : null;
       await saveExceptions(connection, id, Number(target.id_rol), normalized);
+      await registrarAuditoria(connection, async () => ({
+        id_entidad: id,
+        descripcion: `Excepciones de permisos de ${target.username} actualizadas.`,
+        antes: { excepciones: before },
+        despues: { excepciones: await auditExceptions(connection, id) },
+      }));
       return { id_usuario: id };
     });
   }
@@ -407,6 +452,12 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
           [id],
         );
       }
+      await registrarAuditoria(connection, {
+        id_entidad: id,
+        descripcion: `Usuario ${target.username} ${status === 1 ? 'activado' : 'desactivado'}.`,
+        antes: { estado: Number(target.estado) },
+        despues: { estado: status, sesiones_revocadas: status === 0 },
+      });
       return { id_usuario: id, estado: status };
     });
   }
@@ -428,6 +479,11 @@ export function createUserAdministrationService({ pool, bcryptImpl = bcrypt }) {
          WHERE id_usuario = ? AND revocada_en IS NULL`,
         [id],
       );
+      // Solo se registra que hubo cambio; la contraseña y su hash nunca se auditan.
+      await registrarAuditoria(connection, {
+        id_entidad: id,
+        descripcion: `Contraseña de ${target.username} cambiada; sesiones abiertas revocadas.`,
+      });
       return { id_usuario: id, requiere_nuevo_login: id === actor };
     });
   }

@@ -1,5 +1,6 @@
 -- ISHUME | Catalogo oficial para instalacion nueva.
--- Ejecutar despues de ishume_bd_unificada.sql e ishume_insert_proveedores.sql.
+-- Paso 4 de la instalacion: despues de ishume_bd_unificada.sql, ishume_inserts_seguridad.sql
+-- e ishume_insert_proveedores.sql; luego crear el primer Administrador con scripts/create-admin.js.
 -- Usar unicamente con categorias, disenios y modelos vacios.
 -- Conserva los IDs locales id_modelo usados por la integracion PHP.
 -- Los IDs 19 y 21 son huecos deliberados: modelos duplicados sin contratos ni ordenes asociados.
@@ -9,12 +10,12 @@ USE bd_ishume;
 SET NAMES utf8mb4;
 
 START TRANSACTION;
--- 1. Categor?as
+-- 1. Categorías
 INSERT INTO categorias (id_categoria, nombre_categoria, estado) VALUES
   (1, _utf8mb4'CUADROS', 1),
   (2, _utf8mb4'ANUARIOS', 1);
 
--- 2. Dise?os, conservando su ID y resolviendo proveedor por nombre.
+-- 2. Diseños, conservando su ID y resolviendo proveedor por nombre.
 INSERT INTO disenios (id_diseno, id_categoria, id_proveedor, nombre_diseno, estado)
 SELECT 1, c.id_categoria, p.id_proveedor, _utf8mb4'BIO GLOSS', 1
 FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'JOSELITO'))
@@ -100,7 +101,7 @@ SELECT 20, c.id_categoria, p.id_proveedor, _utf8mb4'RESINADO', 1
 FROM categorias c JOIN proveedores p ON LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'BIANCA'))
 WHERE c.id_categoria = 1;
 
--- 3. Modelos. Se conserva cada id_modelo del cat?logo vigente; 19 y 21 quedan como huecos deliberados.
+-- 3. Modelos. Se conserva cada id_modelo del catálogo vigente; 19 y 21 quedan como huecos deliberados.
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 1, d.id_diseno, _utf8mb4'AVENGERS', NULL, _utf8mb4'PRONOEI - Inicial', 57, _utf8mb4'/uploads/modelos/627a76d9-bf06-4f6f-be53-09a8b873a89f.png', 1

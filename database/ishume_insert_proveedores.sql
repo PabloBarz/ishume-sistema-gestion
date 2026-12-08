@@ -1,4 +1,5 @@
--- Proveedores minimos para desarrollo; ejecutar despues del esquema unificado.
+-- Proveedores minimos para desarrollo. Paso 3 de la instalacion: despues de ishume_bd_unificada.sql
+-- e ishume_inserts_seguridad.sql, y antes de ishume_inserts_catalogo.sql (que resuelve proveedores por nombre).
 -- Solo se cargan razon social y estado; los demas datos quedan vacios o por defecto.
 USE bd_ishume;
 

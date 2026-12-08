@@ -6,6 +6,7 @@ import {
   pendienteDistribucion, porcentajeAvance, requeridaPlanificada,
 } from '../../public/js/shared/distribucionCalculos.js';
 import { ESTADOS_DESPACHO_BLOQUEANTE } from '../../public/js/shared/despachoCalculos.js';
+import { registrarAuditoria } from './auditoriaService.js';
 
 // Distribución física: clasifica unidades conformes de lotes confirmados (REC/REP) hacia
 // la distribución planificada (orden_distribuciones) mediante recepcion_asignaciones.
@@ -541,6 +542,12 @@ export function createDistribucionService({ pool = poolPredeterminado } = {}) {
             VALUES (?,?,?,CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'),?)`,
           [item.id_recepcion_detalle, item.id_distribucion, item.cantidad, item.observaciones]);
         }
+        await registrarAuditoria(conn, () => {
+          const unidades = total(plan.inserciones, 'cantidad');
+          return { id_entidad: idOrden, descripcion: `Distribución registrada: ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}.`,
+            despues: { asignaciones: plan.inserciones.map(item => ({ id_recepcion_detalle: item.id_recepcion_detalle,
+              id_distribucion: item.id_distribucion, cantidad: item.cantidad, observaciones: item.observaciones ?? null })) } };
+        });
         await conn.commit();
         const cantidadTotal = total(plan.inserciones, 'cantidad');
         return { repetida: false, registradas: plan.inserciones, cantidad_total: cantidadTotal,
