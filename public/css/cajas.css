@@ -39,6 +39,55 @@
 .caja-editor-total { margin: 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .caja-editor-revision { margin-top: 8px; font-size: 13px; color: var(--text-muted); }
 .caja-editor-revision p { margin: 2px 0; }
+/* Recepción: cantidad con barra (0..lo que admite la caja), campo exacto y botones Nada, −, + y Todo. */
+.caja-pendiente { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+.caja-pendiente strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.caja-editor-tabla-barra th, .caja-inspeccion-tabla :is(th, td.num) { text-align: left; }
+.caja-editor-tabla-barra select { min-width: 240px; }
+.caja-editor-tabla-barra td.caja-cantidad { width: 100%; min-width: 280px; }
+.caja-cantidad-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.caja-barra { --pista: 8px; --control: 18px; flex: 1 1 160px; min-width: 120px; height: 28px; margin: 0; padding: 0; background: transparent; cursor: pointer;
+  -webkit-appearance: none; appearance: none; border-radius: 999px; }
+.caja-barra:disabled { cursor: not-allowed; opacity: .5; }
+/* Cada pseudo-elemento de un navegador va en su propia regla: un selector desconocido anula la regla entera. */
+/* Chromium: pista gris; el progreso morado lo pinta el control con border-image hacia su izquierda
+   (hasta su borde, sin cruzarlo) y overflow: hidden lo recorta en el inicio de la barra. border-image
+   sustituye al borde, por eso el aro del control es una sombra interior. */
+@supports selector(::-webkit-slider-thumb) { .caja-barra { overflow: hidden; } }
+.caja-barra::-webkit-slider-runnable-track { height: var(--pista); border-radius: 999px; background: var(--border); }
+.caja-barra::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box; width: var(--control); height: var(--control);
+  margin-top: calc((var(--pista) - var(--control)) / 2); border: 0; border-radius: 50%; background: #fff;
+  box-shadow: inset 0 0 0 2px var(--primary), 0 1px 3px rgba(15, 23, 42, .25);
+  border-image: linear-gradient(90deg, var(--primary) calc(50% - var(--control) / 2 + 2px), transparent 0) 0 fill / calc(50% - var(--pista) / 2) 0 / 0 100vw;
+  transition: width .15s ease, height .15s ease, margin-top .15s ease, box-shadow .15s ease;
+}
+/* Firefox: pista, progreso y control nativos de Gecko. */
+.caja-barra::-moz-range-track { height: var(--pista); border: 0; border-radius: 999px; background: var(--border); }
+.caja-barra::-moz-range-progress { height: var(--pista); border-radius: 999px; background: var(--primary); transition: background-color .15s ease; }
+.caja-barra::-moz-range-thumb {
+  box-sizing: border-box; width: var(--control); height: var(--control); border: 2px solid var(--primary); border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .25); transition: width .15s ease, height .15s ease, box-shadow .15s ease;
+}
+/* Al pasar el cursor el control crece un poco; con el teclado, contorno visible y halo morado. */
+.caja-barra:not(:disabled):hover { --control: 20px; }
+.caja-barra:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.caja-barra:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px var(--primary), 0 0 0 4px rgba(99, 102, 241, .25), 0 1px 3px rgba(15, 23, 42, .25); }
+.caja-barra:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(99, 102, 241, .25), 0 1px 3px rgba(15, 23, 42, .25); }
+.caja-cantidad .caja-editor-numero { width: 76px; font-size: 16px; font-weight: 700; }
+.caja-cantidad .field-error { flex-basis: 100%; max-width: none; }
+.caja-pasos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.caja-paso.btn-secondary-action { height: 30px; min-width: 38px; padding: 0 10px; font-size: 13px; }
+/* Inspección y observaciones de la caja: contraída al empezar. */
+.caja-inspeccion { padding: 0 12px; border-top: 1px solid var(--border); }
+.caja-inspeccion > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; font-size: 14px; font-weight: 600; cursor: pointer; }
+.caja-inspeccion > summary::before { content: '\25B8'; color: var(--text-muted); transition: transform .15s; }
+.caja-inspeccion[open] > summary::before { transform: rotate(90deg); }
+.caja-inspeccion > summary::-webkit-details-marker { display: none; }
+.caja-inspeccion > summary { list-style: none; }
+.caja-inspeccion > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-sm); }
+.caja-inspeccion[open] { display: grid; gap: 10px; padding-bottom: 12px; }
+.caja-inspeccion .caja-editor-observacion { max-width: 520px; }
 .recepciones-cantidad-calculada { width: 96px; min-height: 40px; padding: 0 6px; border: 1px dashed var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 
 @media (max-width: 700px) {
@@ -50,6 +99,9 @@
   .caja-editor-tabla td[data-label="Modelo"] { grid-column: 1 / -1; }
   .caja-editor-tabla select { min-width: 0; width: 100%; }
   .caja-editor-numero { width: 100%; }
+  .caja-editor-tabla-barra td.caja-cantidad { grid-column: 1 / -1; min-width: 0; }
+  .caja-cantidad .caja-editor-numero { width: 76px; }
+  .caja-paso.btn-secondary-action { flex: 1 1 0; height: 36px; }
 }
 
 /* ── Etiquetas A4, dos por fila ─────────────────────────────────────────── */

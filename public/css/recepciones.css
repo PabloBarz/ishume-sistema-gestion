@@ -20,6 +20,12 @@
 .recepciones-resumen-lista .stat-card-inline { padding: 18px 20px; }
 .recepciones-resumen-lista .stat-icon { width: 44px; height: 44px; font-size: 20px; }
 .recepciones-resumen-lista .stat-card-inline > strong { font-size: 26px; }
+/* Resumen del pedido: los nueve indicadores en tarjetas compactas, varias por fila. */
+.recepciones-resumen-detail { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.recepciones-resumen-detail .stat-card-inline { padding: 10px 12px; column-gap: 10px; row-gap: 2px; }
+.recepciones-resumen-detail .stat-icon { width: 32px; height: 32px; font-size: 15px; }
+.recepciones-resumen-detail .stat-label { font-size: 12px; }
+.recepciones-resumen-detail .stat-card-inline > strong { font-size: 18px; }
 .recepciones-kpi-pedidas { --c: var(--primary); }
 .recepciones-kpi-pendientes { --c: var(--warning); }
 .recepciones-kpi-conformes { --c: var(--success); }
