@@ -96,49 +96,36 @@ export function createCajasEditor(contenedor, {
   const conformesDe = c => Math.max(0, numero(c.recibida) - numero(c.danada) - numero(c.incorrecta));
 
   // Recepción: modelo y su pendiente; barra con la cantidad elegida (campo exacto) y botones rápidos.
-  function filaBarraHtml(c, i, j) {
+  function filaBarraHtml(c, i, j, inspeccionAbierta = false) {
     const id = `${idEditor}-${i}-${j}`;
     const { modelo, disponible } = disponiblePara(c);
     const actual = numero(c.recibida);
     const sinModelo = modelo ? '' : 'disabled';
     const paso = (valor, texto, etiqueta) => `<button class="btn-secondary-action caja-paso" type="button" id="${id}-paso-${valor}" data-caja-paso="${valor}" aria-label="${etiqueta} · caja ${i + 1}" ${sinModelo}>${texto}</button>`;
-    return `<tr data-caja-fila="${j}">
+    return `<tr class="caja-editor-fila" data-caja-fila="${j}">
       <td data-label="Modelo"><select class="input-custom" id="${id}-modelo" data-caja-campo="clave" aria-label="Modelo · caja ${i + 1}">${opciones(c.clave)}</select>
         <small class="caja-pendiente" id="${id}-pendiente">${modelo ? `Pendiente: <strong>${formatNumber(modelo.maximo)}</strong> ${modelo.maximo === 1 ? 'unidad' : 'unidades'}` : 'Elige el modelo para indicar la cantidad.'}</small></td>
       <td data-label="Llegaron" class="caja-cantidad"><div class="caja-cantidad-barra">
         <input class="caja-barra" id="${id}-recibida-barra" type="range" min="0" max="${Math.max(disponible ?? 0, actual)}" step="1" value="${actual}" data-caja-campo="recibida" aria-label="Llegaron · caja ${i + 1}" ${sinModelo}>
         ${control(id, i, 'recibida', 'Llegaron', c.recibida)}</div>
         <div class="caja-pasos" role="group" aria-label="Cantidad rápida · caja ${i + 1}">${paso('nada', 'Nada', 'Ninguna unidad')}${paso('menos', '<i class="bi bi-dash-lg" aria-hidden="true"></i>', 'Una unidad menos')}${paso('mas', '<i class="bi bi-plus-lg" aria-hidden="true"></i>', 'Una unidad más')}${paso('todo', 'Todo', 'Todas las unidades que admite la caja')}</div></td>
-      <td class="caja-editor-quitar-fila"><button class="btn-icon-outline" type="button" data-caja-quitar-modelo aria-label="Quitar modelo de la caja ${i + 1}" ${cajas[i].contenidos.length === 1 ? 'disabled' : ''}><i class="bi bi-x-lg" aria-hidden="true"></i></button></td></tr>`;
+      <td class="caja-editor-quitar-fila"><button class="btn-icon-outline" type="button" data-caja-quitar-modelo aria-label="Quitar modelo de la caja ${i + 1}" ${cajas[i].contenidos.length === 1 ? 'disabled' : ''}><i class="bi bi-x-lg" aria-hidden="true"></i></button></td></tr>${filaInspeccionHtml(c, i, j, inspeccionAbierta)}`;
   }
 
-  // Inspección de cada modelo de la caja: dañadas y de modelo incorrecto; las conformes se calculan.
-  function filaInspeccionHtml(c, i, j) {
+  // Inspección individual por modelo; las notas detalladas se conservan en el formulario de incidencias.
+  function filaInspeccionHtml(c, i, j, abierta) {
     const id = `${idEditor}-${i}-${j}`;
-    return `<tr data-caja-fila="${j}"><td data-label="Modelo">${c.clave ? esc(nombreModelo(c.clave)) : '<span class="cell-secondary">Sin elegir</span>'}</td>
-      ${campo(id, i, 'danada', 'Dañadas', c.danada)}${campo(id, i, 'incorrecta', 'Modelo incorrecto', c.incorrecta)}
-      <td data-label="Conformes" class="num"><strong data-caja-conformes="${j}">${formatNumber(conformesDe(c))}</strong></td></tr>`;
-  }
-
-  const textoInspeccion = (caja) => {
-    const danadas = caja.contenidos.reduce((s, c) => s + numero(c.danada), 0);
-    const incorrectas = caja.contenidos.reduce((s, c) => s + numero(c.incorrecta), 0);
-    if (!danadas && !incorrectas) return 'Sin incidencias';
-    return [danadas ? `${formatNumber(danadas)} ${danadas === 1 ? 'dañada' : 'dañadas'}` : '', incorrectas ? `${formatNumber(incorrectas)} de modelo incorrecto` : ''].filter(Boolean).join(' · ');
-  };
-
-  function inspeccionHtml(caja, i, abierta) {
-    return `<details class="caja-inspeccion" data-caja-inspeccion ${abierta ? 'open' : ''}>
-      <summary><span>Inspección y observaciones</span><small class="cell-secondary" id="${idEditor}-${i}-inspeccion">${textoInspeccion(caja)}</small></summary>
-      <div class="table-scroll"><table class="recepciones-tabla caja-editor-tabla caja-inspeccion-tabla"><thead><tr><th>Modelo</th><th>Dañadas</th><th>Modelo incorrecto</th><th>Conformes</th></tr></thead>
-      <tbody>${caja.contenidos.map((c, j) => filaInspeccionHtml(c, i, j)).join('')}</tbody></table></div>
-      <label class="caja-editor-observacion"><span class="form-label-custom">Observaciones de la caja (opcional)</span><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones></label>
-    </details>`;
+    const danadas = numero(c.danada), incorrectas = numero(c.incorrecta);
+    const detalle = [danadas ? `${formatNumber(danadas)} ${danadas === 1 ? 'dañada' : 'dañadas'}` : '', incorrectas ? `${formatNumber(incorrectas)} de modelo incorrecto` : ''].filter(Boolean).join(' · ');
+    return `<tr class="caja-editor-fila-inspeccion" data-caja-fila="${j}"><td colspan="3"><details class="caja-inspeccion" data-caja-inspeccion="${j}" ${abierta ? 'open' : ''}>
+      <summary><span>Hay productos dañados o incorrectos</span><small class="cell-secondary" id="${idEditor}-${i}-${j}-inspeccion">${detalle}</small></summary>
+      <div class="caja-inspeccion-campos"><label><span>Dañadas</span>${control(id, i, 'danada', 'Unidades dañadas', c.danada)}</label><label><span>Modelo incorrecto</span>${control(id, i, 'incorrecta', 'Unidades de modelo incorrecto', c.incorrecta)}</label><div class="caja-inspeccion-conformes"><span>Conformes</span><strong data-caja-conformes="${j}">${formatNumber(conformesDe(c))}</strong></div><button class="recepciones-issue-toggle" type="button" data-issue-toggle data-issue-line="${esc(c.clave)}" hidden>Registrar incidencia</button></div>
+      </details></td></tr>`;
   }
 
   // Reposición y Embalaje: modelo y unidades, como hasta ahora.
-  function filaHtml(c, i, j) {
-    if (conClasificacion) return filaBarraHtml(c, i, j);
+  function filaHtml(c, i, j, inspeccionAbierta) {
+    if (conClasificacion) return filaBarraHtml(c, i, j, inspeccionAbierta);
     const id = `${idEditor}-${i}-${j}`;
     return `<tr data-caja-fila="${j}">
       <td data-label="Modelo"><select class="input-custom" id="${id}-modelo" data-caja-campo="clave" aria-label="Modelo · caja ${i + 1}">${opciones(c.clave)}</select></td>
@@ -148,16 +135,13 @@ export function createCajasEditor(contenedor, {
 
   function cajaHtml(caja, i, abiertas = new Set()) {
     const unidades = caja.contenidos.reduce((s, c) => s + numero(c.recibida), 0);
-    // Contraída al empezar; abierta si ya tiene incidencias u observaciones, o si estaba abierta.
-    const abierta = abiertas.has(i) || Boolean(caja.observaciones.trim()) || caja.contenidos.some(c => numero(c.danada) || numero(c.incorrecta));
     return `<article class="caja-editor-caja" data-caja="${i}" aria-labelledby="${idEditor}-titulo-${i}">
       <header><h4 id="${idEditor}-titulo-${i}"><i class="bi bi-box-seam" aria-hidden="true"></i> ${esc(titulo(i + 1))}</h4><span class="cell-secondary" data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span>
         ${unaSola ? '' : '<div class="caja-editor-acciones"><button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button><button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div>'}</header>
       <div class="table-scroll"><table class="recepciones-tabla caja-editor-tabla${conClasificacion ? ' caja-editor-tabla-barra' : ''}"><thead><tr><th>Modelo</th><th>${conClasificacion ? 'Llegaron' : 'Unidades'}</th><th><span class="caja-oculto">Quitar</span></th></tr></thead>
-      <tbody>${caja.contenidos.map((c, j) => filaHtml(c, i, j)).join('')}</tbody></table></div>
+      <tbody>${caja.contenidos.map((c, j) => filaHtml(c, i, j, abiertas.has(`${i}-${j}`) || Boolean(numero(c.danada) || numero(c.incorrecta)))).join('')}</tbody></table></div>
       <div class="caja-editor-pie"><button class="btn-secondary-action" type="button" data-caja-agregar-modelo ${caja.contenidos.length >= modelos.length ? 'disabled' : ''}><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar modelo</button>
-        ${conClasificacion ? '' : `<label class="caja-editor-observacion"><span class="form-label-custom">Observaciones de la caja (opcional)</span><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones></label>`}</div>
-      ${conClasificacion ? inspeccionHtml(caja, i, abierta) : ''}
+        ${conClasificacion ? `<details class="caja-observacion-recepcion"><summary>Nota de la caja (opcional)</summary><label class="caja-editor-observacion"><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones aria-label="Nota de la caja ${i + 1}"></label></details>` : `<label class="caja-editor-observacion"><span class="form-label-custom">Observaciones de la caja (opcional)</span><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones></label>`}</div>
     </article>`;
   }
 
@@ -170,7 +154,7 @@ export function createCajasEditor(contenedor, {
   function render() {
     const lista = contenedor.querySelector('[data-cajas-lista]');
     // Al redibujar (agregar, duplicar o quitar) se conservan abiertas las inspecciones que lo estaban.
-    const abiertas = new Set([...(lista.querySelectorAll?.('[data-caja-inspeccion][open]') ?? [])].map(d => Number(d.closest('[data-caja]').dataset.caja)));
+    const abiertas = new Set([...(lista.querySelectorAll?.('[data-caja-inspeccion][open]') ?? [])].map(d => `${d.closest('[data-caja]').dataset.caja}-${d.dataset.cajaInspeccion}`));
     lista.innerHTML = cajas.length ? cajas.map((caja, i) => cajaHtml(caja, i, abiertas)).join('')
       : `<p class="recepciones-vacio">${esc(textoVacio)}</p>`;
     const agregar = contenedor.querySelector('[data-cajas-agregar]');
@@ -211,10 +195,10 @@ export function createCajasEditor(contenedor, {
       }
       if (conClasificacion) sincronizarBarra(id, c, modelo, total);
     }));
-    if (conClasificacion) cajas.forEach((caja, i) => {
-      const resumen = globalThis.document?.getElementById(`${idEditor}-${i}-inspeccion`);
-      if (resumen) resumen.textContent = textoInspeccion(caja);
-    });
+    if (conClasificacion) cajas.forEach((caja, i) => caja.contenidos.forEach((c, j) => {
+      const resumen = globalThis.document?.getElementById(`${idEditor}-${i}-${j}-inspeccion`);
+      if (resumen) resumen.textContent = [numero(c.danada) ? `${formatNumber(numero(c.danada))} dañadas` : '', numero(c.incorrecta) ? `${formatNumber(numero(c.incorrecta))} modelo incorrecto` : ''].filter(Boolean).join(' · ');
+    }));
   }
 
   // Presentación de la fila: la barra llega hasta lo que admite la caja (o la cantidad actual si la supera,

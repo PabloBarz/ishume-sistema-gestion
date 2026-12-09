@@ -10,10 +10,10 @@
 .seguimiento-paso { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
 /* Conector vertical entre pasos. */
 .seguimiento-paso:not(:last-child)::before { content: ''; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--border); }
-.seguimiento-paso.is-hecho:not(:last-child)::before { background: var(--success, #10b981); }
+.seguimiento-paso.is-hecho:not(:last-child)::before { background: var(--success, var(--success)); }
 .seguimiento-marca { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
   border: 2px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 15px; }
-.seguimiento-paso.is-hecho .seguimiento-marca { border-color: var(--success, #10b981); background: rgba(16,185,129,.13); color: #047857; }
+.seguimiento-paso.is-hecho .seguimiento-marca { border-color: var(--success); background: var(--success-light); color: var(--success); }
 .seguimiento-paso.is-siguiente .seguimiento-marca { border-color: var(--primary); background: var(--primary-light); color: var(--primary-dark); }
 .seguimiento-contenido { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .seguimiento-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px; }

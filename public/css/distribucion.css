@@ -14,14 +14,14 @@
 /* Los hijos de una grilla no deben ensancharla: las tablas se desplazan dentro de .table-scroll. */
 :is(.distribucion-vista, .distribucion-bloque, .distribucion-modal, .distribucion-modelo) > * { min-width: 0; }
 .distribucion-mensaje { margin: 0; color: var(--text-muted); font-size: 14px; }
-.distribucion-error { color: #b91c1c; }
+.distribucion-error { color: var(--danger); }
 .distribucion-mensaje.distribucion-error { padding: 10px 12px; border-left: 3px solid var(--danger); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--danger-light); }
 .distribucion-reintentar { margin-left: 8px; }
 .distribucion-vacio { margin: 0; padding: 28px 16px; border: 1px dashed var(--border); border-radius: var(--radius); color: var(--text-muted); font-size: 14px; text-align: center; }
 .distribucion-vacio-panel { margin: 16px; }
 .distribucion-nota { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; line-height: 1.5; }
 .distribucion-volver { justify-self: start; }
-.distribucion-alertas { margin: 0; padding: 12px 14px; border-left: 3px solid var(--warning); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: rgba(245,158,11,.12); color: #92400e; font-size: 13px; }
+.distribucion-alertas { margin: 0; padding: 12px 14px; border-left: 3px solid var(--warning); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--warning-light); color: var(--warning); font-size: 13px; }
 .distribucion-alertas ul { margin: 6px 0 0; padding-left: 18px; }
 
 /* Encabezado de la orden: identidad a la izquierda, «Ver historial» a la derecha. */

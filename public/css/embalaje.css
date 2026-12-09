@@ -8,14 +8,14 @@
 .embalaje-cajas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .embalaje-caja { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .embalaje-caja header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.embalaje-caja header a { font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.embalaje-caja header a { font-weight: 700; font-family: var(--font-body); }
 .embalaje-caja ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .embalaje-caja-meta { margin: 0; color: var(--text-muted); font-size: 12px; }
 .embalaje-caja-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
 .embalaje-caja.is-anulada { border-style: dashed; background: var(--surface-2); }
 .embalaje-caja.is-anulada ul { text-decoration: line-through; color: var(--text-muted); }
-.embalaje-diferencia { color: #b45309; font-weight: 600; }
-.embalaje-ok { color: #047857; font-weight: 600; }
+.embalaje-diferencia { color: var(--warning); font-weight: 600; }
+.embalaje-ok { color: var(--success); font-weight: 600; }
 .embalaje-motivo { width: 100%; min-height: 80px; resize: vertical; }
 .caja-etiqueta-aviso { font-weight: 600; }
 .caja-aviso { display: flex; gap: 8px; align-items: center; }

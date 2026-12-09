@@ -1,0 +1,59 @@
+/* Ajustes globales de identidad ISHUME; los componentes conservan su estructura y estados. */
+html, body,
+button, input, select, textarea {
+  font-family: var(--font-body);
+}
+
+h1, .page-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--brand-black);
+}
+
+body { background: var(--bg); color: var(--text); }
+
+.btn-primary-action,
+.btn-save {
+  background: var(--brand-orange);
+  color: var(--brand-black);
+}
+.btn-primary-action:hover:not(:disabled),
+.btn-save:hover:not(:disabled) { background: var(--brand-orange); filter: brightness(.96); }
+.btn-secondary-action:hover:not(:disabled),
+.btn-icon-outline:hover:not(:disabled) {
+  border-color: var(--brand-orange);
+  color: var(--brand-black);
+  background: var(--primary-light);
+}
+
+input[type="checkbox"], input[type="radio"], progress { accent-color: var(--brand-orange); }
+::selection { background: var(--primary-light); color: var(--brand-black); }
+
+.inventory-tab.active,
+.inventory-tab[aria-selected="true"],
+.solicitud-tabs > [role="tab"][aria-selected="true"],
+.recepciones-tabs > button[aria-selected="true"] {
+  color: var(--brand-black);
+  border-bottom-color: var(--brand-orange);
+}
+
+.colegio-resultados button.is-selected,
+#colegioBuscadorPanel .colegio-resultados > li > button.is-selected,
+#consultarColegios .colegios-consulta-filtros button[aria-pressed="true"],
+  [aria-pressed="true"]:not(.nav-item) {
+  border-color: var(--brand-orange);
+  background: var(--primary-light);
+}
+
+.colegio-resultados button.is-selected,
+#colegioBuscadorPanel .colegio-resultados > li > button.is-selected,
+#consultarColegios .colegios-consulta-filtros button[aria-pressed="true"] {
+  color: var(--brand-black);
+}
+
+:focus-visible { outline-color: var(--brand-orange); }
+
+.stat-card, .card-panel, .recepciones-panel, .recepciones-preview,
+.caja-editor-caja, .orden-tarjeta, .proveedor-card { background-color: var(--surface); }
+
+table thead th { background-color: var(--surface-2); color: var(--text); }

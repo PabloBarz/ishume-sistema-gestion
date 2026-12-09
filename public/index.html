@@ -7,7 +7,7 @@
     <title>ISHUME · Gestión</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Roboto:wght@300;400;500;600;700;800;900&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="./css/style.css">
   </head>
@@ -15,8 +15,7 @@
     <div id="appShell" hidden>
     <aside class="sidebar" id="sidebar" aria-label="Navegación principal">
       <div class="sidebar-brand">
-        <span class="brand-icon brand-logo" aria-hidden="true"><img src="./img/ishume_logo.png" alt="" width="48" height="48" decoding="async"></span>
-        <div>
+        <div class="sidebar-brand-copy">
           <div class="brand-name">ISHUME</div>
           <div class="brand-sub">Panel de gestión</div>
         </div>
@@ -78,11 +77,21 @@
       </nav>
 
       <div class="sidebar-footer">
-        <span class="footer-icon" aria-hidden="true"><i class="bi bi-palette"></i></span>
-        <div>
-          <strong id="sidebarUserName">Usuario</strong>
-          <small id="sidebarUserRole">Sesión activa</small>
-        </div>
+        <details class="sidebar-user-menu" id="sidebarUserMenu">
+          <summary class="sidebar-user-trigger">
+            <span class="footer-icon" aria-hidden="true"><i class="bi bi-person-fill"></i></span>
+            <span class="sidebar-user-copy">
+              <strong id="sidebarUserName">Usuario</strong>
+              <small id="sidebarUserRole">Sesi&#243;n activa</small>
+            </span>
+            <i class="bi bi-chevron-up sidebar-user-chevron" aria-hidden="true"></i>
+          </summary>
+          <div class="sidebar-user-popover">
+            <button class="btn-cancel auth-logout-button sidebar-logout-button" id="logoutButton" type="button">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesi&#243;n
+            </button>
+          </div>
+        </details>
       </div>
     </aside>
 
@@ -90,16 +99,11 @@
 
     <main class="main-content" tabindex="-1">
       <header class="topbar">
-        <button class="btn-toggle-sidebar" id="btnToggleSidebar" type="button" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false">
+        <button class="btn-toggle-sidebar" id="btnToggleSidebar" type="button" aria-label="Abrir men&#250;" aria-controls="sidebar" aria-expanded="false">
           <i class="bi bi-list" aria-hidden="true"></i>
         </button>
-        <div class="topbar-title" id="topbarTitle">Dashboard</div>
-        <div class="topbar-actions auth-user-actions">
-          <span class="text-sm text-muted" id="topbarUserName"></span>
-          <button class="btn-cancel auth-logout-button" id="logoutButton" type="button">
-            <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Cerrar sesión
-          </button>
-        </div>
+        <span class="topbar-title" id="topbarTitle" hidden>Dashboard</span>
+        <span id="topbarUserName" hidden></span>
       </header>
 
       <!-- El router carga aquí la vista activa sin volver a dibujar este shell. -->

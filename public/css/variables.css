@@ -1,47 +1,55 @@
-/* ── Variables ─────────────────────────────── */
+/* Design tokens compartidos de ISHUME. */
 :root {
   --sidebar-w: 280px;
-  --topbar-h: 64px;
+  --topbar-h: 0px;
 
-  /* Colores */
-  --bg: #f5f6fa;
-  --surface: #ffffff;
-  --surface-2: #f0f1f6;
-  --border: #e4e6ef;
+  /* Identidad: naranja oficial, negro y blanco. */
+  --brand-orange: #F87800;
+  --brand-black: #000000;
+  --brand-white: #FFFFFF;
 
-  /* Identidad corporativa (paleta del login): solo Sidebar y botón Cerrar sesión. */
-  --brand-accent: #f7931e;
-  --brand-accent-hover: #ffa437;
-  --brand-accent-soft: rgba(247,147,30,.13);
-  --brand-ink: #19130d;
-
-  --sidebar-bg: #111111;
-  --sidebar-text: #a6a6a6;
-  --sidebar-muted: #888888;
-  --sidebar-border: rgba(255,255,255,.07);
-  --sidebar-hover-bg: rgba(255,255,255,.05);
-  --sidebar-active: #ffffff;
-  --sidebar-active-bg: var(--brand-accent-soft);
-  --sidebar-active-border: var(--brand-accent);
-
-  --primary: #6366f1;
-  --primary-dark: #4f46e5;
-  --primary-light: rgba(99,102,241,.1);
-  --danger: #ef4444;
-  --danger-light: rgba(239,68,68,.1);
-  --success: #10b981;
-  --warning: #f59e0b;
-
-  --text: #111827;
-  --text-muted: #6b7280;
+  /* Neutrales derivados de blanco y negro para fondos, bordes y texto auxiliar. */
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-2: #F5F5F5;
+  --border: #E3E3E3;
+  --text: var(--brand-black);
+  --text-muted: #555555;
   --text-sm: 13px;
 
-  /* Sombras */
-  --shadow-sm: 0 1px 3px rgba(0,0,0,.08);
-  --shadow-md: 0 4px 16px rgba(0,0,0,.10);
-  --shadow-lg: 0 12px 40px rgba(0,0,0,.18);
+  --brand-accent: var(--brand-orange);
+  --brand-accent-hover: var(--brand-orange);
+  --brand-accent-soft: rgb(248 120 0 / 12%);
+  --brand-ink: var(--brand-black);
+  --sidebar-bg: var(--brand-black);
+  --sidebar-text: #FFFFFF;
+  --sidebar-muted: #C7C7C7;
+  --sidebar-border: rgb(255 255 255 / 16%);
+  --sidebar-hover-bg: rgb(255 255 255 / 9%);
+  --sidebar-active: var(--brand-white);
+  --sidebar-active-bg: rgb(248 120 0 / 18%);
+  --sidebar-active-border: var(--brand-orange);
 
-  /* Radio */
+  /* Naranja para acciones; negro para texto con contraste sobre blanco. */
+  --primary: var(--brand-orange);
+  --primary-dark: var(--brand-black);
+  --primary-light: rgb(248 120 0 / 12%);
+
+  /* Solo para estados informativos. */
+  --danger: #B42318;
+  --danger-light: rgb(180 35 24 / 10%);
+  --success: #087443;
+  --success-light: rgb(8 116 67 / 10%);
+  --warning: #8A5A00;
+  --warning-light: rgb(248 120 0 / 12%);
+
+  --font-body: 'Roboto', Arial, sans-serif;
+  --font-display: 'Manrope', 'Roboto', Arial, sans-serif;
+
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 8%);
+  --shadow-md: 0 4px 16px rgb(0 0 0 / 10%);
+  --shadow-lg: 0 12px 40px rgb(0 0 0 / 18%);
+
   --radius: 12px;
   --radius-sm: 8px;
   --radius-xs: 6px;

@@ -3,11 +3,13 @@ const sidebar = document.getElementById('sidebar');
 const overlay = document.getElementById('sidebarOverlay');
 const openButton = document.getElementById('btnToggleSidebar');
 const closeButton = document.getElementById('btnCloseSidebar');
+const userMenu = document.getElementById('sidebarUserMenu');
 const main = document.querySelector('.main-content');
 const mobile = window.matchMedia('(max-width: 768px)');
 
 function closeMenu(restoreFocus = true) {
   const wasOpen = sidebar.classList.contains('open');
+  userMenu.open = false;
   sidebar.classList.remove('open');
   overlay.hidden = true;
   openButton.setAttribute('aria-expanded', 'false');
@@ -60,6 +62,12 @@ closeButton.addEventListener('click', () => closeMenu());
 overlay.addEventListener('click', () => closeMenu());
 
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && userMenu.open) {
+    userMenu.open = false;
+    userMenu.querySelector('summary').focus();
+    return;
+  }
+
   if (!sidebar.classList.contains('open')) return;
 
   if (event.key === 'Escape') {
@@ -85,6 +93,13 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+document.addEventListener('click', (event) => {
+  if (userMenu.open && !userMenu.contains(event.target)) userMenu.open = false;
+});
+
 mobile.addEventListener('change', syncLayout);
-window.addEventListener('hashchange', () => closeMenu());
+window.addEventListener('hashchange', () => {
+  closeMenu();
+  userMenu.open = false;
+});
 syncLayout();

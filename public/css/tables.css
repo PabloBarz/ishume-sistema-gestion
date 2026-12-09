@@ -12,21 +12,21 @@
 #ordenEditor .compra-table th:nth-child(3), #ordenEditor .compra-table td:nth-child(3) { width: 165px; }
 #ordenEditor .compra-table input { max-width: 125px; font-variant-numeric: tabular-nums; }
 #ordenEditor .compra-table select { width: 100%; }
-#ordenEditor .compra-table tbody tr:hover { background: #fcfaff; }
+#ordenEditor .compra-table tbody tr:hover { background: var(--surface-2); }
 #ordenEditor .compra-table .cell-secondary { display: block; margin-top: 5px; line-height: 1.4; overflow: visible; }
 #ordenEditor .compra-table td { padding-top: 12px; padding-bottom: 12px; }
 #ordenEditor .compra-table th { padding-top: 10px; padding-bottom: 10px; }
 #ordenEditor .compra-table input, #ordenEditor .compra-table select { min-height: 36px; padding-top: 7px; padding-bottom: 7px; }
 #ordenEditor .compra-table { width: 100%; table-layout: fixed; min-width: 720px; }
-#ordenEditor .compra-table thead th { background: #f7f8fa; color: #697586; font-size: 12px; text-transform: uppercase; }
+#ordenEditor .compra-table thead th { background: var(--surface-2); color: var(--text-muted); font-size: 12px; text-transform: uppercase; }
 #ordenEditor .compra-table th:first-child, #ordenEditor .compra-table td:first-child { width: 42%; }
 #ordenEditor .compra-table th:nth-child(2), #ordenEditor .compra-table td:nth-child(2) { width: 25%; text-align: center; font-variant-numeric: tabular-nums; }
 #ordenEditor .compra-table th:nth-child(3), #ordenEditor .compra-table td:nth-child(3) { width: 33%; }
-#ordenEditor .compra-table td { vertical-align: middle; background: white; border-bottom-color: #e9edf2; font-size: 14px; }
+#ordenEditor .compra-table td { vertical-align: middle; background: white; border-bottom-color: var(--border); font-size: 14px; }
 #ordenEditor .compra-cantidad-control { display: flex; align-items: stretch; width: 100%; max-width: 150px; min-width: 112px; margin-inline: auto; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: white; }
 #ordenEditor .compra-cantidad-control:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
-#ordenEditor .compra-cantidad-control button { flex: 0 0 30px; border: 0; background: #f8f9fb; color: var(--text); font-size: 17px; cursor: pointer; }
-#ordenEditor .compra-cantidad-control button:hover { background: #efedf8; }
+#ordenEditor .compra-cantidad-control button { flex: 0 0 30px; border: 0; background: var(--surface-2); color: var(--text); font-size: 17px; cursor: pointer; }
+#ordenEditor .compra-cantidad-control button:hover { background: var(--surface-2); }
 #ordenEditor .compra-cantidad-control button:disabled { cursor: default; opacity: .5; }
 #ordenEditor .compra-cantidad-control input { width: 100%; min-width: 0; max-width: none; min-height: 36px; border: 0; border-radius: 0; box-shadow: none; padding-inline: 2px; text-align: center; appearance: textfield; -moz-appearance: textfield; }
 #ordenEditor .compra-cantidad-control input::-webkit-inner-spin-button,
@@ -35,7 +35,7 @@
 #ordenEditor .compra-table .compra-extra { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* Controles y resumen de cantidades de Nueva orden, alineados con Recepciones. */
-#ordenEditor .colegio-card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgb(16 24 40 / 3%); }
+#ordenEditor .colegio-card { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--brand-white); box-shadow: 0 2px 8px rgb(0 0 0 / 3%); }
 #ordenEditor .compra-table { min-width: 650px; }
 #ordenEditor .compra-table td { padding-block: 13px; }
 #ordenEditor .compra-cantidad-control { max-width: 168px; min-width: 132px; border-radius: 9px; }
@@ -43,8 +43,8 @@
 #ordenEditor .compra-cantidad-control input { min-height: 42px; font-size: 15px; font-variant-numeric: tabular-nums; }
 #ordenEditor .compra-table .compra-extra { min-height: 17px; color: var(--primary-dark); font-size: 12px; font-weight: 600; }
 #ordenEditor .compra-table select { min-height: 42px; border-radius: 9px; }
-#ordenEditor .colegio-card > .table-footer { padding: 11px 18px; background: #f8f9fc; }
-#compraResumen { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+#ordenEditor .colegio-card > .table-footer { padding: 11px 18px; background: var(--surface-2); }
+#compraResumen { overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--brand-white); }
 #compraResumen .resumen-footer { padding: 14px 18px; }
 #compraResumen .resumen-footer .btn-primary-action { min-height: 44px; }
 
@@ -112,14 +112,14 @@
 
 /* Las cifras y los identificadores conservan la tipografía monoespaciada original. */
 .cell-value {
-  font-family: 'DM Mono', ui-monospace, monospace;
+  font-family: var(--font-body);
   font-size: 14px;
   font-weight: 600;
   color: var(--success);
 }
 
 .cell-code {
-  font-family: 'DM Mono', ui-monospace, monospace;
+  font-family: var(--font-body);
   font-size: 12px;
   white-space: nowrap;
 }

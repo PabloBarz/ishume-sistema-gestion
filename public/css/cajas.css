@@ -5,9 +5,9 @@
 ══════════════════════════════════════════ */
 .caja-tipo { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .caja-identificacion { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.caja-qr { width: 160px; height: 160px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.caja-qr { width: 160px; height: 160px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--brand-white); }
 .caja-url { margin: 0; min-width: 0; font-size: 13px; }
-.caja-url code { overflow-wrap: anywhere; font-family: 'DM Mono', monospace; }
+.caja-url code { overflow-wrap: anywhere; font-family: var(--font-body); }
 
 @media (max-width: 600px) {
   .caja-page .distribucion-encabezado h2 { font-size: 18px; }
@@ -21,7 +21,7 @@
 .caja-editor-encabezado h3, .caja-editor-encabezado h4 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
 .caja-editor-encabezado p { margin: 0; max-width: 72ch; color: var(--text-muted); font-size: 13px; }
 .caja-editor-lista { display: grid; gap: 12px; }
-.caja-editor-caja { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fafbfc; }
+.caja-editor-caja { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .caja-editor-caja > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .caja-editor-caja > header h4 { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 700; }
 .caja-editor-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -57,8 +57,8 @@
 .caja-barra::-webkit-slider-runnable-track { height: var(--pista); border-radius: 999px; background: var(--border); }
 .caja-barra::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; box-sizing: border-box; width: var(--control); height: var(--control);
-  margin-top: calc((var(--pista) - var(--control)) / 2); border: 0; border-radius: 50%; background: #fff;
-  box-shadow: inset 0 0 0 2px var(--primary), 0 1px 3px rgba(15, 23, 42, .25);
+  margin-top: calc((var(--pista) - var(--control)) / 2); border: 0; border-radius: 50%; background: var(--brand-white);
+  box-shadow: inset 0 0 0 2px var(--primary), 0 1px 3px rgb(0 0 0 / 25%);
   border-image: linear-gradient(90deg, var(--primary) calc(50% - var(--control) / 2 + 2px), transparent 0) 0 fill / calc(50% - var(--pista) / 2) 0 / 0 100vw;
   transition: width .15s ease, height .15s ease, margin-top .15s ease, box-shadow .15s ease;
 }
@@ -66,14 +66,14 @@
 .caja-barra::-moz-range-track { height: var(--pista); border: 0; border-radius: 999px; background: var(--border); }
 .caja-barra::-moz-range-progress { height: var(--pista); border-radius: 999px; background: var(--primary); transition: background-color .15s ease; }
 .caja-barra::-moz-range-thumb {
-  box-sizing: border-box; width: var(--control); height: var(--control); border: 2px solid var(--primary); border-radius: 50%; background: #fff;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, .25); transition: width .15s ease, height .15s ease, box-shadow .15s ease;
+  box-sizing: border-box; width: var(--control); height: var(--control); border: 2px solid var(--primary); border-radius: 50%; background: var(--brand-white);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%); transition: width .15s ease, height .15s ease, box-shadow .15s ease;
 }
 /* Al pasar el cursor el control crece un poco; con el teclado, contorno visible y halo morado. */
 .caja-barra:not(:disabled):hover { --control: 20px; }
 .caja-barra:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.caja-barra:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px var(--primary), 0 0 0 4px rgba(99, 102, 241, .25), 0 1px 3px rgba(15, 23, 42, .25); }
-.caja-barra:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(99, 102, 241, .25), 0 1px 3px rgba(15, 23, 42, .25); }
+.caja-barra:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px var(--primary), 0 0 0 4px var(--primary-light), 0 1px 3px rgb(0 0 0 / 25%); }
+.caja-barra:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--primary-light), 0 1px 3px rgb(0 0 0 / 25%); }
 .caja-cantidad .caja-editor-numero { width: 76px; font-size: 16px; font-weight: 700; }
 .caja-cantidad .field-error { flex-basis: 100%; max-width: none; }
 .caja-pasos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -105,21 +105,21 @@
 }
 
 /* ── Etiquetas A4, dos por fila ─────────────────────────────────────────── */
-.cajas-etiquetas-hoja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6mm; width: 100%; max-width: 190mm; margin: 0 auto; padding: 6mm; background: #fff; }
-.caja-etiqueta { display: grid; gap: 2mm; align-content: start; min-height: 62mm; padding: 4mm; border: 1px dashed #8a8f98; border-radius: 2mm; color: #111; font-size: 9pt; break-inside: avoid; page-break-inside: avoid; }
+.cajas-etiquetas-hoja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6mm; width: 100%; max-width: 190mm; margin: 0 auto; padding: 6mm; background: var(--brand-white); }
+.caja-etiqueta { display: grid; gap: 2mm; align-content: start; min-height: 62mm; padding: 4mm; border: 1px dashed var(--text-muted); border-radius: 2mm; color: var(--brand-black); font-size: 9pt; break-inside: avoid; page-break-inside: avoid; }
 .caja-etiqueta header { display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; }
-.caja-etiqueta-codigo { font-family: 'DM Mono', monospace; font-size: 15pt; letter-spacing: .03em; }
+.caja-etiqueta-codigo { font-family: var(--font-body); font-size: 15pt; letter-spacing: .03em; }
 .caja-etiqueta-cuerpo { display: grid; grid-template-columns: 32mm 1fr; gap: 3mm; align-items: start; }
 .caja-etiqueta-qr { width: 32mm; height: 32mm; }
 .caja-etiqueta dl { display: grid; gap: 1mm; margin: 0; }
 .caja-etiqueta dl div { display: grid; grid-template-columns: 18mm 1fr; gap: 1mm; }
-.caja-etiqueta dt { color: #555; font-weight: 600; }
+.caja-etiqueta dt { color: var(--text-muted); font-weight: 600; }
 .caja-etiqueta dd { margin: 0; overflow-wrap: anywhere; }
 .caja-etiqueta-contenido { display: grid; gap: 1mm; margin: 0; padding: 0; list-style: none; }
-.caja-etiqueta-contenido li { display: grid; grid-template-columns: 1fr auto; gap: 0 2mm; padding-top: 1mm; border-top: 1px solid #ddd; }
-.caja-etiqueta-contenido small { grid-column: 1 / -1; color: #555; font-size: 7.5pt; }
+.caja-etiqueta-contenido li { display: grid; grid-template-columns: 1fr auto; gap: 0 2mm; padding-top: 1mm; border-top: 1px solid var(--border); }
+.caja-etiqueta-contenido small { grid-column: 1 / -1; color: var(--text-muted); font-size: 7.5pt; }
 .caja-etiqueta-nota { margin: 0; font-size: 8pt; font-style: italic; }
-.caja-etiqueta-url { margin: 0; font-family: 'DM Mono', monospace; font-size: 7pt; color: #333; overflow-wrap: anywhere; }
+.caja-etiqueta-url { margin: 0; font-family: var(--font-body); font-size: 7pt; color: var(--text); overflow-wrap: anywhere; }
 
 @media (max-width: 700px) {
   .cajas-etiquetas-hoja { grid-template-columns: 1fr; }
@@ -128,9 +128,9 @@
 /* Impresión: solo la hoja de etiquetas. El resto de la aplicación (menú, barra superior, avisos) no se imprime. */
 @media print {
   @page { size: A4; margin: 8mm; }
-  body:has(.cajas-etiquetas-hoja:not([hidden])) { background: #fff; }
+  body:has(.cajas-etiquetas-hoja:not([hidden])) { background: var(--brand-white); }
   body:has(.cajas-etiquetas-hoja:not([hidden])) :is(.sidebar, .topbar, .sidebar-overlay, .cajas-etiquetas-no-imprimir, .toast-container) { display: none !important; }
   body:has(.cajas-etiquetas-hoja:not([hidden])) :is(.main-content, .page-wrapper) { margin: 0 !important; padding: 0 !important; max-width: none !important; min-height: 0 !important; }
   .cajas-etiquetas-hoja { max-width: none; padding: 0; gap: 4mm; }
-  .caja-etiqueta { border-color: #666; }
+  .caja-etiqueta { border-color: var(--text-muted); }
 }

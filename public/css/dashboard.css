@@ -23,11 +23,11 @@
 /* Barras por estado: el color sigue el mismo criterio semántico que los badges. */
 .dashboard-barras { padding: 12px 0; }
 .dashboard-barra-valor { color: var(--text-muted); white-space: nowrap; }
-.dashboard-barra-valor strong { color: var(--text); font-family: 'DM Mono', ui-monospace, monospace; }
+.dashboard-barra-valor strong { color: var(--text); font-family: var(--font-body); }
 .chart-bar-fill.dashboard-tono-success, .dashboard-actividad-icono.dashboard-tono-success { --c: var(--success); }
 .chart-bar-fill.dashboard-tono-warning, .dashboard-actividad-icono.dashboard-tono-warning { --c: var(--warning); }
 .chart-bar-fill.dashboard-tono-danger { --c: var(--danger); }
-.chart-bar-fill.dashboard-tono-neutral { --c: #9ca3af; }
+.chart-bar-fill.dashboard-tono-neutral { --c: var(--text-muted); }
 .chart-bar-fill.dashboard-tono-info, .dashboard-actividad-icono.dashboard-tono-info { --c: var(--primary); }
 .chart-bar-fill[class*="dashboard-tono-"] { background: var(--c); }
 .dashboard-barras .chart-bar-label { align-items: center; gap: 12px; }
@@ -38,29 +38,29 @@
 .dashboard-metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
 .dashboard-metricas > div { padding: 12px 14px; background: var(--surface-2); border-radius: var(--radius-sm); min-width: 0; }
 .dashboard-metricas dt { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
-.dashboard-metricas dd { margin: 4px 0 0; font: 600 20px/1.2 'DM Mono', ui-monospace, monospace; }
+.dashboard-metricas dd { margin: 4px 0 0; font: 600 20px/1.2 var(--font-body); }
 .dashboard-metricas p { margin: 2px 0 0; font-size: 11px; color: var(--text-muted); }
 .dashboard-nota { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 
 .dashboard-incidencias { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dashboard-incidencias li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .dashboard-incidencias .badge { justify-self: start; }
-.dashboard-incidencias strong { color: var(--text); font: 600 16px 'DM Mono', ui-monospace, monospace; }
+.dashboard-incidencias strong { color: var(--text); font: 600 16px var(--font-body); }
 
 .dashboard-tabla { min-width: 480px; }
 .dashboard-tabla td { padding: 12px 16px; font-size: 13px; }
 .dashboard-tabla td .badge { margin-left: 6px; }
 .dashboard-tabla .cell-secondary .badge { margin-left: 0; }
-.dashboard-numero { font-family: 'DM Mono', ui-monospace, monospace; text-align: right; white-space: nowrap; }
+.dashboard-numero { font-family: var(--font-body); text-align: right; white-space: nowrap; }
 .dashboard-tabla th { text-align: left; }
 .dashboard-tabla th.dashboard-numero { text-align: right; }
 .dashboard-tabla .cell-secondary { -webkit-line-clamp: 2; }
 .dashboard-lote { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 0; white-space: nowrap; }
 .dashboard-tabla td:last-child:has(.btn-secondary-action) { text-align: right; }
 .dashboard-avance { display: grid; gap: 6px; min-width: 140px; text-align: right; font-size: 12px; color: var(--text-muted); }
-.dashboard-enlace { color: var(--primary); font-weight: 600; }
+.dashboard-enlace { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: var(--primary); }
 .dashboard-enlace:hover { text-decoration: underline; }
-a.panel-caption.dashboard-enlace { color: var(--primary); }
+a.panel-caption.dashboard-enlace { color: var(--text); }
 .dashboard-vacio { padding: 36px 20px; }
 .dashboard-vacio i { font-size: 32px; }
 .dashboard-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }

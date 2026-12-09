@@ -36,21 +36,21 @@ export function textoPeriodo(periodo, fechaDesde) {
 
 // B. Indicadores de pendientes actuales: no dependen del periodo seleccionado.
 const KPIS = [
-  { clave: 'ordenes_pendientes_aprobacion', etiqueta: 'Órdenes pendientes de aprobación', icono: 'bi-clipboard-check', color: 'var(--warning)',
+  { clave: 'ordenes_pendientes_aprobacion', etiqueta: 'Órdenes pendientes de aprobación', icono: 'bi-clipboard-check',
     descripcion: 'Órdenes enviadas a aprobación que todavía no se aprueban.', href: '#/ordenes/guardadas?vista=generadas' },
-  { clave: 'ordenes_pendientes_recepcion', etiqueta: 'Órdenes pendientes de recepción', icono: 'bi-truck', color: 'var(--primary)',
+  { clave: 'ordenes_pendientes_recepcion', etiqueta: 'Órdenes pendientes de recepción', icono: 'bi-truck',
     descripcion: 'Órdenes aprobadas o parcialmente recibidas con unidades por llegar.', href: '#/recepciones' },
-  { clave: 'unidades_pendientes_recibir', etiqueta: 'Unidades pendientes de recibir', icono: 'bi-box-seam', color: '#0ea5e9',
+  { clave: 'unidades_pendientes_recibir', etiqueta: 'Unidades pendientes de recibir', icono: 'bi-box-seam',
     descripcion: 'Unidades pedidas que aún no llegan en lotes de recepción confirmados.', href: '#/recepciones' },
-  { clave: 'incidencias_pendientes', etiqueta: 'Incidencias pendientes', icono: 'bi-exclamation-triangle', color: 'var(--danger)',
+  { clave: 'incidencias_pendientes', etiqueta: 'Incidencias pendientes', icono: 'bi-exclamation-triangle',
     descripcion: 'Casos pendientes o en seguimiento, sin reposición completa.', href: '#/recepciones/incidencias' },
-  { clave: 'unidades_pendientes_reposicion', etiqueta: 'Unidades pendientes de reposición', icono: 'bi-arrow-repeat', color: '#ec4899',
+  { clave: 'unidades_pendientes_reposicion', etiqueta: 'Unidades pendientes de reposición', icono: 'bi-arrow-repeat',
     descripcion: 'Unidades dañadas o incorrectas que el proveedor aún debe reponer.', href: '#/recepciones/incidencias' },
 ];
 
 export function renderKpis(indicadores = {}) {
   return KPIS.map(kpi => `<a class="stat-card dashboard-kpi" href="${kpi.href}" data-kpi="${kpi.clave}">
-      <span class="stat-icon" style="--c:${kpi.color}" aria-hidden="true"><i class="bi ${kpi.icono}"></i></span>
+      <span class="stat-icon" aria-hidden="true"><i class="bi ${kpi.icono}"></i></span>
       <strong class="stat-value">${numero(indicadores[kpi.clave])}</strong>
       <span class="stat-label">${esc(kpi.etiqueta)}</span>
       <span class="dashboard-kpi-nota">${esc(kpi.descripcion)}</span>

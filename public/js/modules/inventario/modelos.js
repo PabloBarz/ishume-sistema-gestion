@@ -55,12 +55,15 @@ function renderModels(models) {
     const cell = document.createElement('td');
     cell.className = 'inventory-model-image-cell';
     if (model.imagen_url) {
+      const thumbnail = document.createElement('span');
+      thumbnail.className = 'inventory-model-thumbnail';
       const image = document.createElement('img');
-      image.className = 'inventory-model-thumbnail';
+      image.className = 'inventory-model-thumbnail-image';
       image.src = model.imagen_url;
       image.alt = `Imagen de ${model.nombre_modelo}`;
       image.loading = 'lazy';
-      cell.append(image);
+      thumbnail.append(image);
+      cell.append(thumbnail);
     } else {
       const empty = document.createElement('span');
       empty.className = 'inventory-model-image-missing';

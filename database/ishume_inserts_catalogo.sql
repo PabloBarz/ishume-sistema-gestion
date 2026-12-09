@@ -461,13 +461,6 @@ WHERE d.id_diseno = 10 AND c.id_categoria = 1
   AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 53);
 
 INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
-SELECT 54, d.id_diseno, _utf8mb4'SINTERIZADO NEGRO', NULL, _utf8mb4'Primaria - Superior', 52, _utf8mb4'/uploads/modelos/729a85a9-19d8-4335-9b83-915fe9ba4f91.png', 1
-FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
-WHERE d.id_diseno = 11 AND c.id_categoria = 1
-  AND LOWER(TRIM(p.razon_social)) = LOWER(TRIM(_utf8mb4'LALO'))
-  AND NOT EXISTS (SELECT 1 FROM modelos existente WHERE existente.id_modelo = 54);
-
-INSERT INTO modelos (id_modelo, id_diseno, nombre_modelo, presentacion, nivel_educativo, precio, imagen_path, estado)
 SELECT 55, d.id_diseno, _utf8mb4'MADERA GOLD', NULL, _utf8mb4'Primaria - Superior', 59, _utf8mb4'/uploads/modelos/e53bfe27-f586-4263-b014-44860573d191.png', 1
 FROM disenios d JOIN categorias c ON c.id_categoria = d.id_categoria JOIN proveedores p ON p.id_proveedor = d.id_proveedor
 WHERE d.id_diseno = 9 AND c.id_categoria = 1
