@@ -1,5 +1,6 @@
 import { pool as poolPredeterminado } from '../config/db.js';
 import { MODULOS_AUDITORIA, ACCIONES_AUDITORIA, RESULTADOS_AUDITORIA } from '../../public/js/shared/auditoriaCatalogo.js';
+import { referenciasModeloAuditoria } from '../../public/js/shared/auditoriaComparacion.js';
 
 // Consulta de la auditoría (solo lectura). No existe ninguna operación de modificación ni de
 // eliminación de eventos: la tabla es de solo inserción y lo refuerzan sus triggers.
@@ -114,7 +115,53 @@ function json(valor) {
   try { return JSON.parse(valor); } catch { return null; }
 }
 
+// Nombre del modelo (catálogo modelos.nombre_modelo) de cada referencia guardada en un evento, por tipo.
+// Todas las referencias de un evento se resuelven en UNA consulta (UNION ALL de las partes necesarias),
+// nunca una por modelo. Solo lectura y solo para mostrar: los datos del evento no se modifican.
+const PARTES_MODELOS = Object.freeze({
+  modelo: `SELECT 'modelo' AS tipo, m.id_modelo AS id, m.nombre_modelo
+    FROM modelos AS m WHERE m.id_modelo IN (?)`,
+  detalle_contrato: `SELECT 'detalle_contrato' AS tipo, cd.id_detalle_contrato AS id, m.nombre_modelo
+    FROM contrato_detalles AS cd JOIN modelos AS m ON m.id_modelo = cd.id_modelo WHERE cd.id_detalle_contrato IN (?)`,
+  orden_detalle: `SELECT 'orden_detalle' AS tipo, od.id_orden_detalle AS id, m.nombre_modelo
+    FROM orden_detalles AS od JOIN modelos AS m ON m.id_modelo = od.id_modelo WHERE od.id_orden_detalle IN (?)`,
+  recepcion_detalle: `SELECT 'recepcion_detalle' AS tipo, rd.id_recepcion_detalle AS id, m.nombre_modelo
+    FROM recepcion_detalles AS rd JOIN orden_detalles AS od ON od.id_orden_detalle = rd.id_orden_detalle
+    JOIN modelos AS m ON m.id_modelo = od.id_modelo WHERE rd.id_recepcion_detalle IN (?)`,
+  incidencia: `SELECT 'incidencia' AS tipo, i.id_incidencia AS id, m.nombre_modelo
+    FROM incidencias AS i JOIN recepcion_detalles AS rd ON rd.id_recepcion_detalle = i.id_recepcion_detalle
+    JOIN orden_detalles AS od ON od.id_orden_detalle = rd.id_orden_detalle
+    JOIN modelos AS m ON m.id_modelo = od.id_modelo WHERE i.id_incidencia IN (?)`,
+});
+
+export function consultaModelosAuditoria(referencias) {
+  const tipos = Object.keys(PARTES_MODELOS).filter(tipo => referencias[tipo]?.length);
+  if (!tipos.length) return null;
+  return {
+    sql: `/* auditoria:modelos */ ${tipos.map(tipo => PARTES_MODELOS[tipo]).join('\n    UNION ALL ')}`,
+    parametros: tipos.map(tipo => referencias[tipo]),
+  };
+}
+
 export function createAuditoriaConsultaService({ pool = poolPredeterminado } = {}) {
+  // { modelo: { 79: 'Cuadro A4' }, detalle_contrato: { 8: 'Cuadro A4' } }. Una referencia sin fila (registro
+  // inexistente) queda sin nombre y la vista la muestra como «no identificado». Si la consulta falla, el
+  // evento se sigue mostrando con los mismos textos de respaldo.
+  async function nombresModelos(referencias) {
+    const nombres = Object.fromEntries(Object.keys(referencias).map(tipo => [tipo, {}]));
+    const consulta = consultaModelosAuditoria(referencias);
+    if (!consulta) return nombres;
+    try {
+      const [filas] = await pool.query(consulta.sql, consulta.parametros);
+      for (const fila of filas) {
+        if (Object.hasOwn(nombres, fila.tipo) && fila.nombre_modelo) nombres[fila.tipo][String(Number(fila.id))] = String(fila.nombre_modelo);
+      }
+    } catch (error) {
+      console.error('No se pudieron obtener los nombres de los modelos del evento de auditoría:', error.message);
+    }
+    return nombres;
+  }
+
   async function lectura(accion) {
     const conn = await pool.getConnection();
     try {
@@ -162,10 +209,15 @@ export function createAuditoriaConsultaService({ pool = poolPredeterminado } = {
       );
       const fila = filas[0];
       if (!fila) throw fail('El evento de auditoría no existe.', 404);
+      const datosAnteriores = json(fila.datos_anteriores);
+      const datosNuevos = json(fila.datos_nuevos);
+      // Solo los eventos que mencionan modelos llevan sus nombres; los demás responden igual que antes.
+      const referencias = referenciasModeloAuditoria(datosAnteriores, datosNuevos);
       return {
         ...resumen(fila),
-        datos_anteriores: json(fila.datos_anteriores),
-        datos_nuevos: json(fila.datos_nuevos),
+        datos_anteriores: datosAnteriores,
+        datos_nuevos: datosNuevos,
+        ...(Object.keys(referencias).length ? { modelos_referenciados: await nombresModelos(referencias) } : {}),
       };
     },
 

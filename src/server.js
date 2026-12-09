@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const app = express();
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 const publicDirectory = resolve(currentDirectory, '../public');
-const port = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use('/uploads/modelos', createModelImageStaticMiddleware());
 app.use(express.static(publicDirectory));
@@ -81,6 +81,6 @@ app.use((error, req, res, next) => {
 
 verificarAppPublicUrl();
 
-app.listen(port, () => {
-  console.log(`ISHUME está disponible en http://localhost:${port}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`ISHUME está disponible en http://localhost:${PORT}`);
 });

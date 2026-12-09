@@ -3,6 +3,7 @@ import { appState } from './appState.js';
 import { hasPermission, initializeSession, signOut } from './auth.js';
 import { closeOverlay, showToast } from './utils.js';
 import { guardarRutaPendiente, tomarRutaPendiente } from './shared/rutaPendiente.js';
+import { RUTA_PREPARACION_EMBALAJE, redirigirRutaAnterior } from './shared/preparacionEmbalajeCalculos.js';
 
 const routes = {
   'compras/colegios': {
@@ -53,14 +54,12 @@ const routes = {
     title: 'Avance de distribución por contrato', permission: 'compras.consultar', view: '/views/distribucion.html',
     loadModule: () => import('./module_compras/distribucion.js'),
   },
-  preparacion: {
-    title: 'Preparación por contrato', permission: 'compras.consultar', view: '/views/preparacion.html',
-    loadModule: () => import('./module_compras/preparacion.js'),
-  },
-  // Embalaje: cajas de despacho CD- por contrato, entre Preparación y Despacho.
-  embalaje: {
-    title: 'Embalaje por contrato', permission: 'compras.consultar', view: '/views/embalaje.html',
-    loadModule: () => import('./module_compras/embalaje.js'),
+  // Preparación y embalaje: una sola pantalla para registrar avances y armar las cajas CD- del contrato.
+  // Consulta con compras.consultar; cada escritura exige su propio permiso (preparacion.registrar, embalaje.gestionar).
+  // Las rutas anteriores #/preparacion y #/embalaje redirigen aquí (getRouteName).
+  [RUTA_PREPARACION_EMBALAJE]: {
+    title: 'Preparación y embalaje', permission: 'compras.consultar', view: '/views/preparacion-embalaje.html',
+    loadModule: () => import('./module_compras/preparacionEmbalaje.js'),
   },
   despacho: {
     title: 'Despacho por contrato', permission: 'compras.consultar', view: '/views/despacho.html',
@@ -120,6 +119,12 @@ function getRouteName() {
   if (name === 'contratos' || name === 'compras') {
     window.history.replaceState(null, '', '#/ordenes/nueva');
     return 'ordenes/nueva';
+  }
+  // Enlaces anteriores a la unificación (Despacho, Distribución, etiquetas, marcadores): conservan el contrato.
+  const unificada = redirigirRutaAnterior(window.location.hash);
+  if (unificada) {
+    window.history.replaceState(null, '', unificada);
+    return RUTA_PREPARACION_EMBALAJE;
   }
   return name;
 }
@@ -202,7 +207,7 @@ const NAV_GROUPS = [
   ['ordenesMenu', (route) => route.startsWith('ordenes/') || route === 'pagos' || route === 'compras/colegios'],
   ['recepcionesMenu', (route) => route === 'recepciones' || route.startsWith('recepciones/')],
   ['distribucionMenu', (route) => route === 'distribucion' || route.startsWith('distribucion/')],
-  ['operacionesMenu', (route) => /^(?:preparacion|embalaje|despacho|seguimiento)(?:\/|$)/.test(route)],
+  ['operacionesMenu', (route) => /^(?:preparacion-embalaje|despacho|seguimiento)(?:\/|$)/.test(route)],
 ];
 
 function updateShell(routeName, title) {

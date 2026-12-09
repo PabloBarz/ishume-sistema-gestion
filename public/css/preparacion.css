@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════
-   PREPARACIÓN Y DESPACHO
-   Ambas vistas reutilizan la disposición de Distribución (.distribucion-*), .card-panel, .table-custom,
+   DESPACHO (la preparación se trabaja en «Preparación y embalaje», preparacion-embalaje.css)
+   Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom,
    .stat-card-inline, .chart-bar-* y el modal compartido #inventoryModal. Aquí solo va lo propio.
 ══════════════════════════════════════════ */
 /* La revisión usa modal.confirm(); su mensaje conserva los saltos de línea del resumen. */
-:is(#preparacionModulo, #despachoModulo) .category-confirm-message { white-space: pre-line; }
+#despachoModulo .category-confirm-message { white-space: pre-line; }

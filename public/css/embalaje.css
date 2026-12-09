@@ -1,9 +1,8 @@
 /* ══════════════════════════════════════════
    EMBALAJE (cajas de despacho CD-)
-   Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, el editor de cajas (.caja-editor-*)
-   y el modal compartido #inventoryModal. Aquí solo va lo propio de las tarjetas de cajas.
+   Tarjetas de cajas que usan «Preparación y embalaje» y el panel informativo de Despacho.
+   Reutiliza .card-panel, el editor de cajas (.caja-editor-*) y el modal compartido #inventoryModal.
 ══════════════════════════════════════════ */
-#embalajeModulo .category-confirm-message { white-space: pre-line; }
 .embalaje-guardar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .embalaje-cajas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .embalaje-caja { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }

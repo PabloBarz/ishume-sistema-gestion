@@ -1,0 +1,52 @@
+/* ══════════════════════════════════════════
+   PREPARACIÓN Y EMBALAJE (pantalla unificada)
+   Reutiliza la disposición de Distribución (.distribucion-*), las tarjetas de cajas de Embalaje (.embalaje-*),
+   el editor de cajas (.caja-editor-*) y el modal compartido #inventoryModal. Aquí solo va lo propio.
+══════════════════════════════════════════ */
+#preparacionEmbalajeModulo .category-confirm-message { white-space: pre-line; }
+.prep-emb-page .distribucion-filtros { grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(170px, 1fr)); }
+.prep-emb-estados { display: flex; flex-wrap: wrap; gap: 4px; }
+.prep-emb-tabla td > .cell-secondary { display: block; }
+/* Título y contador juntos a la izquierda; la acción a la derecha. */
+.prep-emb-page .panel-header > .cell-secondary { margin-right: auto; margin-left: 10px; }
+.prep-emb-ayuda { flex: 1 1 320px; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+
+/* Resumen: dos grupos compactos, preparación y embalaje, cada uno con su estado y su avance. */
+.prep-emb-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.prep-emb-grupo { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+.prep-emb-grupo header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.prep-emb-grupo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
+.prep-emb-grupo p { margin: 0; font-size: 12px; }
+.prep-emb-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.prep-emb-dato { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.prep-emb-dato span { color: var(--text-muted); font-size: 12px; }
+.prep-emb-dato strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.prep-emb-dato.is-exito strong { color: var(--success); }
+.prep-emb-dato.is-alerta strong { color: var(--warning); }
+
+/* Cajas nuevas dentro del panel de cajas. */
+.prep-emb-nuevas { display: grid; gap: 12px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+.prep-emb-subencabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.prep-emb-subencabezado h4 { margin: 0; font-size: 15px; }
+.prep-emb-anuladas > summary { cursor: pointer; font-weight: 600; }
+.prep-emb-anuladas[open] > summary { margin-bottom: 10px; }
+.prep-emb-anuladas > .distribucion-nota { margin-bottom: 10px; }
+.distribucion-desplegable > summary h3 { margin: 0; }
+
+/* QR de una caja en el modal compartido. */
+.embalaje-qr { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.embalaje-qr img { width: 180px; height: 180px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.embalaje-qr p { margin: 0; }
+.embalaje-qr-url { overflow-wrap: anywhere; }
+
+@media (max-width: 900px) {
+  .prep-emb-resumen { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 768px) {
+  .prep-emb-page .distribucion-filtros { grid-template-columns: minmax(0, 1fr); }
+  .prep-emb-grupo { padding: 12px; }
+  .prep-emb-dato { padding: 6px 8px; }
+  .prep-emb-dato strong { font-size: 18px; }
+  .prep-emb-page .panel-header { flex-wrap: wrap; gap: 8px; }
+  .prep-emb-page .panel-header > .btn-primary-action { width: 100%; justify-content: center; }
+}

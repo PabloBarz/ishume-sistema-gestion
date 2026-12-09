@@ -222,3 +222,22 @@ export const ELEMENTOS_AUDITORIA = Object.freeze({
 export const VALORES_AUDITORIA = Object.freeze({
   'recepciones:tipo': Object.freeze({ REC: 'Recepción', REP: 'Reposición' }),
 });
+
+// ── Modelos referenciados en los datos de un evento ──────────────────────────────────────────────────────
+// Claves que identifican un modelo, directamente o a través de la línea en la que se guardó, y el tipo de
+// registro con el que la consulta de Auditoría obtiene el nombre del catálogo (modelos.nombre_modelo):
+//   id_modelo → modelos · id_detalle_contrato → contrato_detalles · id_orden_detalle → orden_detalles
+//   id_recepcion_detalle → recepcion_detalles · id_incidencia → incidencias (de una línea de recepción).
+// Solo cambia lo que se muestra: los datos guardados conservan sus números.
+export const REFERENCIAS_MODELO_AUDITORIA = Object.freeze({
+  id_modelo: 'modelo',
+  id_detalle_contrato: 'detalle_contrato',
+  id_orden_detalle: 'orden_detalle',
+  id_recepcion_detalle: 'recepcion_detalle',
+  id_incidencia: 'incidencia',
+});
+// Objetos indexados por número de registro: preparadas_por_linea { 15: 4 } es la línea 15 del contrato.
+export const INDICES_MODELO_AUDITORIA = Object.freeze({ preparadas_por_linea: 'detalle_contrato' });
+// Listas cuyos elementos son modelos: cada elemento se nombra con su modelo («Cuadro A4») en vez de «Modelo 1».
+// En otras listas con modelo (asignaciones, incidencias) el nombre acompaña al elemento: «Asignación 1 · Cuadro A4».
+export const LISTAS_DE_MODELOS_AUDITORIA = Object.freeze(['lineas', 'contenidos', 'productos']);

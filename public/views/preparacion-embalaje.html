@@ -1,0 +1,40 @@
+<section class="distribucion-page prep-emb-page" id="preparacionEmbalajeModulo" aria-labelledby="prepEmbTitulo">
+<header class="page-header"><div><h1 class="page-title" id="prepEmbTitulo">Preparaci&oacute;n y embalaje</h1><p class="distribucion-subtitulo">Registra lo que se prepara de cada contrato y gu&aacute;rdalo en sus cajas f&iacute;sicas (CD-) con su QR, sin cambiar de pantalla. Preparar no embala: las unidades preparadas quedan disponibles para las cajas.</p></div></header>
+
+<section class="distribucion-vista" data-vista="contratos" hidden aria-label="Contratos en preparación y embalaje">
+<p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando contratos...</p>
+<div class="distribucion-bloque" data-contenido-contratos hidden>
+<p class="distribucion-alertas" data-aviso-lista role="status" hidden></p>
+<div class="distribucion-filtros" role="search" aria-label="Filtrar contratos"><label class="search-input-wrap"><i class="bi bi-search search-icon" aria-hidden="true"></i><input class="search-input" type="search" data-buscar-contrato maxlength="200" placeholder="Buscar colegio, contrato o código" aria-label="Buscar contratos" autocomplete="off"></label><select class="filter-select" data-filtro-preparacion aria-label="Filtrar por estado de preparación"><option value="">Preparación: todos</option></select><select class="filter-select" data-filtro-embalaje aria-label="Filtrar por estado del embalaje"><option value="">Embalaje: todos</option></select></div>
+<div class="card-panel distribucion-lista" data-lista-contratos hidden><div class="table-scroll" data-tabla-contratos></div><footer data-paginacion-contratos></footer></div>
+<p class="distribucion-vacio" data-vacio-contratos hidden>No hay contratos registrados.</p>
+</div></section>
+
+<section class="distribucion-vista" data-vista="contrato" hidden aria-labelledby="prepEmbContratoTitulo">
+<button class="btn-cancel distribucion-volver" type="button" data-volver><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a contratos</button>
+<header class="distribucion-encabezado"><div><h2 id="prepEmbContratoTitulo" data-contrato-colegio>Contrato</h2><p data-contrato-subtitulo></p></div>
+<div class="distribucion-acciones"><a class="btn-secondary-action distribucion-link" data-ir-despacho href="#/despacho"><i class="bi bi-truck" aria-hidden="true"></i> Despacho</a></div></header>
+<p class="distribucion-mensaje" data-estado-contrato role="status" aria-live="polite">Cargando contrato...</p>
+<div class="distribucion-bloque" data-contenido-contrato hidden>
+<div class="distribucion-alertas" data-alertas-contrato role="alert" hidden></div>
+<section class="prep-emb-resumen" aria-label="Resumen del contrato" data-resumen-contrato></section>
+
+<section class="card-panel" data-seccion="productos" aria-labelledby="prepEmbProductosTitulo"><div class="panel-header"><h3 class="panel-title" id="prepEmbProductosTitulo">Productos del contrato</h3><span class="cell-secondary" data-modelos-conteo></span><button class="btn-primary-action" type="button" data-registrar-avance data-requires-permission="preparacion.registrar"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar avance de preparaci&oacute;n</button></div>
+<p class="distribucion-nota distribucion-vacio-panel" data-nota-preparacion></p>
+<div class="table-scroll" data-tabla-modelos></div></section>
+
+<section class="card-panel" data-seccion="cajas" aria-labelledby="prepEmbCajasTitulo"><div class="panel-header"><h3 class="panel-title" id="prepEmbCajasTitulo">Cajas del contrato</h3><span class="cell-secondary" data-activas-conteo></span><a class="btn-secondary-action distribucion-link" data-imprimir-etiquetas href="#/cajas/etiquetas" hidden><i class="bi bi-printer" aria-hidden="true"></i> Imprimir todas las etiquetas</a></div>
+<p class="distribucion-mensaje distribucion-vacio-panel" data-estado-embalaje role="status" hidden></p>
+<div data-contenido-embalaje>
+<p class="distribucion-nota distribucion-vacio-panel" data-nota-embalaje></p>
+<section class="prep-emb-nuevas distribucion-vacio-panel" aria-labelledby="prepEmbNuevasTitulo" data-panel-nueva data-requires-permission="embalaje.gestionar" hidden><div class="prep-emb-subencabezado"><h4 id="prepEmbNuevasTitulo">Nuevas cajas</h4><button class="btn-secondary-action" type="button" data-una-por-modelo><i class="bi bi-boxes" aria-hidden="true"></i> Una caja por modelo pendiente</button></div>
+<div class="caja-editor" data-editor-nuevas></div>
+<div class="embalaje-guardar"><p class="prep-emb-ayuda">Solo puedes embalar unidades ya preparadas. Una caja puede llevar varios modelos y un modelo puede repartirse en varias cajas. Los c&oacute;digos CD- se asignan al guardar.</p><button class="btn-primary-action" type="button" data-guardar-cajas><i class="bi bi-save" aria-hidden="true"></i> Guardar cajas</button></div></section>
+<div class="embalaje-cajas distribucion-vacio-panel" data-cajas-activas></div>
+<details class="prep-emb-anuladas distribucion-vacio-panel" data-panel-anuladas hidden><summary>Cajas anuladas <span data-anuladas-conteo></span></summary><p class="distribucion-nota">Las cajas anuladas conservan su c&oacute;digo y contenido, pero no cuentan como embaladas ni se imprimen.</p><div class="embalaje-cajas" data-cajas-anuladas></div></details>
+</div></section>
+
+<details class="card-panel distribucion-desplegable" data-seccion="historial"><summary><h3 class="panel-title">Historial de avances de preparaci&oacute;n</h3><span class="cell-secondary" data-historial-conteo></span></summary>
+<div class="table-scroll" data-tabla-historial></div><p class="distribucion-vacio distribucion-vacio-panel" data-vacio-historial hidden>A&uacute;n no se registraron avances de preparaci&oacute;n.</p><p class="distribucion-nota distribucion-vacio-panel">Los avances registrados no se pueden editar ni eliminar por ahora. Si detectas un error, informa al responsable; el historial no se corrige desde esta pantalla.</p></details>
+</div></section>
+</section>

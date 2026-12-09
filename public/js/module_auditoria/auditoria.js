@@ -240,8 +240,10 @@ export async function init() {
       seccion.append(nota);
       return seccion;
     }
-    // Campos con nombres del catálogo de auditoría y su contexto («Lote 1 → Modelo 1»), nunca la ruta técnica.
-    const comparadas = compararDatosAuditoria(evento.datos_anteriores, evento.datos_nuevos, { modulo: evento.modulo });
+    // Campos con nombres del catálogo de auditoría y su contexto («Lote 1 → Cuadro A4»), nunca la ruta técnica.
+    // Los modelos se nombran con los nombres del catálogo que trae el detalle (modelos_referenciados).
+    const comparadas = compararDatosAuditoria(evento.datos_anteriores, evento.datos_nuevos,
+      { modulo: evento.modulo, modelos: evento.modelos_referenciados ?? {} });
     const modificadas = comparadas.filter(f => f.cambio !== 'igual');
     const resumen = document.createElement('p');
     resumen.className = 'auditoria-nota';

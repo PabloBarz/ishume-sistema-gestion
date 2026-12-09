@@ -108,7 +108,9 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 
 ## Frontend
 
-- **Menú**: sección «Preparación», debajo de Distribución. Ruta `#/preparacion`; el detalle está en `#/preparacion?contrato=ID`.
+> **Desde el 2026-12-09** la preparación se trabaja en la pantalla unificada **«Preparación y embalaje»** (`#/preparacion-embalaje`), descrita en [PREPARACION-EMBALAJE.md](PREPARACION-EMBALAJE.md). `#/preparacion` y `#/preparacion?contrato=ID` redirigen allí. El backend, el modal de registro y sus reglas no cambiaron; lo que sigue describe el comportamiento del registro, que se conserva.
+
+- **Menú** (anterior a la unificación): sección «Preparación», debajo de Distribución. Ruta `#/preparacion`; el detalle está en `#/preparacion?contrato=ID`.
 - **Lista**:
   - Columnas: colegio y contrato, distribuido, preparado, pendiente, barra de avance, estado y la acción «Abrir».
   - Búsqueda, filtro por estado, estados vacío y de error, y botón «Reintentar».
@@ -133,7 +135,7 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 
 - **Backend**: `src/services/preparacionService.js`, `src/controllers/preparacionController.js`, `src/routes/preparacionRouter.js`, `src/server.js`.
 - **Cálculos compartidos**: `public/js/shared/preparacionCalculos.js`.
-- **Frontend**: `public/views/preparacion.html`, `public/js/module_compras/preparacion.js`, `public/css/preparacion.css`, `public/js/router.js`, `public/index.html`.
+- **Frontend**: `public/js/module_compras/preparacion.js` (reglas de la interfaz y modal `abrirRegistroAvance`), usado por la pantalla unificada (`public/views/preparacion-embalaje.html`, `public/js/module_compras/preparacionEmbalaje.js`). `public/views/preparacion.html` se eliminó al unificar.
 - **Distribución**:
   - `distribucionService.js`: exporta `cargarAvance`.
   - `distribucion.js`: exporta utilidades de presentación y agrega el enlace «Ver en Preparación».
