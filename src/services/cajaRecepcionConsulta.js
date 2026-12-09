@@ -67,7 +67,9 @@ function seccionDistribucion(recepcion, caja, lote) {
     for (const contrato of modelo.contratos.filter(c => Number(c.cantidad_desde_lote) > 0)) {
       seccion.filas.push([modelo.modelo, contrato.colegio || 'Contrato', Number(contrato.cantidad_desde_lote)]);
     }
-    seccion.filas.push([modelo.modelo, 'Disponible en el lote (sin distribuir)', Number(modelo.cantidad_disponible)]);
+    // Solo si realmente quedan unidades del lote sin distribuir (un lote distribuido por completo no muestra la fila en 0).
+    const disponible = Number(modelo.cantidad_disponible);
+    if (disponible > 0) seccion.filas.push([modelo.modelo, 'Disponible en el lote (sin distribuir)', disponible]);
   }
   return seccion;
 }
