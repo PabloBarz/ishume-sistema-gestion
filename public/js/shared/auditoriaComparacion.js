@@ -14,7 +14,6 @@ import {
   REFERENCIAS_MODELO_AUDITORIA, INDICES_MODELO_AUDITORIA, LISTAS_DE_MODELOS_AUDITORIA,
 } from './auditoriaCatalogo.js';
 import { permisoDelCatalogo } from './permisosCatalogo.js';
-import { ETIQUETAS_SEGUIMIENTO } from './seguimientoCalculos.js';
 
 const LIMITE_FILAS = 400;
 
@@ -210,7 +209,6 @@ const hojaDe = campo => /(?:^|\.)([^.[\]]+)(?:\[\d+\])*$/.exec(String(campo))?.[
 const nombrePermiso = codigo => permisoDelCatalogo(codigo)?.etiqueta ?? codigo;
 const activo = valor => (valor === 1 ? 'Activo' : valor === 0 ? 'Inactivo' : valor);
 const TRADUCCIONES = {
-  'seguimiento:tipo': valor => propio(ETIQUETAS_SEGUIMIENTO, valor) ?? valor,
   'usuarios:permisos_individuales': nombrePermiso,
   'usuarios:agregados': nombrePermiso,
   'usuarios:retirados': nombrePermiso,

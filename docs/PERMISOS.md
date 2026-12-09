@@ -41,7 +41,7 @@ Las rutas llevan el prefijo `/api`; las del frontend están bajo `public/`. «Ro
 | `proveedores.consultar` | proveedores | consultar | Lectura | Consultar la lista de proveedores. | GET `/api/proveedores` | `index.html`, `js/router.js` | Admin, Consulta, Operador | No |
 | `colegios.consultar` | colegios | consultar | Lectura | Consultar colegios y sus contratos. | GET `/api/contratos/colegios`<br>GET `/api/colegios-compras`<br>GET `/api/colegios-compras/:id` | `index.html`, `js/router.js` | Admin, Consulta, Operador | No |
 | `contratos.consultar` | contratos | consultar | Lectura | Consultar el detalle de los contratos. | GET `/api/contratos` | `index.html`, `js/router.js` | Admin, Consulta, Operador | No |
-| `compras.consultar` | compras | consultar | Lectura | Consultar pedidos, órdenes de compra, recepciones, distribución, preparación, embalaje, despacho, seguimiento y cajas, y descargar sus documentos. | Todas las consultas (GET) de compras-masivas, recepciones, distribuciones, preparaciones, embalajes, despachos, seguimientos y cajas (30 rutas) | `index.html`, `js/router.js` | Admin, Consulta, Operador | No |
+| `compras.consultar` | compras | consultar | Lectura | Consultar pedidos, órdenes de compra, recepciones, distribución, preparación, embalaje, despacho y cajas, y descargar sus documentos. | Todas las consultas (GET) de compras-masivas, recepciones, distribuciones, preparaciones, embalajes, despachos y cajas (27 rutas) | `index.html`, `js/router.js` | Admin, Consulta, Operador | No |
 | `compras.revisar` | compras | revisar | Escritura | Armar pedidos y órdenes de compra, revisarlos y registrar la respuesta o la cotización del proveedor. | POST `/api/compras-masivas/solicitudes/revisar`<br>PATCH `/api/compras-masivas/solicitudes/:solicitudId/respondida`<br>PATCH `/api/compras-masivas/solicitudes/:solicitudId/aceptar`<br>PATCH `/api/compras-masivas/solicitudes/:solicitudId/cotizacion`<br>POST `/api/compras-masivas/revisar` | `index.html`, `js/module_compras/ordenes_guardadas.js`, `js/router.js`, `views/contratos.html`, `views/ordenes_guardadas.html`, `views/pagos.html` | Admin | Sí |
 | `compras.confirmar` | compras | confirmar | Escritura | Guardar pedidos y órdenes de compra, marcarlas como enviadas al proveedor y enviarlas a aprobación. | POST `/api/compras-masivas/solicitudes/confirmar`<br>PATCH `/api/compras-masivas/solicitudes/:solicitudId/enviada`<br>PATCH `/api/compras-masivas/solicitudes/:solicitudId/cotizacion`<br>POST `/api/compras-masivas/ordenes/:id/enviar-aprobacion`<br>POST `/api/compras-masivas/confirmar` | `js/module_compras/ordenes_guardadas.js`, `views/contratos.html`, `views/ordenes_guardadas.html`, `views/pagos.html` | Admin | Sí |
 | `compras.aprobar` | compras | aprobar | Escritura | Aprobar órdenes de compra pendientes de aprobación. | POST `/api/compras-masivas/solicitudes/:solicitudId/aprobar`<br>POST `/api/compras-masivas/ordenes/:id/aprobar` | `js/module_compras/ordenes_guardadas.js` | Admin | Sí |
@@ -50,7 +50,6 @@ Las rutas llevan el prefijo `/api`; las del frontend están bajo `public/`. «Ro
 | `preparacion.registrar` | preparacion | registrar | Escritura | Registrar los avances de preparación de un contrato. | POST `/api/preparaciones/contratos/:contratoId/avances` | `js/module_compras/preparacion.js`, `js/module_compras/preparacionEmbalaje.js`, `views/preparacion-embalaje.html` | Admin | Sí |
 | `embalaje.gestionar` | embalaje | gestionar | Escritura | Crear, editar y anular cajas de despacho (CD-) de un contrato. | POST `/api/embalajes/contratos/:contratoId/cajas`<br>PUT `/api/embalajes/contratos/:contratoId/cajas/:codigo`<br>PATCH `/api/embalajes/contratos/:contratoId/cajas/:codigo/anulacion` | `js/module_compras/embalaje.js`, `js/module_compras/preparacionEmbalaje.js`, `views/preparacion-embalaje.html` | Admin | Sí |
 | `despacho.confirmar` | despacho | confirmar | Escritura | Confirmar el despacho único y completo de un contrato. | POST `/api/despachos/contratos/:contratoId/confirmar` | `js/module_compras/despacho.js`, `views/despacho.html` | Admin | Sí |
-| `seguimiento.registrar` | seguimiento | registrar | Escritura | Registrar acontecimientos del despacho y sus evidencias. | POST `/api/seguimientos/contratos/:contratoId/eventos` | `js/module_compras/seguimiento.js` | Admin | Sí |
 | `pagos.consultar` | pagos | consultar | Lectura | Consultar pagos, documentos e historial de abonos. | GET `/api/pagos/ordenes`<br>GET `/api/pagos/ordenes/:id` | `index.html`, `js/module_compras/ordenes_guardadas.js`, `js/module_compras/pagos.js`, `js/router.js` | Admin, Consulta, Operador | No |
 | `pagos.registrar_abono` | pagos | registrar_abono | Escritura | Registrar abonos a las órdenes de compra. | POST `/api/pagos/ordenes/:id/abonos` | `js/module_compras/pagos.js`, `views/pagos.html` | Admin | Sí |
 | `pagos.corregir_abono` | pagos | corregir_abono | Escritura | Corregir abonos registrados. | PATCH `/api/pagos/ordenes/:id/abonos/:pagoId` | `js/module_compras/pagos.js`, `views/pagos.html` | Admin | Sí |
@@ -64,7 +63,7 @@ Las rutas llevan el prefijo `/api`; las del frontend están bajo `public/`. «Ro
 
 Rutas públicas por diseño: `POST /api/auth/login`, `POST /api/auth/logout` (CSRF) y `GET /api/integracion/catalogo` (catálogo para el sistema PHP externo). `GET /api/auth/me` solo requiere sesión.
 
-**Totales:** 37 permisos (13 de lectura y 24 de escritura) y 94 rutas montadas: 90 exigen sesión y permiso, y sus 38 escrituras pasan por CSRF (también login y logout).
+**Totales:** 36 permisos (13 de lectura y 23 de escritura) y 90 rutas montadas: 86 exigen sesión y permiso, y sus 37 escrituras pasan por CSRF (también login y logout).
 
 ## 3. Matriz de roles
 
@@ -86,7 +85,6 @@ Antes, `compras.confirmar` autorizaba también Recepciones, Distribución, Prepa
 | `preparacion.registrar` | registrar avances de preparación |
 | `embalaje.gestionar` | crear, editar y anular cajas CD- (3 rutas) |
 | `despacho.confirmar` | confirmar el despacho único y completo |
-| `seguimiento.registrar` | registrar acontecimientos y evidencias |
 
 `compras.confirmar` queda solo para las órdenes de compra: guardar, marcar enviada, cotización (junto con `compras.revisar`) y enviar a aprobación.
 
@@ -101,6 +99,7 @@ No se insertan en instalaciones nuevas. Ninguna ruta los exige y el código los 
 | `roles.consultar`, `roles.gestionar` | No existe gestión de roles (los tres roles son fijos); ninguna ruta ni pantalla los usaba. |
 | `permisos.consultar`, `permisos.gestionar` | La consulta y gestión de permisos se hace en Usuarios con `usuarios.consultar` / `usuarios.gestionar_permisos`; nunca se usaron. |
 | `pagos.registrar_documento` | Su ruta se retiró en el commit 2c3e778: el documento del proveedor se registra con la cotización en Compras (`compras.revisar` + `compras.confirmar`). El formulario que quedó en `pagos.html` es inalcanzable y ahora usa esos dos permisos. |
+| `seguimiento.registrar` | Se retiró el seguimiento logístico (salida, llegada, recepción y evidencias): el despacho termina al confirmarse con `despacho.confirmar`. Sus rutas `/api/seguimientos` ya no se montan. Los acontecimientos y evidencias registrados se conservan en `despacho_seguimientos` y `despacho_evidencias`. |
 
 En una base ya instalada, esas filas siguen existiendo pero no tienen efecto. Para retirarlas hay un bloque comentado al final de `ishume_inserts_seguridad.sql`, que se ejecuta a mano y con respaldo.
 

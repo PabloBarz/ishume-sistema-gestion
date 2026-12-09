@@ -4,6 +4,7 @@ import { hasPermission, initializeSession, signOut } from './auth.js';
 import { closeOverlay, showToast } from './utils.js';
 import { guardarRutaPendiente, tomarRutaPendiente } from './shared/rutaPendiente.js';
 import { RUTA_PREPARACION_EMBALAJE, redirigirRutaAnterior } from './shared/preparacionEmbalajeCalculos.js';
+import { redirigirSeguimiento } from './shared/despachoCalculos.js';
 
 const routes = {
   'compras/colegios': {
@@ -65,10 +66,6 @@ const routes = {
     title: 'Despacho por contrato', permission: 'compras.consultar', view: '/views/despacho.html',
     loadModule: () => import('./module_compras/despacho.js'),
   },
-  seguimiento: {
-    title: 'Seguimiento del despacho', permission: 'compras.consultar', view: '/views/seguimiento.html',
-    loadModule: () => import('./module_compras/seguimiento.js'),
-  },
   // Destino del QR de las cajas (/cajas/:codigo). Sin sesión, vuelve aquí después de iniciarla.
   cajas: {
     title: 'Consulta de caja', permission: 'compras.consultar', view: '/views/caja.html', volverTrasLogin: true,
@@ -125,6 +122,12 @@ function getRouteName() {
   if (unificada) {
     window.history.replaceState(null, '', unificada);
     return RUTA_PREPARACION_EMBALAJE;
+  }
+  // Seguimiento se retiró: sus enlaces anteriores abren el despacho del mismo contrato.
+  const despacho = redirigirSeguimiento(window.location.hash);
+  if (despacho) {
+    window.history.replaceState(null, '', despacho);
+    return 'despacho';
   }
   return name;
 }
@@ -207,7 +210,7 @@ const NAV_GROUPS = [
   ['ordenesMenu', (route) => route.startsWith('ordenes/') || route === 'pagos' || route === 'compras/colegios'],
   ['recepcionesMenu', (route) => route === 'recepciones' || route.startsWith('recepciones/')],
   ['distribucionMenu', (route) => route === 'distribucion' || route.startsWith('distribucion/')],
-  ['operacionesMenu', (route) => /^(?:preparacion-embalaje|despacho|seguimiento)(?:\/|$)/.test(route)],
+  ['operacionesMenu', (route) => /^(?:preparacion-embalaje|despacho)(?:\/|$)/.test(route)],
 ];
 
 function updateShell(routeName, title) {

@@ -43,7 +43,6 @@ export const MODULOS_PERMISOS = Object.freeze([
   { codigo: 'preparacion', nombre: 'Preparación' },
   { codigo: 'embalaje', nombre: 'Embalaje' },
   { codigo: 'despacho', nombre: 'Despacho' },
-  { codigo: 'seguimiento', nombre: 'Seguimiento' },
   { codigo: 'pagos', nombre: 'Pagos' },
   { codigo: 'kardex', nombre: 'Kardex' },
   { codigo: 'usuarios', nombre: 'Usuarios' },
@@ -78,7 +77,7 @@ const DEFINICIONES = [
   lectura('contratos.consultar', 'Consultar contratos', 'Consultar el detalle de los contratos.'),
 
   lectura('compras.consultar', 'Consultar compras y operaciones',
-    'Consultar pedidos, órdenes de compra, recepciones, distribución, preparación, embalaje, despacho, seguimiento y cajas, y descargar sus documentos.'),
+    'Consultar pedidos, órdenes de compra, recepciones, distribución, preparación, embalaje, despacho y cajas, y descargar sus documentos.'),
   escritura('compras.revisar', 'Preparar órdenes de compra',
     'Armar pedidos y órdenes de compra, revisarlos y registrar la respuesta o la cotización del proveedor.'),
   escritura('compras.confirmar', 'Guardar y enviar órdenes de compra',
@@ -91,7 +90,6 @@ const DEFINICIONES = [
   escritura('preparacion.registrar', 'Registrar avances de preparación', 'Registrar los avances de preparación de un contrato.'),
   escritura('embalaje.gestionar', 'Gestionar cajas de despacho', 'Crear, editar y anular cajas de despacho (CD-) de un contrato.'),
   escritura('despacho.confirmar', 'Confirmar despachos', 'Confirmar el despacho único y completo de un contrato.'),
-  escritura('seguimiento.registrar', 'Registrar seguimiento', 'Registrar acontecimientos del despacho y sus evidencias.'),
 
   lectura('pagos.consultar', 'Consultar pagos', 'Consultar pagos, documentos e historial de abonos.'),
   escritura('pagos.registrar_abono', 'Registrar abonos', 'Registrar abonos a las órdenes de compra.'),
@@ -134,6 +132,7 @@ export const PERMISOS_RETIRADOS = Object.freeze([
   { codigo: 'permisos.consultar', motivo: 'Los permisos se consultan desde la administración de usuarios (usuarios.consultar).' },
   { codigo: 'permisos.gestionar', motivo: 'Los permisos individuales se gestionan con usuarios.gestionar_permisos.' },
   { codigo: 'pagos.registrar_documento', motivo: 'Su ruta se retiró (commit 2c3e778): el documento del proveedor se registra con la cotización en Compras (compras.revisar + compras.confirmar).' },
+  { codigo: 'seguimiento.registrar', motivo: 'Se retiró el seguimiento logístico: el despacho termina al confirmarse (despacho.confirmar). Los acontecimientos y evidencias registrados se conservan en la base.' },
 ].map(Object.freeze));
 
 const POR_CODIGO = new Map(CATALOGO_PERMISOS.map((permiso) => [permiso.codigo, permiso]));

@@ -8,15 +8,16 @@ import { normalizarCajas, totalizarCajas } from '../shared/cajasCalculos.js';
 // En reposición todas las unidades son conformes y solo se indica la cantidad.
 // Los códigos CR-/CD- los asigna el servidor al guardar: aquí las cajas solo se numeran 1..n.
 //
-// createCajasEditor(contenedor, { modo, onChange, unaSola, textoVacio, titulo }) →
+// createCajasEditor(contenedor, { modo, onChange, unaSola, duplicable, textoVacio, titulo }) →
 //   setModelos([{ clave, nombre, detalle, maximo }])  modelos disponibles y su máximo (pendiente)
-//   unaCajaPorModelo(Map clave→cantidad)            «Recibir todo»: una caja por modelo
+//   unaCajaPorModelo(Map clave→cantidad)            una caja por modelo («Una caja por modelo pendiente» en Embalaje)
 //   limpiar(), totales() → Map(clave → totales), cantidadCajas()
 //   validar() → { ok, mensaje }                      mismas reglas que el servidor + máximos
 //   (además, cada cantidad se valida al escribirla: mensaje junto al campo y tope en el saldo del modelo)
 //   payload() → cajas para la API
 //   cargar([{ observaciones, contenidos: [{ id_modelo, cantidad }] }])  cajas existentes (edición)
 // unaSola: edita una única caja (sin agregar, duplicar ni quitar cajas).
+// duplicable: false oculta «Duplicar» en cada caja (Recepciones); las demás acciones no cambian.
 // En recepción, la cantidad que llegó se elige con una barra (0..lo que admite la caja) y los botones
 // Nada, −, + y Todo; el campo numérico se conserva para escribir una cantidad exacta. Las dañadas,
 // las de modelo incorrecto y las observaciones de la caja van en «Inspección y observaciones», contraída.
@@ -27,7 +28,7 @@ const numero = value => (/^\d+$/.test(String(value).trim()) ? Number(value) : 0)
 let secuenciaEditor = 0;
 
 export function createCajasEditor(contenedor, {
-  modo = 'recepcion', onChange = () => {}, unaSola = false,
+  modo = 'recepcion', onChange = () => {}, unaSola = false, duplicable = true,
   textoVacio = 'Aún no hay cajas. Agrega una caja por cada caja física recibida.', titulo = numeroCaja => `Caja ${numeroCaja}`,
 } = {}) {
   const conClasificacion = modo === 'recepcion';
@@ -137,7 +138,7 @@ export function createCajasEditor(contenedor, {
     const unidades = caja.contenidos.reduce((s, c) => s + numero(c.recibida), 0);
     return `<article class="caja-editor-caja" data-caja="${i}" aria-labelledby="${idEditor}-titulo-${i}">
       <header><h4 id="${idEditor}-titulo-${i}"><i class="bi bi-box-seam" aria-hidden="true"></i> ${esc(titulo(i + 1))}</h4><span class="cell-secondary" data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span>
-        ${unaSola ? '' : '<div class="caja-editor-acciones"><button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button><button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div>'}</header>
+        ${unaSola ? '' : `<div class="caja-editor-acciones">${duplicable ? '<button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button>' : ''}<button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div>`}</header>
       <div class="table-scroll"><table class="recepciones-tabla caja-editor-tabla${conClasificacion ? ' caja-editor-tabla-barra' : ''}"><thead><tr><th>Modelo</th><th>${conClasificacion ? 'Llegaron' : 'Unidades'}</th><th><span class="caja-oculto">Quitar</span></th></tr></thead>
       <tbody>${caja.contenidos.map((c, j) => filaHtml(c, i, j, abiertas.has(`${i}-${j}`) || Boolean(numero(c.danada) || numero(c.incorrecta)))).join('')}</tbody></table></div>
       <div class="caja-editor-pie"><button class="btn-secondary-action" type="button" data-caja-agregar-modelo ${caja.contenidos.length >= modelos.length ? 'disabled' : ''}><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar modelo</button>
@@ -235,7 +236,7 @@ export function createCajasEditor(contenedor, {
     const articulo = event.target.closest('[data-caja]');
     if (!articulo) return;
     const i = Number(articulo.dataset.caja);
-    if (event.target.closest('[data-caja-duplicar]')) {
+    if (duplicable && event.target.closest('[data-caja-duplicar]')) {
       cajas.splice(i + 1, 0, structuredClone(cajas[i]));
       render();
       contenedor.querySelector(`[data-caja="${i + 1}"] [data-caja-duplicar]`)?.focus();

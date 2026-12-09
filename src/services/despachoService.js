@@ -74,6 +74,8 @@ export function construirDespacho(contrato, preparadas = new Map(), despacho = n
   const estado = estadoDespacho({ despacho, disponible_para_despacho: prep.disponible_para_despacho && !faltantes.length });
   const motivos = [...prep.motivos];
   if (faltantes.length) motivos.push(`Stock insuficiente en Kardex: ${textoFaltantes(faltantes)}.`);
+  // Extra de cada línea registrada: la asignación de Distribución de esa línea (congelada desde el despacho).
+  const extraPorLinea = new Map(prep.lineas.map(l => [n(l.id_detalle_contrato), n(l.cantidad_extra)]));
   if (despacho && despacho.estado !== 'Confirmado') {
     motivos.push(`Existe un despacho en estado ${despacho.estado}; el esquema solo admite un despacho por contrato.`);
   }
@@ -93,7 +95,7 @@ export function construirDespacho(contrato, preparadas = new Map(), despacho = n
       fecha_creacion: despacho.fecha_creacion ?? null, fecha_despacho: despacho.fecha_despacho ?? null,
       responsable: despacho.responsable ?? null, observaciones: despacho.observaciones ?? null,
       cantidad_total: total(lineasRegistradas, 'cantidad'), movimientos: lineasRegistradas.filter(l => l.id_movimiento).length,
-      lineas: lineasRegistradas,
+      lineas: lineasRegistradas.map(l => ({ ...l, cantidad_extra: extraPorLinea.get(l.id_detalle_contrato) ?? null })),
     } : null,
   };
 }
@@ -108,7 +110,7 @@ async function cargarDespachos(conn, idContrato = null) {
 
 export async function cargarLineasRegistradas(conn, idDespacho) {
   const [filas] = await conn.query(`/* despacho:lineas_registradas */
-    SELECT dd.id_despacho_detalle,dd.id_detalle_contrato,dd.cantidad_final,cd.id_modelo,m.nombre AS modelo,m.categoria,
+    SELECT dd.id_despacho_detalle,dd.id_detalle_contrato,dd.cantidad_final,cd.id_modelo,cd.cantidad_requerida,m.nombre AS modelo,m.categoria,
       mi.id_movimiento,mi.fecha_movimiento
     FROM despacho_detalles dd
     JOIN contrato_detalles cd ON cd.id_detalle_contrato=dd.id_detalle_contrato
@@ -117,7 +119,8 @@ export async function cargarLineasRegistradas(conn, idDespacho) {
     WHERE dd.id_despacho=?
     ORDER BY m.categoria,m.nombre,dd.id_despacho_detalle`, [idDespacho]);
   return filas.map(f => ({ id_despacho_detalle: n(f.id_despacho_detalle), id_detalle_contrato: n(f.id_detalle_contrato),
-    id_modelo: n(f.id_modelo), modelo: f.modelo, categoria: f.categoria ?? null, cantidad: n(f.cantidad_final),
+    id_modelo: n(f.id_modelo), modelo: f.modelo, categoria: f.categoria ?? null,
+    cantidad_requerida: f.cantidad_requerida == null ? null : n(f.cantidad_requerida), cantidad: n(f.cantidad_final),
     id_movimiento: f.id_movimiento == null ? null : n(f.id_movimiento), fecha_movimiento: f.fecha_movimiento ?? null }));
 }
 
@@ -161,7 +164,14 @@ export function createDespachoService({ pool = poolPredeterminado } = {}) {
         const despacho = (await cargarDespachos(conn, idContrato)).get(idContrato) || null;
         const registradas = despacho ? await cargarLineasRegistradas(conn, n(despacho.id_despacho)) : [];
         const saldos = despacho ? null : await saldosPorModelo(conn, contrato.lineas.map(l => l.id_modelo));
-        return construirDespacho(contrato, preparadas, despacho, registradas, saldos);
+        // Datos del contrato registrados con la compra (solo lectura): los muestran el modal de confirmación
+        // y el de detalles del despacho. Una sola consulta por la clave primaria.
+        const [[referencia]] = await conn.query(`/* despacho:contrato_referencia */
+          SELECT cliente_nombre,origen,fecha_registro,observaciones FROM contratos_referencia WHERE id_contrato=?`, [idContrato]);
+        const texto = valor => (typeof valor === 'string' ? valor.trim() : '') || null;
+        return { ...construirDespacho(contrato, preparadas, despacho, registradas, saldos), cliente_nombre: texto(referencia?.cliente_nombre),
+          origen_contrato: referencia?.origen ?? null, fecha_registro_contrato: referencia?.fecha_registro ?? null,
+          observaciones_contrato: texto(referencia?.observaciones) };
       });
     },
 

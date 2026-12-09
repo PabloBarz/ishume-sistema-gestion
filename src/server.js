@@ -20,7 +20,6 @@ import distribucionRouter from './routes/distribucionRouter.js';
 import preparacionRouter from './routes/preparacionRouter.js';
 import embalajeRouter from './routes/embalajeRouter.js';
 import despachoRouter from './routes/despachoRouter.js';
-import seguimientoRouter from './routes/seguimientoRouter.js';
 import cajasRouter from './routes/cajasRouter.js';
 import auditoriaRouter from './routes/auditoriaRouter.js';
 import { cajasController } from './controllers/cajasController.js';
@@ -57,7 +56,6 @@ app.use('/api/distribuciones', distribucionRouter);
 app.use('/api/preparaciones', preparacionRouter);
 app.use('/api/embalajes', embalajeRouter);
 app.use('/api/despachos', despachoRouter);
-app.use('/api/seguimientos', seguimientoRouter);
 app.use('/api/cajas', cajasRouter);
 app.use('/api/auditoria', auditoriaRouter);
 

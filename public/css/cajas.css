@@ -1,13 +1,25 @@
 /* ══════════════════════════════════════════
    CAJAS (consulta por QR)
-   Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom, .badge-*
-   y la línea de tiempo de Seguimiento (.seguimiento-linea). Aquí solo va la identificación de la caja.
+   Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom y .badge-*.
+   Aquí van la identificación de la caja y la línea de tiempo de su historial.
 ══════════════════════════════════════════ */
 .caja-tipo { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .caja-identificacion { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .caja-qr { width: 160px; height: 160px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--brand-white); }
 .caja-url { margin: 0; min-width: 0; font-size: 13px; }
 .caja-url code { overflow-wrap: anywhere; font-family: var(--font-body); }
+
+/* Historial de la caja (registro, modificación, anulación y despacho), como línea de tiempo. */
+.caja-historial { list-style: none; margin: 0; padding: 4px 18px 8px; }
+.caja-historial-paso { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
+.caja-historial-paso:not(:last-child)::before { content: ''; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--success); }
+.caja-historial-marca { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%;
+  border: 2px solid var(--success); background: var(--success-light); color: var(--success); font-size: 15px; }
+.caja-historial-contenido { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.caja-historial-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px; }
+.caja-historial-cabecera h4 { margin: 0; font-size: 15px; }
+.caja-historial-texto { margin: 0; color: var(--text-muted); font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .caja-historial { padding: 4px 12px 8px; } }
 
 @media (max-width: 600px) {
   .caja-page .distribucion-encabezado h2 { font-size: 18px; }

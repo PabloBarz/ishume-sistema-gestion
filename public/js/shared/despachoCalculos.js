@@ -54,3 +54,12 @@ export function unidadesPorModelo(lineas = []) {
 export function rutaDespachoContrato(idContrato) {
   return `#/despacho?contrato=${encodeURIComponent(idContrato)}`;
 }
+
+// El módulo Seguimiento se retiró: el despacho termina al confirmarse. Los enlaces y marcadores anteriores
+// (#/seguimiento y #/seguimiento?contrato=ID) llevan a Despacho, conservando el contrato si es válido.
+export function redirigirSeguimiento(hash = '') {
+  const [ruta, consulta = ''] = String(hash).replace(/^#/, '').split('?');
+  if (ruta.replace(/^\/+/, '').replace(/\/+$/, '') !== 'seguimiento') return null;
+  const contrato = new URLSearchParams(consulta).get('contrato') || '';
+  return /^\d+$/.test(contrato) ? rutaDespachoContrato(contrato) : '#/despacho';
+}

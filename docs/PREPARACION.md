@@ -1,7 +1,7 @@
 # Preparación
 
 Módulo que registra el **armado progresivo** de las unidades que Distribución ya clasificó hacia cada contrato.
-Va después de Distribución y antes de Despacho (ver `docs/DESPACHO.md`). Seguimiento todavía no está implementado.
+Va después de Distribución y antes de Despacho (ver `docs/DESPACHO.md`). El despacho termina al confirmarse: el seguimiento logístico se retiró (ver `docs/SEGUIMIENTO.md`).
 
 ## Reglas
 
@@ -143,7 +143,7 @@ Ante `ER_LOCK_DEADLOCK`, `ER_LOCK_WAIT_TIMEOUT` o `ER_DUP_ENTRY` en la clave, se
 
 ## Pendiente o fuera de alcance
 
-- Seguimiento.
+- Seguimiento logístico: retirado (ver `docs/SEGUIMIENTO.md`).
 - Sistema de cajas.
 - Bases existentes: el proyecto no usa migraciones; en desarrollo se recrean desde `database/ishume_bd_unificada.sql`.
 - Si una compra se cancela después de distribuir y preparar, lo preparado puede superar lo distribuido. El detalle lo muestra como alerta y no se corrige automáticamente.

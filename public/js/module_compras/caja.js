@@ -34,10 +34,10 @@ function seccionHtml(seccion, indice) {
 
 function historialHtml(historial) {
   if (!historial.length) return '<p class="distribucion-nota distribucion-vacio-panel">Aún no hay acontecimientos registrados para esta caja.</p>';
-  return `<ol class="seguimiento-linea">${historial.map(evento => `<li class="seguimiento-paso is-hecho">
-    <span class="seguimiento-marca" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
-    <div class="seguimiento-contenido"><div class="seguimiento-cabecera"><h4>${esc(evento.evento)}</h4><span class="cell-secondary">${esc(evento.fecha ? fechaHora(evento.fecha) : '')}</span></div>
-    ${evento.detalle ? `<p class="seguimiento-texto">${esc(evento.detalle)}</p>` : ''}</div></li>`).join('')}</ol>`;
+  return `<ol class="caja-historial">${historial.map(evento => `<li class="caja-historial-paso">
+    <span class="caja-historial-marca" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
+    <div class="caja-historial-contenido"><div class="caja-historial-cabecera"><h4>${esc(evento.evento)}</h4><span class="cell-secondary">${esc(evento.fecha ? fechaHora(evento.fecha) : '')}</span></div>
+    ${evento.detalle ? `<p class="caja-historial-texto">${esc(evento.detalle)}</p>` : ''}</div></li>`).join('')}</ol>`;
 }
 
 // Ficha completa de la caja. Todo texto recibido se escapa: la vista nunca interpreta HTML del servidor.

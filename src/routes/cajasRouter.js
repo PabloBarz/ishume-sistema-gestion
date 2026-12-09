@@ -4,7 +4,7 @@ import { requireAuthentication, requirePermission } from '../services/authRuntim
 import { auditar } from '../middleware/auditoria.js';
 
 // Consulta de cajas (recepción CR- y despacho CD-) con compras.consultar, el mismo permiso de consulta
-// de Recepciones, Distribución, Preparación, Despacho y Seguimiento. Todas las rutas son de solo lectura.
+// de Recepciones, Distribución, Preparación, Embalaje y Despacho. Todas las rutas son de solo lectura.
 export function createCajasRouter(controller = cajasController) {
   const router = Router();
   const consultar = [requireAuthentication, requirePermission('compras.consultar')];

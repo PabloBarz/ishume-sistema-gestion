@@ -221,6 +221,8 @@ export const ELEMENTOS_AUDITORIA = Object.freeze({
 // Valores guardados como código que se muestran con su nombre. Clave: 'módulo:campo'.
 export const VALORES_AUDITORIA = Object.freeze({
   'recepciones:tipo': Object.freeze({ REC: 'Recepción', REP: 'Reposición' }),
+  // Acontecimientos del módulo Seguimiento (retirado): sus eventos históricos se siguen mostrando con nombre.
+  'seguimiento:tipo': Object.freeze({ Salida: 'Salida del almacén', Llegada: 'Llegada al colegio', Recepcion: 'Recepción por el colegio' }),
 });
 
 // ── Modelos referenciados en los datos de un evento ──────────────────────────────────────────────────────

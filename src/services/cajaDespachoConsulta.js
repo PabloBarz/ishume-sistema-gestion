@@ -1,14 +1,12 @@
 import { pool as poolPredeterminado } from '../config/db.js';
 import { embalajeService } from './embalajeService.js';
-import { createSeguimientoService } from './seguimientoService.js';
-import { estadoSeguimiento } from '../../public/js/shared/seguimientoCalculos.js';
 
 // Consultor de cajas de despacho (CD-) para la consulta por QR. Solo lectura y siempre con datos actuales:
-// arma la ficha común (normalizarFicha en cajasService) con la vista de Embalaje y, si el despacho está
-// confirmado, con el Seguimiento. No escribe en ninguna tabla.
+// arma la ficha común (normalizarFicha en cajasService) con la vista de Embalaje. No escribe en ninguna tabla.
 // - «Caja anulada» tiene precedencia sobre cualquier otro estado y nunca se confunde con una activa.
+// - El despacho termina al confirmarse (el seguimiento logístico se retiró): la caja queda «Despachada».
 // - El historial muestra solo lo que existe en la base: registro, última modificación (una fecha, sin versiones
-//   anteriores), anulación, confirmación del despacho y acontecimientos reales del seguimiento.
+//   anteriores), anulación y confirmación del despacho.
 
 const TABLA_FALTANTE = 'ER_NO_SUCH_TABLE';
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
@@ -29,12 +27,9 @@ const diaTexto = (valor) => {
 };
 const unidades = cantidad => `${cantidad} ${cantidad === 1 ? 'unidad' : 'unidades'}`;
 
-export function estadoCajaDespacho(caja, embalaje, seguimiento = null) {
+export function estadoCajaDespacho(caja, embalaje) {
   if (caja.estado === 'Anulada') return { texto: 'Caja anulada', tono: 'danger' };
-  if (embalaje.despacho?.estado === 'Confirmado') {
-    const estado = seguimiento ? estadoSeguimiento(seguimiento.eventos) : null;
-    return { texto: estado ? `Despachada · ${estado}` : 'Despachada', tono: estado === 'Entregado' ? 'success' : 'info' };
-  }
+  if (embalaje.despacho?.estado === 'Confirmado') return { texto: 'Despachada', tono: 'success' };
   if (embalaje.cerrado) return { texto: `Activa · Despacho ${String(embalaje.despacho.estado).toLowerCase()}`, tono: 'info' };
   return embalaje.estado === 'Embalaje completo'
     ? { texto: 'Activa · Embalaje completo', tono: 'success' }
@@ -48,7 +43,7 @@ function textoDespacho(embalaje) {
   return `${d.codigo} · ${String(d.estado).toLowerCase()}`;
 }
 
-export function construirFichaCajaDespacho({ embalaje, caja, seguimiento = null }) {
+export function construirFichaCajaDespacho({ embalaje, caja }) {
   const anulada = caja.estado === 'Anulada';
   const despachado = embalaje.despacho?.estado === 'Confirmado';
   const resumen = [
@@ -81,14 +76,6 @@ export function construirFichaCajaDespacho({ embalaje, caja, seguimiento = null 
     filas: embalaje.modelos.filter(m => m.cantidad_a_despachar || m.cantidad_embalada)
       .map(m => [m.modelo, m.cantidad_a_despachar, m.cantidad_embalada, m.cantidad_pendiente]),
   }];
-  if (despachado) {
-    secciones.push({
-      titulo: 'Seguimiento del despacho',
-      nota: seguimiento ? '' : 'No se pudo cargar el seguimiento del despacho.',
-      columnas: [{ texto: 'Paso' }, { texto: 'Estado' }, { texto: 'Fecha' }],
-      filas: (seguimiento?.pasos || []).map(p => [p.etiqueta, p.evento ? 'Registrado' : 'Pendiente', p.evento ? fechaTexto(p.evento.fecha_evento) : '—']),
-    });
-  }
 
   const historial = [{ fecha: fechaIso(caja.fecha_registro), evento: 'Caja registrada',
     detalle: `Caja ${caja.numero_caja} · ${unidades(caja.contenidos.reduce((s, c) => s + c.cantidad, 0))}${caja.responsable ? ` · ${caja.responsable}` : ''}` }];
@@ -103,15 +90,11 @@ export function construirFichaCajaDespacho({ embalaje, caja, seguimiento = null 
   if (despachado) {
     historial.push({ fecha: fechaIso(embalaje.despacho.fecha_despacho), evento: 'Despacho confirmado',
       detalle: `${embalaje.despacho.codigo}${embalaje.despacho.responsable ? ` · ${embalaje.despacho.responsable}` : ''}` });
-    for (const e of seguimiento?.eventos || []) {
-      historial.push({ fecha: fechaIso(e.fecha_evento), evento: e.etiqueta || e.tipo,
-        detalle: [e.responsable, e.receptor_nombre ? `Recibió: ${e.receptor_nombre}` : '', e.conformidad].filter(Boolean).join(' · ') });
-    }
   }
   historial.sort((a, b) => (a.fecha && b.fecha ? a.fecha.localeCompare(b.fecha) : a.fecha ? -1 : b.fecha ? 1 : 0));
 
   return {
-    estado: estadoCajaDespacho(caja, embalaje, seguimiento),
+    estado: estadoCajaDespacho(caja, embalaje),
     aviso: anulada ? 'Esta caja fue anulada y no forma parte del embalaje: retira su etiqueta.' : '',
     titulo: `Caja ${caja.numero_caja} · ${embalaje.colegio || 'Colegio sin nombre'}`,
     subtitulo: embalaje.codigo_despacho,
@@ -121,10 +104,7 @@ export function construirFichaCajaDespacho({ embalaje, caja, seguimiento = null 
   };
 }
 
-// El seguimiento se lee con el servicio existente, sin consultar la dirección en la API de Contratos.
-const seguimientoSinDireccion = createSeguimientoService({ consultarDireccion: async () => null });
-
-export function createConsultorCajaDespacho({ pool = poolPredeterminado, embalaje = embalajeService, seguimiento = seguimientoSinDireccion } = {}) {
+export function createConsultorCajaDespacho({ pool = poolPredeterminado, embalaje = embalajeService } = {}) {
   async function ubicar(codigo) {
     try {
       const [[fila]] = await pool.query('/* cajas:ubicar_caja_despacho */ SELECT id_contrato FROM despacho_cajas WHERE codigo=?', [codigo]);
@@ -141,11 +121,7 @@ export function createConsultorCajaDespacho({ pool = poolPredeterminado, embalaj
     const vista = await embalaje.obtenerContrato(idContrato);
     const caja = vista.cajas.find(c => c.codigo === codigo);
     if (!caja) return null;
-    let datosSeguimiento = null;
-    if (vista.despacho?.estado === 'Confirmado') {
-      try { datosSeguimiento = await seguimiento.obtenerContrato(idContrato); } catch { datosSeguimiento = null; }
-    }
-    return construirFichaCajaDespacho({ embalaje: vista, caja, seguimiento: datosSeguimiento });
+    return construirFichaCajaDespacho({ embalaje: vista, caja });
   }
   // Verificación liviana para generar el QR: una sola consulta.
   consultarCajaDespacho.existe = async codigo => Boolean(await ubicar(codigo));

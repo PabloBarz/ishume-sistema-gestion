@@ -3,5 +3,136 @@
    Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom,
    .stat-card-inline, .chart-bar-* y el modal compartido #inventoryModal. Aquí solo va lo propio.
 ══════════════════════════════════════════ */
-/* La revisión usa modal.confirm(); su mensaje conserva los saltos de línea del resumen. */
-#despachoModulo .category-confirm-message { white-space: pre-line; }
+/* Modal de confirmación del despacho: datos de solo lectura, modelos con total y observación opcional. */
+#despachoModulo #inventoryModal .modal-panel { max-width: 720px; }
+.despacho-confirmacion { display: grid; gap: 14px; }
+.despacho-confirmacion section { display: grid; gap: 6px; }
+.despacho-confirmacion-titulo { margin: 0; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.despacho-confirmacion .distribucion-ficha { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 10px 12px; }
+.despacho-confirmacion-tabla { border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.despacho-confirmacion-tabla .table-custom { margin: 0; min-width: 0; }
+.despacho-confirmacion-tabla th:first-child { text-align: left; }
+.despacho-confirmacion-tabla td:first-child { overflow-wrap: anywhere; }
+.despacho-confirmacion-total th, .despacho-confirmacion-total td { border-top: 2px solid var(--border); background: var(--surface-2); font-weight: 700; }
+.despacho-confirmacion-total th { text-align: left; white-space: normal; }
+.despacho-confirmacion-observacion textarea { display: block; width: 100%; min-height: 72px; resize: vertical; }
+.despacho-confirmacion-nota { margin: 0; }
+/* Despacho registrado y modal «Visualizar detalles» (solo lectura). */
+.despacho-registro-panel .panel-header { flex-wrap: wrap; gap: 8px; }
+.despacho-registro-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* En pantallas angostas la tabla del modal se compacta para que las cantidades se vean sin desplazar. */
+@media (max-width: 640px) {
+  .despacho-confirmacion-tabla :is(th, td) { padding: 8px 6px; }
+  .despacho-confirmacion-tabla :is(th, td):first-child { padding-left: 10px; }
+  .despacho-confirmacion-tabla :is(th, td):last-child { padding-right: 10px; }
+  .despacho-confirmacion-tabla th { font-size: 10px; letter-spacing: 0; }
+}
+
+/* ── Modal «Visualizar detalles» (solo lectura) ─────────────────────────────
+   Encabezado destacado con código, estado y métricas; tarjetas blancas sobre un fondo suave;
+   tabla de productos con totales. Todo acotado a .despacho-detalle: no afecta otros modales. */
+#despachoModulo #inventoryModal .modal-panel:has(.despacho-detalle) { max-width: 880px; }
+#inventoryModal .modal-body-custom:has(> .despacho-detalle) { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+.despacho-detalle { display: grid; gap: 16px; }
+.despacho-detalle p { margin: 0; }
+
+.despacho-detalle-hero { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 20px 22px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
+.despacho-detalle-hero::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--brand-orange); }
+.despacho-detalle-identidad { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.despacho-detalle-icono { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px;
+  border-radius: var(--radius-sm); background: var(--brand-accent-soft); color: var(--brand-orange); font-size: 24px; }
+.despacho-detalle-identidad-texto { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+.despacho-detalle-eyebrow { color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.despacho-detalle-codigo { font-family: var(--font-display); font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.despacho-detalle-estado { display: inline-flex; align-items: center; gap: 5px; }
+.despacho-detalle-metricas { display: flex; gap: 10px; margin: 0; }
+.despacho-detalle-metrica { display: grid; align-content: center; gap: 2px; min-width: 92px; padding: 10px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--surface); text-align: center; }
+.despacho-detalle-metrica dt { color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.despacho-detalle-metrica dd { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.despacho-detalle-metrica.is-principal { min-width: 132px; border-color: transparent; background: var(--brand-black); color: var(--brand-white); }
+.despacho-detalle-metrica.is-principal dt { color: rgb(255 255 255 / 72%); }
+.despacho-detalle-metrica.is-principal dd { color: var(--brand-orange); font-size: 28px; }
+
+.despacho-detalle-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.despacho-detalle-tarjeta { display: grid; gap: 14px; min-width: 0; padding: 18px 20px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); box-shadow: var(--shadow-sm); }
+.despacho-detalle-titulo { display: flex; align-items: center; gap: 8px; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  font-family: var(--font-display); font-size: 15px; font-weight: 700; }
+.despacho-detalle-titulo > .bi { color: var(--brand-orange); font-size: 16px; }
+.despacho-detalle-contador { margin-left: auto; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted);
+  font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+
+/* Datos como filas etiqueta → valor, separadas por líneas suaves. */
+.despacho-detalle-datos { display: grid; margin: 0; }
+.despacho-detalle-dato { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; min-width: 0; padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.despacho-detalle-dato:first-child { padding-top: 0; }
+.despacho-detalle-dato:last-child { padding-bottom: 0; border-bottom: 0; }
+.despacho-detalle-dato dt { display: flex; flex: none; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
+.despacho-detalle-dato dt .bi { width: 16px; color: var(--text-muted); font-size: 14px; text-align: center; }
+/* Si el valor no cabe junto a la etiqueta, pasa a la línea siguiente, alineado a la derecha. */
+.despacho-detalle-dato dd { min-width: 0; margin: 0 0 0 auto; font-size: 14px; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+
+.despacho-detalle-nota { padding: 12px 14px; border-left: 3px solid var(--brand-orange); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--brand-accent-soft); }
+.despacho-detalle-nota.is-vacia { border-left-color: var(--border); background: var(--surface-2); }
+.despacho-detalle-nota-titulo { display: flex; align-items: center; gap: 6px; margin-bottom: 4px !important; color: var(--text-muted); font-size: 12px; font-weight: 600; }
+.despacho-detalle-nota-texto { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.45; }
+.despacho-detalle-nota.is-vacia .despacho-detalle-nota-texto { color: var(--text-muted); font-style: italic; }
+
+.despacho-detalle-productos { padding-bottom: 0; overflow: hidden; }
+.despacho-detalle-tabla { margin: 0 -20px; border: 0; }
+.despacho-detalle-tabla .table-custom { width: 100%; min-width: 0; margin: 0; }
+.despacho-detalle-tabla thead tr { background: transparent; }
+.despacho-detalle-tabla th { padding: 8px 20px; border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 11px; text-align: left; }
+.despacho-detalle-tabla td { padding: 12px 20px; vertical-align: top; border-bottom: 1px solid var(--border); }
+.despacho-detalle-tabla tbody tr:last-child td { border-bottom: 0; }
+.despacho-detalle-tabla .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.despacho-detalle-modelo { display: block; font-weight: 600; }
+.despacho-detalle-categoria { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-size: 11px; }
+.despacho-detalle-salida { display: flex; align-items: center; gap: 5px; margin-top: 6px; color: var(--text-muted); font-size: 12px; }
+.despacho-detalle-salida .bi { color: var(--success); }
+.despacho-detalle-salida.is-pendiente, .despacho-detalle-salida.is-pendiente .bi { color: var(--warning); }
+.despacho-detalle-extra { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--brand-accent-soft); color: var(--warning); font-size: 12px; font-weight: 700; }
+.despacho-detalle-cero { color: var(--text-muted); }
+.despacho-detalle-cantidad { font-size: 15px; }
+.despacho-detalle-total th, .despacho-detalle-total td { padding: 12px 20px; border-top: 2px solid var(--brand-black); border-bottom: 0; background: var(--surface-2); font-weight: 700; vertical-align: middle; }
+.despacho-detalle-total th { text-align: left; white-space: normal; text-transform: uppercase; font-size: 12px; letter-spacing: .04em; color: var(--text); }
+.despacho-detalle-total [data-total-detalle] { color: var(--brand-orange); font-family: var(--font-display); font-size: 20px; }
+
+.despacho-detalle-pie { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-muted); font-size: 12px; text-align: center; }
+
+@media (max-width: 760px) {
+  .despacho-detalle-columnas { grid-template-columns: minmax(0, 1fr); }
+  .despacho-detalle-hero { padding: 16px; }
+  .despacho-detalle-metricas { width: 100%; }
+  .despacho-detalle-metrica { flex: 1 1 0; min-width: 0; padding: 8px 6px; }
+  .despacho-detalle-metrica.is-principal { min-width: 0; flex-grow: 1.4; }
+}
+@media (max-width: 640px) {
+  .despacho-detalle { gap: 12px; }
+  .despacho-detalle-codigo { font-size: 22px; }
+  .despacho-detalle-icono { width: 44px; height: 44px; font-size: 20px; }
+  .despacho-detalle-metrica dd { font-size: 19px; }
+  .despacho-detalle-metrica.is-principal dd { font-size: 22px; }
+  .despacho-detalle-metrica dt { font-size: 10px; }
+  .despacho-detalle-tarjeta { padding: 14px; }
+  .despacho-detalle-productos { padding-bottom: 0; }
+  .despacho-detalle-dato { gap: 12px; padding: 9px 0; }
+  .despacho-detalle-dato dt { font-size: 12px; }
+  .despacho-detalle-dato dd { font-size: 13px; }
+  /* Cada producto como tarjeta: modelo y salida a ancho completo; debajo, las tres cantidades con su etiqueta. */
+  .despacho-detalle-tabla { margin: 0 -14px; }
+  .despacho-detalle-tabla :is(table, tbody, tfoot) { display: block; }
+  .despacho-detalle-tabla thead { display: none; }
+  .despacho-detalle-tabla tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .despacho-detalle-tabla tbody tr:last-child { border-bottom: 0; }
+  .despacho-detalle-tabla :is(td, th) { padding: 0; border: 0; }
+  .despacho-detalle-tabla :is(td, th):first-child { grid-column: 1 / -1; }
+  .despacho-detalle-tabla .num { display: grid; justify-items: start; gap: 2px; text-align: left; }
+  .despacho-detalle-tabla .num::before { content: attr(data-label); color: var(--text-muted); font-size: 10px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+  .despacho-detalle-tabla .num:last-child { justify-items: end; text-align: right; }
+  .despacho-detalle-total { border-top: 2px solid var(--brand-black); background: var(--surface-2); }
+  .despacho-detalle-total :is(th, td) { padding: 0; border-top: 0; background: transparent; }
+}

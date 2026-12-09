@@ -4,14 +4,14 @@ import { createInventoryModal } from '../components/inventoryModal.js';
 import { esc } from './ordenesCompraUi.js';
 import { ESTADOS_DESPACHO, rutaDespachoContrato } from '../shared/despachoCalculos.js';
 import { rutaPreparacionContrato } from '../shared/preparacionCalculos.js';
-import { rutaSeguimientoContrato } from '../shared/seguimientoCalculos.js';
 import { embalajeCompleto, rutaEmbalajeContrato } from '../shared/embalajeCalculos.js';
 import { fechaCorta, fechaHora, kpi, etiquetar, tabla } from './distribucion.js';
 import { createPagination } from '../components/dataTable.js';
 
-// Despacho: un único despacho completo por contrato, confirmado en un solo paso.
-// La confirmación usa modal.confirm() del modal compartido (#inventoryModal); la validación definitiva
-// (disponibilidad, cantidades, stock, bloqueos e idempotencia) es del backend.
+// Despacho: un único despacho completo por contrato. El despacho termina al confirmarse (no hay seguimiento
+// logístico): «Confirmar despacho» abre el modal compartido (#inventoryModal) con los datos que se registrarán.
+// Solo la observación es editable; la validación definitiva (disponibilidad, cantidades, stock, bloqueos e
+// idempotencia) y la fecha y hora del registro son del backend.
 
 const API = '/api/despachos';
 const MAX_OBSERVACION = 255;
@@ -22,6 +22,8 @@ const salidas = cantidad => `${num(cantidad)} ${Number(cantidad) === 1 ? 'salida
 const COLOR_DESPACHO = { 'No disponible': 'badge-neutral', 'Lista para despacho': 'badge-info', Despachado: 'badge-success' };
 const badge = estado => `<span class="badge ${COLOR_DESPACHO[estado] || 'badge-neutral'}">${esc(estado)}</span>`;
 const contratoSubtitulo = c => `${c.id_contrato_api ? `Contrato ${c.id_contrato_api}` : 'Contrato manual'}${c.fecha_entrega ? ` · Entrega ${fechaCorta(c.fecha_entrega)}` : ''}`;
+const horaLima = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
+const numeroContrato = c => (c.id_contrato_api ? `N.º ${c.id_contrato_api}` : `Manual · registro ${c.id_contrato}`);
 const cumple = (ok, texto = ok ? 'Cumplido' : 'Pendiente') => `<span class="badge ${ok ? 'badge-success' : 'badge-warning'}">${esc(texto)}</span>`;
 
 // Requisitos visibles antes de confirmar; el backend los vuelve a comprobar con el contrato bloqueado.
@@ -42,6 +44,70 @@ export function construirPayloadDespacho(contrato, observaciones = '') {
   return {
     observaciones: String(observaciones || '').trim() || null,
     lineas: (contrato?.lineas || []).map(l => ({ id_detalle_contrato: l.id_detalle_contrato, cantidad: l.cantidad })),
+  };
+}
+
+// Contenido del modal de confirmación. Todo es de solo lectura y sale de la vista del backend:
+// contrato, colegio, encargado y entrega (contratos_referencia), código DES- y líneas preparadas (extras incluidas).
+// La fecha y hora se muestran como referencia; la definitiva la registra el backend al confirmar.
+export function resumenConfirmacionDespacho(c, ahora = new Date()) {
+  const lineas = (c?.lineas || []).map(l => ({ modelo: l.modelo || 'Modelo sin nombre', categoria: l.categoria || '',
+    requerida: Number(l.cantidad_requerida) || 0, extra: Number(l.cantidad_extra) || 0, cantidad: Number(l.cantidad) || 0 }));
+  return {
+    contrato: [
+      ['Contrato', numeroContrato(c)],
+      ['Colegio', c.colegio || 'Colegio sin nombre'],
+      ['Encargado', c.cliente_nombre || 'No registrado en el contrato'],
+      ['Fecha de entrega', c.fecha_entrega ? fechaCorta(c.fecha_entrega) : 'Sin fecha registrada'],
+    ],
+    despacho: [
+      ['Código de despacho', c.codigo],
+      ['Fecha y hora de registro', `${horaLima.format(ahora)} (automática)`],
+    ],
+    lineas,
+    total: lineas.reduce((suma, l) => suma + l.cantidad, 0),
+    extra: lineas.reduce((suma, l) => suma + l.extra, 0),
+    salidas: lineas.length,
+  };
+}
+
+// Detalle de un despacho confirmado (solo lectura). Todo sale de la vista existente GET /api/despachos/contratos/:id:
+// contrato y encargado de contratos_referencia; despacho de despachos; productos de despacho_detalles con su salida
+// de Kardex (cantidad requerida de contrato_detalles y extra de la distribución de esa línea).
+const ORIGEN_CONTRATO = { API: 'Sistema de contratos', MANUAL: 'Registro manual' };
+export function resumenDetalleDespacho(c) {
+  const d = c?.despacho;
+  if (!d) return null;
+  const valor = v => (v === null || v === undefined ? null : Number(v) || 0);
+  const lineas = (d.lineas || []).map(l => ({
+    modelo: l.modelo || 'Modelo sin nombre', categoria: l.categoria || '',
+    requerida: valor(l.cantidad_requerida), extra: valor(l.cantidad_extra), cantidad: Number(l.cantidad) || 0,
+    salida: l.id_movimiento ? `Salida de Kardex · ${fechaHora(l.fecha_movimiento)}` : 'Salida de Kardex no disponible',
+    conSalida: Boolean(l.id_movimiento),
+  }));
+  const sumar = campo => (lineas.some(l => l[campo] === null) ? null : lineas.reduce((s, l) => s + l[campo], 0));
+  return {
+    contrato: [
+      ['Contrato', numeroContrato(c)],
+      ['Colegio', c.colegio || 'Colegio sin nombre'],
+      ['Cliente o encargado', c.cliente_nombre || 'No registrado en el contrato'],
+      ['Fecha de entrega', c.fecha_entrega ? fechaCorta(c.fecha_entrega) : 'Sin fecha registrada'],
+      ['Origen del contrato', ORIGEN_CONTRATO[c.origen_contrato] || '—'],
+      ['Registrado en ISHUME', c.fecha_registro_contrato ? fechaHora(c.fecha_registro_contrato) : '—'],
+      ...(c.observaciones_contrato ? [['Observaciones del contrato', c.observaciones_contrato, true]] : []),
+    ],
+    despacho: [
+      ['Código', d.codigo],
+      ['Estado', d.estado],
+      ['Fecha y hora de registro', d.fecha_despacho ? fechaHora(d.fecha_despacho) : '—'],
+      ['Responsable', d.responsable || 'No registrado'],
+      ['Salidas de Kardex', `${num(d.movimientos)} de ${num(lineas.length)} registradas`],
+      ['Observaciones', d.observaciones || 'Sin observaciones', true],
+    ],
+    lineas,
+    total: lineas.reduce((s, l) => s + l.cantidad, 0),
+    requerida: sumar('requerida'),
+    extra: sumar('extra'),
   };
 }
 
@@ -135,7 +201,7 @@ export async function init() {
     let contrato = null;
     let payloadPendiente = null; // se conserva tras un error de red para reenviar exactamente lo mismo
     let enviando = false;
-    const observacion = get('#despachoObservacion');
+    let observacionTexto = ''; // se conserva entre aperturas del modal (p. ej., tras un error de red)
     const boton = get('[data-confirmar-despacho]');
 
     // Consulta independiente del módulo Embalaje: si falla, solo este panel lo indica.
@@ -178,7 +244,7 @@ export async function init() {
       estado.className = `badge ${COLOR_DESPACHO[c.estado] || 'badge-neutral'}`;
       estado.textContent = c.estado;
       estado.hidden = false;
-      get('[data-contrato-subtitulo]').textContent = `${contratoSubtitulo(c)} · ${c.codigo}`;
+      get('[data-contrato-subtitulo]').textContent = [contratoSubtitulo(c), c.cliente_nombre ? `Encargado: ${c.cliente_nombre}` : '', c.codigo].filter(Boolean).join(' · ');
       const alertas = get('[data-alertas-contrato]');
       alertas.hidden = !c.alertas.length;
       alertas.innerHTML = c.alertas.length ? `<strong>Revisa estas inconsistencias de datos:</strong><ul>${c.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '';
@@ -221,68 +287,177 @@ export async function init() {
 
       // Con el despacho registrado, los requisitos ya no aplican: se muestra el registro inmutable.
       get('[data-panel-requisitos]').hidden = Boolean(registrado);
-      // Sin despacho.confirmar no se muestra el panel (ni la observación editable): solo se consulta.
+      // Sin despacho.confirmar no se muestra el panel ni el botón que abre el modal: solo se consulta.
       get('[data-panel-confirmar]').hidden = Boolean(registrado) || !hasPermission('despacho.confirmar');
       get('[data-panel-registro]').hidden = !registrado;
       boton.disabled = !c.disponible_para_despacho;
-      observacion.disabled = !c.disponible_para_despacho;
       get('[data-confirmar-nota]').textContent = c.disponible_para_despacho
-        ? 'El despacho es completo y definitivo: incluye todas las unidades preparadas, extras incluidas, y no se puede editar ni anular.'
+        ? 'Revisa los datos en la ventana de confirmación. El despacho es completo y definitivo: incluye todas las unidades preparadas, extras incluidas, y no se puede editar ni anular.'
         : 'El botón se habilita cuando se cumplen todos los requisitos.';
       if (registrado) {
         get('[data-registro-codigo]').textContent = registrado.codigo;
-        get('[data-ir-seguimiento]').href = rutaSeguimientoContrato(c.id_contrato);
         get('[data-registro-ficha]').innerHTML = [['Código', registrado.codigo], ['Estado', registrado.estado],
           ['Fecha de despacho', fechaHora(registrado.fecha_despacho)], ['Responsable', registrado.responsable || '—'],
           ['Observación', registrado.observaciones || '—']].map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join('');
       }
     };
 
-    observacion.addEventListener('input', () => { payloadPendiente = null; clearErrors(['despachoObservacion']); });
-    boton.addEventListener('click', () => revisarDespacho());
+    const ficha = filas => `<dl class="distribucion-ficha">${filas.map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join('')}</dl>`;
+    get('[data-ver-detalles]').addEventListener('click', () => abrirDetalles());
+
+    boton.addEventListener('click', () => abrirConfirmacion());
     await cargar();
 
-    async function revisarDespacho() {
+    // Modal de confirmación: datos del contrato y del despacho de solo lectura; solo la observación es editable.
+    function abrirConfirmacion() {
       const c = contrato;
-      if (!c?.disponible_para_despacho || enviando) return;
+      if (!c?.disponible_para_despacho || c.despacho || enviando) return;
+      const r = resumenConfirmacionDespacho(c);
+      const cuerpo = document.createElement('div');
+      cuerpo.className = 'despacho-confirmacion';
+      cuerpo.dataset.confirmacionDespacho = '';
+      cuerpo.innerHTML = `<section aria-labelledby="despachoModalContrato"><h3 class="despacho-confirmacion-titulo" id="despachoModalContrato">Datos del contrato</h3>${ficha(r.contrato)}</section>
+        <section aria-labelledby="despachoModalDespacho"><h3 class="despacho-confirmacion-titulo" id="despachoModalDespacho">Datos del despacho</h3>${ficha(r.despacho)}</section>
+        <section aria-labelledby="despachoModalModelos"><h3 class="despacho-confirmacion-titulo" id="despachoModalModelos">Modelos a despachar</h3>
+          <div class="table-scroll despacho-confirmacion-tabla">${tabla([['Modelo'], ['Requerido', 1], ['Extra', 1], ['Cantidad', 1]],
+            r.lineas.map(l => `<tr><td><span class="cell-primary">${esc(l.modelo)}</span>${l.categoria ? `<span class="cell-secondary">${esc(l.categoria)}</span>` : ''}</td>
+              <td class="num">${num(l.requerida)}</td><td class="num">${num(l.extra)}</td><td class="num"><strong>${num(l.cantidad)}</strong></td></tr>`).join('')
+            + `<tr class="despacho-confirmacion-total"><th scope="row">Total de unidades</th><td class="num">${num(r.total - r.extra)}</td><td class="num">${num(r.extra)}</td><td class="num"><strong data-total-despacho>${num(r.total)}</strong></td></tr>`)}</div></section>
+        <div class="despacho-confirmacion-observacion"><label class="form-label-custom" for="despachoObservacion">Observaciones (opcional)</label>
+          <textarea class="input-custom" id="despachoObservacion" rows="3" maxlength="${MAX_OBSERVACION}" autocomplete="off"></textarea>
+          <small class="field-error" id="err-despachoObservacion" role="alert"></small></div>
+        <p class="distribucion-nota despacho-confirmacion-nota">Se registrarán ${esc(salidas(r.salidas))}, que descuentan el stock. El despacho es definitivo: no se puede deshacer, editar ni registrar otro para este contrato.</p>`;
+      const observacion = cuerpo.querySelector('#despachoObservacion');
+      observacion.value = observacionTexto;
+      // Cambiar la observación descarta el cuerpo pendiente: el siguiente envío usa el texto nuevo.
+      observacion.addEventListener('input', () => { observacionTexto = observacion.value; payloadPendiente = null; clearErrors(['despachoObservacion']); });
+      const volver = modal.createButton('Volver', 'btn-cancel', () => modal.close());
+      const aceptar = modal.createButton('Confirmar despacho', 'btn-primary-action', () => enviarConfirmacion(observacion, [volver, aceptar]));
+      aceptar.dataset.enviarDespacho = '';
+      modal.open(`Confirmar despacho ${c.codigo}`, `${c.colegio || 'Colegio sin nombre'} · ${contratoSubtitulo(c)}`, cuerpo, [volver, aceptar]);
+      observacion.focus();
+    }
+
+    // Detalle del despacho confirmado: solo lectura, sin acciones (no se edita, elimina ni anula).
+    // Solo presentación: toma los datos de resumenDetalleDespacho (sin peticiones nuevas).
+    const ICONOS_DETALLE = {
+      Contrato: 'bi-file-earmark-text', Colegio: 'bi-building', 'Cliente o encargado': 'bi-person',
+      'Fecha de entrega': 'bi-calendar-event', 'Origen del contrato': 'bi-diagram-3', 'Registrado en ISHUME': 'bi-clock-history',
+      'Fecha y hora de registro': 'bi-calendar-check', Responsable: 'bi-person-check', 'Salidas de Kardex': 'bi-journal-minus',
+    };
+    const datosDetalle = filas => `<dl class="despacho-detalle-datos">${filas.map(([dt, dd]) => `<div class="despacho-detalle-dato">
+      <dt><i class="bi ${ICONOS_DETALLE[dt] || 'bi-dot'}" aria-hidden="true"></i>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join('')}</dl>`;
+    const notaDetalle = (titulo, texto, vacia = false) => `<div class="despacho-detalle-nota${vacia ? ' is-vacia' : ''}">
+      <p class="despacho-detalle-nota-titulo"><i class="bi bi-chat-left-text" aria-hidden="true"></i>${esc(titulo)}</p><p class="despacho-detalle-nota-texto">${esc(texto)}</p></div>`;
+
+    function abrirDetalles() {
+      const r = resumenDetalleDespacho(contrato);
+      if (!r) return;
+      const cantidadNula = v => (v === null ? '—' : num(v));
+      const valorDe = (filas, etiqueta) => filas.find(([dt]) => dt === etiqueta)?.[1] ?? '';
+      // Código, estado y observaciones se destacan aparte; el resto va en las tarjetas de datos.
+      const codigo = valorDe(r.despacho, 'Código');
+      const estado = valorDe(r.despacho, 'Estado');
+      const observaciones = contrato.despacho?.observaciones || '';
+      const datosContrato = r.contrato.filter(([dt]) => dt !== 'Observaciones del contrato');
+      const datosDespacho = r.despacho.filter(([dt]) => !['Código', 'Estado', 'Observaciones'].includes(dt));
+      const modelos = new Set(r.lineas.map(l => l.modelo)).size;
+      const extra = r.extra === null ? '—' : num(r.extra);
+      const cuerpo = document.createElement('div');
+      cuerpo.className = 'despacho-detalle';
+      cuerpo.dataset.detalleDespacho = '';
+      cuerpo.innerHTML = `<header class="despacho-detalle-hero">
+          <div class="despacho-detalle-identidad">
+            <span class="despacho-detalle-icono" aria-hidden="true"><i class="bi bi-truck"></i></span>
+            <div class="despacho-detalle-identidad-texto">
+              <p class="despacho-detalle-eyebrow">Código de despacho</p>
+              <p class="despacho-detalle-codigo" data-detalle-codigo>${esc(codigo)}</p>
+              <span class="badge ${estado === 'Confirmado' ? 'badge-success' : 'badge-neutral'} despacho-detalle-estado" data-detalle-estado><i class="bi bi-check-circle-fill" aria-hidden="true"></i> ${esc(estado)}</span>
+            </div>
+          </div>
+          <dl class="despacho-detalle-metricas">
+            <div class="despacho-detalle-metrica is-principal"><dt>Unidades despachadas</dt><dd data-detalle-total>${num(r.total)}</dd></div>
+            <div class="despacho-detalle-metrica"><dt>Extras</dt><dd>${extra}</dd></div>
+            <div class="despacho-detalle-metrica"><dt>Modelos</dt><dd>${num(modelos)}</dd></div>
+          </dl>
+        </header>
+        <div class="despacho-detalle-columnas">
+          <section class="despacho-detalle-tarjeta" aria-labelledby="despachoDetalleContrato">
+            <h3 class="despacho-detalle-titulo" id="despachoDetalleContrato"><i class="bi bi-building" aria-hidden="true"></i>Datos del contrato y cliente</h3>
+            ${datosDetalle(datosContrato)}
+            ${contrato.observaciones_contrato ? notaDetalle('Observaciones del contrato', contrato.observaciones_contrato) : ''}
+          </section>
+          <section class="despacho-detalle-tarjeta" aria-labelledby="despachoDetalleDespacho">
+            <h3 class="despacho-detalle-titulo" id="despachoDetalleDespacho"><i class="bi bi-truck" aria-hidden="true"></i>Datos del despacho</h3>
+            ${datosDetalle(datosDespacho)}
+            ${notaDetalle('Observaciones', observaciones || 'Sin observaciones', !observaciones)}
+          </section>
+        </div>
+        <section class="despacho-detalle-tarjeta despacho-detalle-productos" aria-labelledby="despachoDetalleProductos">
+          <h3 class="despacho-detalle-titulo" id="despachoDetalleProductos"><i class="bi bi-box-seam" aria-hidden="true"></i>Productos despachados
+            <span class="despacho-detalle-contador">${num(r.lineas.length)} ${r.lineas.length === 1 ? 'línea' : 'líneas'}</span></h3>
+          <div class="table-scroll despacho-detalle-tabla"><table class="table-custom">
+            <thead><tr><th scope="col">Modelo</th><th scope="col" class="num">Requerido</th><th scope="col" class="num">Extra</th><th scope="col" class="num">Despachado</th></tr></thead>
+            <tbody>${r.lineas.map(l => `<tr><td><span class="despacho-detalle-modelo">${esc(l.modelo)}</span>
+              ${l.categoria ? `<span class="despacho-detalle-categoria">${esc(l.categoria)}</span>` : ''}
+              <span class="despacho-detalle-salida${l.conSalida ? '' : ' is-pendiente'}"><i class="bi ${l.conSalida ? 'bi-check-circle-fill' : 'bi-exclamation-circle'}" aria-hidden="true"></i>${esc(l.salida)}</span></td>
+              <td class="num" data-label="Requerido">${cantidadNula(l.requerida)}</td>
+              <td class="num" data-label="Extra">${l.extra ? `<span class="despacho-detalle-extra">+${num(l.extra)}</span>` : `<span class="despacho-detalle-cero">${cantidadNula(l.extra)}</span>`}</td>
+              <td class="num" data-label="Despachado"><strong class="despacho-detalle-cantidad">${num(l.cantidad)}</strong></td></tr>`).join('')}</tbody>
+            <tfoot><tr class="despacho-detalle-total"><th scope="row">Total despachado</th><td class="num" data-label="Requerido">${cantidadNula(r.requerida)}</td><td class="num" data-label="Extra">${extra}</td>
+              <td class="num" data-label="Despachado"><strong data-total-detalle>${num(r.total)}</strong></td></tr></tfoot>
+          </table></div>
+        </section>
+        <p class="despacho-detalle-pie"><i class="bi bi-lock" aria-hidden="true"></i>Consulta de solo lectura: el despacho confirmado es definitivo y no se puede editar, eliminar ni anular.</p>`;
+      const cerrar = modal.createButton('Cerrar', 'btn-cancel', () => modal.close());
+      modal.open('Detalle del despacho', `${contrato.colegio || 'Colegio sin nombre'} · ${contratoSubtitulo(contrato)}`, cuerpo, [cerrar]);
+      cerrar.focus();
+    }
+
+    async function enviarConfirmacion(observacion, botones) {
+      if (enviando) return;
       clearErrors(['despachoObservacion']);
       const nota = observacion.value.trim();
-      if (nota.length > MAX_OBSERVACION) { setError('despachoObservacion', 'err-despachoObservacion', `Máximo ${MAX_OBSERVACION} caracteres.`); return; }
-      const payload = payloadPendiente || construirPayloadDespacho(c, nota);
-      const confirmado = await modal.confirm({
-        title: `Confirmar despacho ${c.codigo}`, subtitle: `${c.colegio || ''} · ${contratoSubtitulo(c)}`,
-        message: [`Se despacharán ${unidades(c.cantidad_total)} (incluye ${unidades(c.cantidad_extra)} extra):`,
-          ...c.lineas.map(l => `• ${l.modelo}: ${unidades(l.cantidad)}`), '',
-          `Se registrarán ${salidas(c.lineas.length)}, que descuentan el stock.`,
-          ...(nota ? [`Observación: ${nota}`] : []),
-          'El despacho es definitivo: no se puede deshacer, editar ni registrar otro para este contrato.'].join('\n'),
-        confirmLabel: 'Confirmar despacho', cancelLabel: 'Volver',
-      });
-      if (!confirmado) return;
-      await confirmar(payload);
+      if (nota.length > MAX_OBSERVACION) {
+        setError('despachoObservacion', 'err-despachoObservacion', `Máximo ${MAX_OBSERVACION} caracteres.`);
+        observacion.focus();
+        return;
+      }
+      const payload = payloadPendiente || construirPayloadDespacho(contrato, nota);
+      botones.forEach((b) => { b.disabled = true; });
+      observacion.readOnly = true;
+      const resultado = await confirmar(payload);
+      botones.forEach((b) => { b.disabled = false; });
+      observacion.readOnly = false;
+      // Sin respuesta del servidor (resultado 'red') el modal sigue abierto para reintentar con el mismo cuerpo.
+      if (resultado !== 'red') modal.close();
     }
 
     async function confirmar(payload) {
-      if (enviando) return;
+      if (enviando) return 'ocupado';
       enviando = true;
       boton.disabled = true;
       payloadPendiente = payload;
       try {
         const { data } = await http(`${API}/contratos/${contrato.id_contrato}/confirmar`, 'POST', payload);
         payloadPendiente = null;
-        observacion.value = '';
+        observacionTexto = '';
         showToast(data?.mensaje || 'Despacho confirmado.', data?.repetida ? 'info' : 'success');
+        enviando = false;
         await cargar();
+        return 'ok';
       } catch (error) {
         if (error.status) {
           // El servidor respondió: no se registró nada. Ante un conflicto se actualiza la vista.
           payloadPendiente = null;
           showToast(error.message || 'No se pudo confirmar el despacho.', 'error');
+          enviando = false;
           if (error.status === 409) await cargar();
-        } else {
-          // Sin respuesta: se conserva el cuerpo; reenviarlo no duplica el despacho ni las salidas.
-          showToast(`${error.message} Vuelve a confirmar: el despacho no se duplicará.`, 'error');
+          return 'rechazo';
         }
+        // Sin respuesta: se conserva el cuerpo; reenviarlo no duplica el despacho ni las salidas.
+        showToast(`${error.message} Vuelve a confirmar: el despacho no se duplicará.`, 'error');
+        return 'red';
       } finally {
         enviando = false;
         if (contrato) boton.disabled = !contrato.disponible_para_despacho || Boolean(contrato.despacho);

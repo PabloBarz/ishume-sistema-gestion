@@ -28,8 +28,8 @@ ON DUPLICATE KEY UPDATE
   descripcion = VALUES(descripcion);
 
 -- Escrituras de las operaciones: cada modulo tiene su propio permiso (recepciones.registrar,
--- distribucion.registrar, preparacion.registrar, embalaje.gestionar, despacho.confirmar,
--- seguimiento.registrar). compras.confirmar autoriza solo las ordenes de compra. La lectura de
+-- distribucion.registrar, preparacion.registrar, embalaje.gestionar, despacho.confirmar).
+-- compras.confirmar autoriza solo las ordenes de compra. La lectura de
 -- todas las operaciones sigue siendo compras.consultar.
 INSERT INTO permisos (codigo, modulo, accion, descripcion) VALUES
   ('dashboard.consultar', 'dashboard', 'consultar',
@@ -75,7 +75,7 @@ INSERT INTO permisos (codigo, modulo, accion, descripcion) VALUES
    'Consultar el detalle de los contratos.'),
 
   ('compras.consultar', 'compras', 'consultar',
-   'Consultar pedidos, órdenes de compra, recepciones, distribución, preparación, embalaje, despacho, seguimiento y cajas, y descargar sus documentos.'),
+   'Consultar pedidos, órdenes de compra, recepciones, distribución, preparación, embalaje, despacho y cajas, y descargar sus documentos.'),
   ('compras.revisar', 'compras', 'revisar',
    'Armar pedidos y órdenes de compra, revisarlos y registrar la respuesta o la cotización del proveedor.'),
   ('compras.confirmar', 'compras', 'confirmar',
@@ -97,9 +97,6 @@ INSERT INTO permisos (codigo, modulo, accion, descripcion) VALUES
 
   ('despacho.confirmar', 'despacho', 'confirmar',
    'Confirmar el despacho único y completo de un contrato.'),
-
-  ('seguimiento.registrar', 'seguimiento', 'registrar',
-   'Registrar acontecimientos del despacho y sus evidencias.'),
 
   ('pagos.consultar', 'pagos', 'consultar',
    'Consultar pagos, documentos e historial de abonos.'),
@@ -158,17 +155,22 @@ WHERE r.codigo IN ('consulta', 'operador_confianza');
 --
 -- 1) Permisos retirados (ya no los exige ninguna ruta y el backend los ignora aunque existan):
 --    roles.consultar, roles.gestionar, permisos.consultar, permisos.gestionar,
---    pagos.registrar_documento. Para retirarlos (las FK son RESTRICT: primero las relaciones):
+--    pagos.registrar_documento, seguimiento.registrar (el seguimiento logistico se retiro; sus
+--    acontecimientos y evidencias siguen en despacho_seguimientos y despacho_evidencias y no se
+--    borran). Para retirarlos (las FK son RESTRICT: primero las relaciones):
 --
 -- DELETE up FROM usuario_permisos AS up JOIN permisos AS p ON p.id_permiso = up.id_permiso
 --  WHERE p.codigo IN ('roles.consultar', 'roles.gestionar', 'permisos.consultar',
---                     'permisos.gestionar', 'pagos.registrar_documento');
+--                     'permisos.gestionar', 'pagos.registrar_documento',
+--                     'seguimiento.registrar');
 -- DELETE rp FROM rol_permisos AS rp JOIN permisos AS p ON p.id_permiso = rp.id_permiso
 --  WHERE p.codigo IN ('roles.consultar', 'roles.gestionar', 'permisos.consultar',
---                     'permisos.gestionar', 'pagos.registrar_documento');
+--                     'permisos.gestionar', 'pagos.registrar_documento',
+--                     'seguimiento.registrar');
 -- DELETE FROM permisos
 --  WHERE codigo IN ('roles.consultar', 'roles.gestionar', 'permisos.consultar',
---                   'permisos.gestionar', 'pagos.registrar_documento');
+--                   'permisos.gestionar', 'pagos.registrar_documento',
+--                   'seguimiento.registrar');
 --
 -- 2) compras.confirmar ya no autoriza Recepciones, Distribucion, Preparacion, Embalaje, Despacho
 --    ni Seguimiento. Los usuarios que la tenian como excepcion deben recibir, desde la pantalla

@@ -46,7 +46,8 @@ export function validarContenidoArchivo(buffer,nombre,mime) {
   return {tipo,extension,sha:createHash('sha256').update(buffer).digest('hex'),nombre,bytes:buffer.length};
 }
 // Almacén privado de archivos validados: nombre UUID generado por el servidor, escritura exclusiva ('wx'),
-// permisos 0600 en carpeta 0700. Lo usan Pagos (storage/pagos) y Seguimiento (storage/despachos).
+// permisos 0600 en carpeta 0700. Lo usa Pagos (storage/pagos). storage/despachos conserva las evidencias
+// históricas del seguimiento logístico (módulo retirado); no se borran.
 export function crearAlmacenArchivos(directorio) {
   const ruta=(clave)=>{
     if(typeof clave!=='string'||!/^[a-f0-9-]{36}\.(?:jpg|png|pdf)$/.test(clave))throw fallo('Referencia de archivo inválida.',500);

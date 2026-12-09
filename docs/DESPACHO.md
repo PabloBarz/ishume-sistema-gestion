@@ -1,6 +1,8 @@
 # Despacho
 
-Registra el **despacho único y completo** de cada contrato preparado. Va después de Preparación. Al confirmarlo, cada línea genera su salida en el Kardex.
+Registra el **despacho único y completo** de cada contrato preparado. Va después de Preparación y embalaje. Al confirmarlo, cada línea genera su salida en el Kardex.
+
+**El despacho termina al confirmarse.** ISHUME despacha directamente al colegio, así que el seguimiento logístico (salida del almacén, llegada, recepción por el colegio y evidencias) se retiró de la aplicación (ver `docs/SEGUIMIENTO.md`). La confirmación nunca dependió de esos acontecimientos.
 
 ## Decisiones aprobadas
 
@@ -12,6 +14,7 @@ Registra el **despacho único y completo** de cada contrato preparado. Va despu�
 | Protección en Compras | La compra masiva rechaza con 409 los contratos ya despachados, tanto al revisar como dentro de la transacción de confirmación. |
 | Código | `DES-` + `id_contrato` con seis dígitos, por ejemplo `DES-000045` (`codigoDespacho`). Es único porque `despachos.id_contrato` es `UNIQUE`. |
 | Kardex | La pantalla no tiene enlace directo a Kardex. Las salidas sí aparecen en el Kardex, con el código del despacho como documento de origen. |
+| Confirmación por modal | «Confirmar despacho» abre un modal con los datos que se registrarán. Solo la observación es editable; los datos del contrato, el código, la fecha y las cantidades son de solo lectura. |
 
 ## Reglas
 
@@ -57,9 +60,18 @@ Las respuestas siguen el formato `{ success, data }` o `{ success:false, message
 
 ### Respuesta del detalle
 
-Incluye `codigo`, `estado`, `disponible_para_despacho`, `motivos`, `alertas`, los totales (`cantidad_total`, `cantidad_extra`, `cantidad_pendiente_preparar`, …) y los requisitos (`distribucion_completa`, `requerimiento_cubierto`, `stock_suficiente`, `faltantes_stock`).
+Incluye `codigo`, `estado`, `disponible_para_despacho`, `motivos`, `alertas`, el encargado del contrato (`cliente_nombre`, ver abajo), los totales (`cantidad_total`, `cantidad_extra`, `cantidad_pendiente_preparar`, …) y los requisitos (`distribucion_completa`, `requerimiento_cubierto`, `stock_suficiente`, `faltantes_stock`).
 
 Las `lineas` a despachar incluyen `saldo_kardex`. Si el contrato ya está despachado, `despacho` trae su código, fecha, responsable, observación y las líneas registradas con el `id_movimiento` de su salida.
+
+Datos del contrato, todos de `contratos_referencia` (registrados con la compra; el usuario no los vuelve a escribir):
+
+| Dato del modal | Columna |
+|---|---|
+| Número del contrato | `id_contrato_api` (o «Manual · registro `id_contrato`» si es manual) |
+| Colegio | `cliente_colegio` (vía `cargarAvance`) |
+| Encargado | `cliente_nombre`: una consulta de solo lectura `/* despacho:contrato_referencia */` en `obtenerContrato`. Vacío o nulo → «No registrado en el contrato». |
+| Fecha de entrega | `fecha_entrega` |
 
 ### Transacción y bloqueos (en este orden)
 
@@ -117,15 +129,27 @@ Ante `ER_LOCK_DEADLOCK` o `ER_LOCK_WAIT_TIMEOUT`, responde 409 («Otra operació
   - Resumen y nota.
   - «Requisitos para despachar»: distribución, compras, preparación, sin despacho y stock, cada uno como «Cumplido» o «Pendiente». El panel tiene un enlace «Ver en Preparación».
   - Tabla de modelos: requerido, extra, a despachar y saldo en el Kardex.
-  - Panel «Confirmar despacho», con observación opcional; el panel completo (observación incluida) lleva `data-requires-permission="despacho.confirmar"` y no se muestra sin ese permiso.
-- **Confirmación**:
-  - Usa `modal.confirm()` del modal compartido, sin diálogos nativos.
-  - Muestra cada modelo, el total con extras, la cantidad de salidas de Kardex y la advertencia de que no se puede deshacer.
-  - El resultado se informa con `showToast` y la vista se recarga.
-  - Ante un error de red se conserva el mismo cuerpo; reenviarlo no duplica el despacho.
-- **Despachado** (solo lectura): unidades, salidas y modelos; las líneas con su salida registrada, y la ficha del despacho (código, estado, fecha, responsable y observación).
+  - Panel «Embalaje» (informativo, con acceso a las cajas en «Preparación y embalaje»).
+  - Panel «Confirmar despacho» con el botón; lleva `data-requires-permission="despacho.confirmar"` y no se muestra sin ese permiso. El botón se habilita solo cuando `disponible_para_despacho`.
+- **Modal de confirmación** (modal compartido `#inventoryModal`, `abrirConfirmacion` en `despacho.js`; contenido calculado por `resumenConfirmacionDespacho`):
+  - Datos del contrato (solo lectura): número, colegio, encargado y fecha de entrega.
+  - Datos del despacho (solo lectura): código `DES-` y fecha y hora de registro como referencia, marcada «(automática)». La fecha definitiva la fija el backend al confirmar (`AHORA_LIMA`); el navegador no la envía.
+  - Modelos a despachar: requerido, extra y cantidad por línea, con el total de unidades. Las cantidades salen de Preparación y Distribución y no se pueden modificar.
+  - Observaciones (opcional, máx. 255): el único campo editable. Su valor se conserva si se cierra el modal y se vuelve a abrir.
+  - Botones «Volver» y «Confirmar despacho». Mientras se envía, ambos quedan deshabilitados.
+  - El cuerpo enviado es el mismo de antes: `construirPayloadDespacho` → `{ observaciones, lineas }`.
+  - Éxito o rechazo del servidor: se cierra el modal, se informa con `showToast` y la vista se recarga (409 incluido).
+  - Error de red: el modal sigue abierto con la misma observación y se conserva el mismo cuerpo; reenviarlo no duplica el despacho (el backend responde `repetida`).
+- **Despachado** (solo lectura): unidades, salidas y modelos; las líneas con su salida registrada, y la ficha del despacho (código, estado, fecha, responsable y observación). Sin enlaces a seguimiento: el despacho terminó.
+- **«Visualizar detalles»** (panel «Despacho registrado»): abre el modal compartido en modo solo lectura (`abrirDetalles`; contenido calculado por `resumenDetalleDespacho`). Usa la vista ya cargada de `GET /api/despachos/contratos/:id` (sin rutas ni peticiones nuevas; requiere `compras.consultar`):
+  - Datos del contrato y cliente (`contratos_referencia`): número, colegio, cliente o encargado, fecha de entrega, origen (`origen`: API → «Sistema de contratos», MANUAL → «Registro manual»), fecha de registro en ISHUME (`fecha_registro`) y observaciones del contrato si existen.
+  - Datos del despacho (`despachos`): código, estado, fecha y hora (`fecha_despacho`), responsable, salidas de Kardex registradas y observaciones («Sin observaciones» si no hay).
+  - Productos despachados (`despacho_detalles`): modelo, requerido (`contrato_detalles.cantidad_requerida`), extra (la de Distribución de esa línea, congelada desde el despacho), cantidad despachada (`cantidad_final`) y la fecha de su salida de Kardex, con totales.
+  - Un solo botón, «Cerrar». No se puede editar, eliminar ni anular nada.
+  - Consultas ampliadas (sin cambios de esquema): `despacho:contrato_referencia` agrega `origen`, `fecha_registro` y `observaciones`; `despacho:lineas_registradas` agrega `cd.cantidad_requerida` (tabla ya unida).
 - **Desde Preparación**: el detalle muestra «Ir a Despacho» si el contrato está listo, o «Ver despacho» si ya tiene uno.
-- **Estilos**: reutiliza la disposición de Distribución. `preparacion.css` aplica la regla del mensaje de confirmación a ambos módulos.
+- **Estilos**: reutiliza la disposición de Distribución. El modal usa las clases `.despacho-confirmacion*` de `preparacion.css` (sección Despacho); en pantallas angostas la tabla se compacta para mostrar las cantidades sin desplazar.
+- **Enlaces anteriores**: `#/seguimiento` y `#/seguimiento?contrato=ID` redirigen a `#/despacho` (o al despacho de ese contrato) con `redirigirSeguimiento` (`despachoCalculos.js`).
 
 ## Archivos
 
