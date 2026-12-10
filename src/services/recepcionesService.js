@@ -48,7 +48,10 @@ function restringirDatosAOrden(data, idOrden) {
   const id = Number(idOrden);
   data.ordenes = data.ordenes.filter(row => Number(row.id_orden) === id);
   data.lineas = data.lineas.filter(row => Number(row.id_orden) === id);
-  data.recepciones = data.recepciones.filter(row => Number(row.id_orden) === id);
+  const lineasId = new Set(data.lineas.map(row=>Number(row.id_orden_detalle)));
+  data.recepciones = data.recepciones.filter(row => Number(row.id_orden) === id ||
+    (row.detalles||[]).some(detail=>lineasId.has(Number(detail.id_orden_detalle))));
+  for (const receipt of data.recepciones) receipt.detalles=(receipt.detalles||[]).filter(detail=>lineasId.has(Number(detail.id_orden_detalle)));
   data.incidencias = data.incidencias.filter(row => Number(row.id_orden) === id);
   const groups = new Map();
   for (const issue of data.incidencias) {
@@ -112,7 +115,7 @@ async function listarOrdenes(idSolicitud = null) {
     WHERE 1=1 ${where}
     ORDER BY o.fecha_emision DESC,o.id_orden DESC`, params);
   const cumplimientoPorOrden = await cargarCumplimientoOrdenes(rows.map(row => Number(row.id_orden)));
-  return rows.map(fila => {
+  const normalizadas = rows.map(fila => {
     const row = { ...fila };
     const por_reponer_por_tipo = Object.fromEntries(TIPOS_INCIDENCIA.map((tipo, i) => {
       const cantidad = Number(row[`por_reponer_tipo_${i}`] || 0);
@@ -135,6 +138,49 @@ async function listarOrdenes(idSolicitud = null) {
       cantidad_repuesta: Number(row.cantidad_repuesta), puede_recibir: estadoHabilitado,
       cantidad_por_reponer: Number(row.cantidad_por_reponer), por_reponer_por_tipo };
   });
+  const grupos = new Map();
+  for (const row of normalizadas) {
+    if (!grupos.has(Number(row.id_solicitud))) grupos.set(Number(row.id_solicitud), []);
+    grupos.get(Number(row.id_solicitud)).push(row);
+  }
+  const multiples = [...grupos.values()].filter(items => items.length > 1).map(items => Number(items[0].id_solicitud));
+  if (!multiples.length) return normalizadas;
+  const [modelos] = await pool.query(`SELECT so.id_solicitud,COUNT(DISTINCT od.id_modelo) AS modelos
+    FROM solicitud_ordenes so JOIN orden_detalles od ON od.id_orden=so.id_orden
+    WHERE so.id_solicitud IN (?) GROUP BY so.id_solicitud`, [multiples]);
+  const [entradas] = await pool.query(`SELECT so.id_solicitud,
+      COUNT(DISTINCT CASE WHEN r.estado='Confirmada' THEN r.id_recepcion END) AS recepciones,
+      COUNT(DISTINCT CASE WHEN r.estado='Confirmada' AND r.tipo_lote='REP' THEN r.id_recepcion END) AS reposiciones
+    FROM solicitud_ordenes so JOIN orden_detalles od ON od.id_orden=so.id_orden
+    JOIN recepcion_detalles rd ON rd.id_orden_detalle=od.id_orden_detalle
+    JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
+    WHERE so.id_solicitud IN (?) GROUP BY so.id_solicitud`, [multiples]);
+  const cantidadModelos = new Map(modelos.map(row=>[Number(row.id_solicitud),Number(row.modelos)]));
+  const cantidadEntradas = new Map(entradas.map(row=>[Number(row.id_solicitud),row]));
+  const resultado = [];
+  for (const [id, items] of grupos) {
+    if (items.length === 1) { resultado.push(items[0]); continue; }
+    const first = items[0], sum = campo => items.reduce((total,row)=>total+Number(row[campo]||0),0);
+    const pedidosIncluidos = items.map(row=>({id_orden:Number(row.id_orden),codigo:row.codigo_orden,
+      colegios:row.colegios,fecha_emision:row.fecha_emision}));
+    const unidades = sum('cantidad_pedida'), recibidas = sum('cantidad_recibida');
+    const estados = new Set(items.map(row=>row.estado_orden));
+    const estado = estados.size===1 ? items[0].estado_orden
+      : items.some(row=>row.estado_orden==='Parcialmente recibida'||Number(row.cantidad_recibida)>0) ? 'Parcialmente recibida' : 'Aprobada';
+    const por_reponer_por_tipo = Object.fromEntries(TIPOS_INCIDENCIA.map(tipo=>[tipo,items.reduce((total,row)=>total+Number(row.por_reponer_por_tipo[tipo]||0),0)]));
+    const counts = cantidadEntradas.get(id) || {};
+    const colegios = [...new Set(items.flatMap(row=>String(row.colegios||'').split(' / ').filter(Boolean)))].join(' / ');
+    resultado.push({ ...first, id_orden:null, codigo_orden:first.codigo_solicitud, pedidos_incluidos:pedidosIncluidos,
+      cantidad_pedidos:items.length, colegios, fecha_emision:items.reduce((min,row)=>String(row.fecha_emision)<String(min)?row.fecha_emision:min,first.fecha_emision),
+      estado_orden:estado, cantidad_modelos:cantidadModelos.get(id)||0, cantidad_pedida:unidades,
+      cantidad_recibida:recibidas, cantidad_conforme:sum('cantidad_conforme'), cantidad_problemas:sum('cantidad_problemas'),
+      cantidad_entradas:Number(counts.recepciones||0),cantidad_reposiciones:Number(counts.reposiciones||0),
+      cantidad_repuesta:sum('cantidad_repuesta'),cantidad_por_reponer:sum('cantidad_por_reponer'),
+      cantidad_por_completar:sum('cantidad_por_completar'),cantidad_cumplida:sum('cantidad_cumplida'),
+      cantidad_conforme_reposicion:sum('cantidad_conforme_reposicion'),cantidad_pendiente:Math.max(0,unidades-recibidas+sum('cantidad_por_reponer')),
+      cantidad_pendiente_entrega:Math.max(0,unidades-recibidas),puede_recibir:items.some(row=>row.puede_recibir),por_reponer_por_tipo });
+  }
+  return resultado.sort((a,b)=>String(b.fecha_emision).localeCompare(String(a.fecha_emision))||Number(b.id_solicitud)-Number(a.id_solicitud));
 }
 
 // Conformes por línea, separados en recepción original (REC) y reposición (REP).
@@ -203,23 +249,28 @@ async function cargarDatos(conn, idSolicitud) {
       puede_recibir: ['Aprobada','Parcialmente recibida'].includes(row.estado_orden) };
   });
 
-  const [recepcionesRaw] = await conn.query(`SELECT r.id_recepcion,r.id_orden,o.codigo AS codigo_orden,r.codigo_lote,
+  const [recepcionesRaw] = await conn.query(`SELECT r.id_recepcion,COALESCE(r.id_orden,od.id_orden) AS id_orden,
+      IF(r.id_solicitud IS NULL,o.codigo,s.codigo) AS codigo_orden,r.id_solicitud,s.codigo AS codigo_solicitud,r.codigo_lote,
       r.fecha_recepcion,r.responsable,r.estado,r.tipo_lote,r.observaciones AS observacion,p.razon_social AS proveedor,
       rd.id_recepcion_detalle,rd.id_orden_detalle,od.id_modelo,m.nombre_modelo AS modelo,d.nombre_diseno AS tipo,
       c.nombre_categoria AS categoria,m.presentacion,
       rd.cantidad_recibida,rd.cantidad_conforme,rd.cantidad_danada,rd.cantidad_incorrecta
-    FROM recepciones r JOIN ordenes_compra o ON o.id_orden=r.id_orden JOIN proveedores p ON p.id_proveedor=o.id_proveedor
-    JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+    FROM recepciones r
     LEFT JOIN recepcion_detalles rd ON rd.id_recepcion=r.id_recepcion
     LEFT JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+    JOIN ordenes_compra o ON o.id_orden=COALESCE(r.id_orden,od.id_orden)
+    JOIN proveedores p ON p.id_proveedor=o.id_proveedor
+    JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+    JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud
     LEFT JOIN modelos m ON m.id_modelo=od.id_modelo LEFT JOIN disenios d ON d.id_diseno=m.id_diseno
     LEFT JOIN categorias c ON c.id_categoria=d.id_categoria
-    WHERE so.id_solicitud=? ORDER BY r.fecha_recepcion DESC,r.id_recepcion DESC,rd.id_recepcion_detalle`, [idSolicitud]);
+    WHERE COALESCE(r.id_solicitud,so.id_solicitud)=? ORDER BY r.fecha_recepcion DESC,r.id_recepcion DESC,rd.id_recepcion_detalle`, [idSolicitud]);
   const recepcionesMap = new Map();
   for (const row of recepcionesRaw) {
     let receipt = recepcionesMap.get(row.id_recepcion);
     if (!receipt) {
-      receipt = { id_recepcion: row.id_recepcion, id_orden: row.id_orden, codigo_orden: row.codigo_orden,
+      receipt = { id_recepcion: row.id_recepcion, id_orden: row.id_orden, id_solicitud: row.id_solicitud,
+        codigo_orden: row.codigo_orden, codigo_solicitud: row.codigo_solicitud,
         codigo_lote: row.codigo_lote, fecha_recepcion: row.fecha_recepcion, responsable: row.responsable,
         proveedor:row.proveedor,tipo_lote:row.tipo_lote,estado: row.estado, observacion: row.observacion, detalles: [] };
       recepcionesMap.set(row.id_recepcion, receipt);
@@ -236,13 +287,14 @@ async function cargarDatos(conn, idSolicitud) {
   for (const receipt of recepcionesMap.values()) receipt.cajas = cajasPorRecepcion.get(Number(receipt.id_recepcion)) || [];
 
   const [incidenciasRaw] = await conn.query(`SELECT i.id_incidencia,i.tipo,i.cantidad_afectada,i.descripcion,i.estado,
-      i.resolucion,i.fecha_registro,i.fecha_resolucion,r.id_recepcion,r.id_orden,r.codigo_lote,r.fecha_recepcion,
+      i.resolucion,i.fecha_registro,i.fecha_resolucion,r.id_recepcion,od.id_orden,r.codigo_lote,r.fecha_recepcion,
       o.codigo AS codigo_orden,p.razon_social AS proveedor,rd.id_recepcion_detalle,od.id_orden_detalle,od.id_modelo,m.nombre_modelo AS modelo,
       d.nombre_diseno AS tipo,c.nombre_categoria AS categoria,m.presentacion,
       COALESCE(rep.cantidad_repuesta,0) AS cantidad_repuesta
     FROM incidencias i JOIN recepcion_detalles rd ON rd.id_recepcion_detalle=i.id_recepcion_detalle
-    JOIN recepciones r ON r.id_recepcion=rd.id_recepcion JOIN ordenes_compra o ON o.id_orden=r.id_orden JOIN proveedores p ON p.id_proveedor=o.id_proveedor
-    JOIN solicitud_ordenes so ON so.id_orden=o.id_orden JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+    JOIN recepciones r ON r.id_recepcion=rd.id_recepcion JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+    JOIN ordenes_compra o ON o.id_orden=od.id_orden JOIN proveedores p ON p.id_proveedor=o.id_proveedor
+    JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
     JOIN modelos m ON m.id_modelo=od.id_modelo JOIN disenios d ON d.id_diseno=m.id_diseno
     JOIN categorias c ON c.id_categoria=d.id_categoria
     LEFT JOIN (SELECT id_incidencia,SUM(cantidad_repuesta) AS cantidad_repuesta
@@ -251,17 +303,19 @@ async function cargarDatos(conn, idSolicitud) {
   const incidencias = incidenciasRaw.map(row => ({ ...row, cantidad_afectada: Number(row.cantidad_afectada),
     cantidad_repuesta: Number(row.cantidad_repuesta), por_reponer: Math.max(0, Number(row.cantidad_afectada) - Number(row.cantidad_repuesta)) }));
   const [reposicionesRaw] = await conn.query(`SELECT ir.id_incidencia,ir.cantidad_repuesta,rr.id_recepcion,rr.codigo_lote,
-      rr.fecha_recepcion,rr.estado,rr.id_orden,ro.codigo AS codigo_orden,rp.razon_social AS proveedor,
+      rr.fecha_recepcion,rr.estado,rr_d.id_orden_detalle,ro.id_orden,ro.codigo AS codigo_orden,rp.razon_social AS proveedor,
       od.id_modelo,m.nombre_modelo AS modelo
     FROM incidencia_reposiciones ir
     JOIN incidencias i ON i.id_incidencia=ir.id_incidencia
     JOIN recepcion_detalles origen_rd ON origen_rd.id_recepcion_detalle=i.id_recepcion_detalle
     JOIN recepciones origen ON origen.id_recepcion=origen_rd.id_recepcion
-    JOIN solicitud_ordenes so ON so.id_orden=origen.id_orden
+    JOIN orden_detalles origen_od ON origen_od.id_orden_detalle=origen_rd.id_orden_detalle
+    JOIN solicitud_ordenes so ON so.id_orden=origen_od.id_orden
     JOIN recepcion_detalles rr_d ON rr_d.id_recepcion_detalle=ir.id_recepcion_detalle
     JOIN recepciones rr ON rr.id_recepcion=rr_d.id_recepcion
-    JOIN ordenes_compra ro ON ro.id_orden=rr.id_orden JOIN proveedores rp ON rp.id_proveedor=ro.id_proveedor
-    JOIN orden_detalles od ON od.id_orden_detalle=rr_d.id_orden_detalle JOIN modelos m ON m.id_modelo=od.id_modelo
+    JOIN orden_detalles od ON od.id_orden_detalle=rr_d.id_orden_detalle
+    JOIN ordenes_compra ro ON ro.id_orden=od.id_orden JOIN proveedores rp ON rp.id_proveedor=ro.id_proveedor
+    JOIN modelos m ON m.id_modelo=od.id_modelo
     WHERE so.id_solicitud=? AND rr.tipo_lote='REP' AND rr.estado='Confirmada' ORDER BY rr.fecha_recepcion,rr.id_recepcion,ir.id_reposicion`,[idSolicitud]);
   const reposByIssue=new Map();
   for(const row of reposicionesRaw){
@@ -411,6 +465,23 @@ async function buscarRepetida(conn, tipo, clave, esperado, modo) {
 }
 
 async function buscarReposicionRepetida(conn, idSolicitud, clave, solicitados, observacion, idOrden = null) {
+  if (idOrden == null) {
+    const [receipts] = await conn.query("SELECT id_recepcion,observaciones FROM recepciones WHERE id_solicitud=? AND tipo_lote='REP' AND clave_operacion=? FOR UPDATE", [idSolicitud,clave]);
+    let idsRecepcion = receipts.map(row=>Number(row.id_recepcion));
+    if (!receipts.length) {
+      const [legacy] = await conn.query(`SELECT r.id_recepcion,r.observaciones FROM solicitud_ordenes so
+        JOIN recepciones r ON r.id_orden=so.id_orden WHERE so.id_solicitud=? AND r.tipo_lote='REP' AND r.clave_operacion=? ORDER BY r.id_orden FOR UPDATE`, [idSolicitud,clave]);
+      if (!legacy.length) return null;
+      if (legacy.some(row=>(row.observaciones||null)!==(observacion||'Reposición de incidencias'))) throw fail('La clave de operación ya se utilizó con otros datos.',409);
+      idsRecepcion=legacy.map(row=>Number(row.id_recepcion));
+    } else if (receipts.length !== 1 || (receipts[0].observaciones || null) !== (observacion || 'Reposición de incidencias')) throw fail('La clave de operación ya se utilizó con otros datos.',409);
+    const [lineas] = await conn.query(`SELECT od.id_modelo,SUM(rd.cantidad_recibida) AS cantidad FROM recepcion_detalles rd
+      JOIN recepciones r ON r.id_recepcion=rd.id_recepcion JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+      WHERE r.id_recepcion IN (?) GROUP BY od.id_modelo`, [idsRecepcion]);
+    const existentes = new Map(lineas.map(row=>[Number(row.id_modelo),Number(row.cantidad)]));
+    if (existentes.size!==solicitados.size || [...solicitados].some(([id,cantidad])=>existentes.get(id)!==cantidad)) throw fail('La clave de operación ya se utilizó con otros datos.',409);
+    return idsRecepcion;
+  }
   const [ordenes] = idOrden == null
     ? await conn.query(`SELECT o.id_orden FROM solicitud_ordenes so
       JOIN ordenes_compra o ON o.id_orden=so.id_orden WHERE so.id_solicitud=? ORDER BY o.id_orden`, [idSolicitud])
@@ -467,6 +538,147 @@ async function insertarLotes(conn, idSolicitud, tipo, clave, preparados, estadoR
     item.detallesGuardados = details;
   }
   return idsRecepcion;
+}
+
+async function cargarLineasParaAsignacion(conn, idSolicitud, idsModelos) {
+  const [rows] = await conn.query(`SELECT od.id_orden_detalle,od.id_orden,od.id_modelo,od.cantidad_pedida,
+      o.fecha_emision,o.estado,COALESCE(rec.cantidad,0) AS recibida
+    FROM solicitud_ordenes so JOIN ordenes_compra o ON o.id_orden=so.id_orden
+    JOIN orden_detalles od ON od.id_orden=o.id_orden
+    LEFT JOIN (SELECT rd.id_orden_detalle,SUM(rd.cantidad_recibida) AS cantidad
+      FROM recepcion_detalles rd JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
+      WHERE r.estado='Confirmada' AND r.tipo_lote='REC' GROUP BY rd.id_orden_detalle) rec
+      ON rec.id_orden_detalle=od.id_orden_detalle
+    WHERE so.id_solicitud=? AND od.id_modelo IN (?)
+    ORDER BY o.fecha_emision,o.id_orden,od.id_orden_detalle FOR UPDATE`, [idSolicitud, idsModelos]);
+  const lineas = rows.map(row => ({ ...row, id_orden: Number(row.id_orden), id_modelo: Number(row.id_modelo),
+    id_orden_detalle: Number(row.id_orden_detalle), pendiente: Math.max(0, Number(row.cantidad_pedida)-Number(row.recibida)) }));
+  if (lineas.some(row => row.pendiente > 0 && !['Aprobada','Parcialmente recibida'].includes(row.estado))) {
+    throw fail('La compra incluye unidades pendientes de un pedido que no está habilitado para recibir.', 409);
+  }
+  return lineas;
+}
+
+export function asignarRecepcionPorModelo(lineasModelo, cajas, lineasOrigen) {
+  const tieneCajas = Array.isArray(cajas);
+  const cajasFuente = tieneCajas ? cajas : lineasModelo.map(line => ({ observaciones: null, contenidos: [{ clave: line.id_orden_detalle,
+    cantidad_recibida: line.cantidad_recibida, cantidad_conforme: line.cantidad_conforme,
+    cantidad_danada: line.cantidad_danada, cantidad_incorrecta: line.cantidad_incorrecta }] }));
+  const porModelo = new Map();
+  for (const line of lineasModelo) porModelo.set(Number(line.id_orden_detalle), line);
+  const origenPorModelo = new Map();
+  for (const line of lineasOrigen) {
+    if (!origenPorModelo.has(line.id_modelo)) origenPorModelo.set(line.id_modelo, []);
+    origenPorModelo.get(line.id_modelo).push(line);
+  }
+  const porDetalle = new Map();
+  const restantes = new Map(lineasOrigen.map(line => [line.id_orden_detalle, line.pendiente]));
+  const cajasAsignadas = tieneCajas ? cajas.map(caja => ({ ...caja, contenidos: [] })) : null;
+  for (let ci=0; ci<cajasFuente.length; ci++) {
+    for (const contenido of cajasFuente[ci].contenidos) {
+      const idModelo = Number(contenido.clave);
+      const solicitudModelo = porModelo.get(idModelo);
+      const destinos = origenPorModelo.get(idModelo) || [];
+      if (!solicitudModelo || !destinos.length) throw fail('Una caja contiene un modelo que no pertenece a esta compra consolidada.', 409);
+      let porTipo = { cantidad_danada: contenido.cantidad_danada, cantidad_incorrecta: contenido.cantidad_incorrecta,
+        cantidad_conforme: contenido.cantidad_conforme };
+      let falta = contenido.cantidad_recibida;
+      for (const destino of destinos) {
+        if (!falta) break;
+        const cantidad = Math.min(falta, restantes.get(destino.id_orden_detalle) || 0);
+        if (!cantidad) continue;
+        falta -= cantidad;
+        restantes.set(destino.id_orden_detalle, restantes.get(destino.id_orden_detalle)-cantidad);
+        const fragmento = { id_orden_detalle: destino.id_orden_detalle, cantidad_recibida: cantidad,
+          cantidad_danada: 0, cantidad_incorrecta: 0, cantidad_conforme: 0 };
+        // La caja conserva su conteo físico; al atribuir unidades fungibles, los problemas se
+        // imputan primero a las líneas más antiguas y lo restante queda conforme.
+        for (const tipo of ['cantidad_danada','cantidad_incorrecta','cantidad_conforme']) {
+          const asignada = Math.min(cantidad-fragmento.cantidad_danada-fragmento.cantidad_incorrecta-fragmento.cantidad_conforme, porTipo[tipo]);
+          fragmento[tipo] += asignada; porTipo[tipo] -= asignada;
+        }
+        const detalle = porDetalle.get(destino.id_orden_detalle) || { ...destino, cantidad_recibida: 0,
+          cantidad_conforme: 0, cantidad_danada: 0, cantidad_incorrecta: 0, incidencias: [] };
+        for (const campo of ['cantidad_recibida','cantidad_conforme','cantidad_danada','cantidad_incorrecta']) detalle[campo] += fragmento[campo];
+        porDetalle.set(destino.id_orden_detalle, detalle);
+        if (tieneCajas) cajasAsignadas[ci].contenidos.push({ ...contenido, clave: destino.id_orden_detalle,
+          id_orden_detalle: destino.id_orden_detalle, ...fragmento });
+      }
+      if (falta || porTipo.cantidad_danada || porTipo.cantidad_incorrecta || porTipo.cantidad_conforme) {
+        throw fail(`La recepción del modelo ${solicitudModelo.modelo} supera el pendiente de sus pedidos originales.`, 409);
+      }
+    }
+  }
+  for (const [idModelo, solicitudModelo] of porModelo) {
+    const detalles = [...porDetalle.values()].filter(line => line.id_modelo === idModelo)
+      .sort((a,b) => lineasOrigen.findIndex(x=>x.id_orden_detalle===a.id_orden_detalle)-lineasOrigen.findIndex(x=>x.id_orden_detalle===b.id_orden_detalle));
+    const categorias = [ ['Daño','cantidad_danada'], ['Modelo incorrecto','cantidad_incorrecta'] ];
+    for (const [tipo, campo] of categorias) {
+      const capacidades = detalles.map(line => ({ line, restante: line[campo] }));
+      for (const issue of (solicitudModelo.incidencias || []).filter(item => item.tipo === tipo)) {
+        let falta = issue.cantidad_afectada;
+        for (const destino of capacidades) {
+          if (!falta) break;
+          const cantidad = Math.min(falta, destino.restante);
+          if (!cantidad) continue;
+          destino.restante -= cantidad; falta -= cantidad;
+          destino.line.incidencias.push({ ...issue, cantidad_afectada: cantidad });
+        }
+        if (falta) throw fail('Las incidencias no coinciden con las unidades dañadas o incorrectas recibidas.', 409);
+      }
+      if (capacidades.some(destino => destino.restante)) throw fail('Registra todos los motivos de las unidades con problemas.', 409);
+    }
+  }
+  const preparados = [...porDetalle.values()].sort((a,b)=>a.id_orden_detalle-b.id_orden_detalle);
+  return { lineas: preparados, cajas: cajasAsignadas };
+}
+
+async function buscarRecepcionConsolidadaRepetida(conn, idSolicitud, tipo, clave, esperado, observacion) {
+  const [[receipt]] = await conn.query(`SELECT id_recepcion,codigo_lote,observaciones FROM recepciones
+    WHERE id_solicitud=? AND tipo_lote=? AND clave_operacion=? FOR UPDATE`, [idSolicitud,tipo,clave]);
+  if (!receipt) return null;
+  if ((receipt.observaciones || null) !== (observacion || null)) throw fail('La clave de operación ya se utilizó con otros datos.',409);
+  const [details] = await conn.query(`SELECT id_recepcion_detalle,id_orden_detalle,cantidad_recibida,cantidad_conforme,cantidad_danada,cantidad_incorrecta
+    FROM recepcion_detalles WHERE id_recepcion=? ORDER BY id_orden_detalle`, [receipt.id_recepcion]);
+  const wanted = esperado.map(line => ({ id_orden_detalle:Number(line.id_orden_detalle), cantidad_recibida:Number(line.cantidad_recibida),
+    cantidad_conforme:Number(line.cantidad_conforme), cantidad_danada:Number(line.cantidad_danada), cantidad_incorrecta:Number(line.cantidad_incorrecta) }))
+    .sort((a,b)=>a.id_orden_detalle-b.id_orden_detalle);
+  const saved = details.map(line => ({ id_orden_detalle:Number(line.id_orden_detalle), cantidad_recibida:Number(line.cantidad_recibida),
+    cantidad_conforme:Number(line.cantidad_conforme), cantidad_danada:Number(line.cantidad_danada), cantidad_incorrecta:Number(line.cantidad_incorrecta) }));
+  if (JSON.stringify(saved)!==JSON.stringify(wanted)) throw fail('La clave de operación ya se utilizó con otros datos.',409);
+  for (const detail of details) {
+    const [issues] = await conn.query('SELECT tipo,cantidad_afectada,descripcion FROM incidencias WHERE id_recepcion_detalle=? ORDER BY id_incidencia', [detail.id_recepcion_detalle]);
+    const expectedIssues = esperado.find(line=>Number(line.id_orden_detalle)===Number(detail.id_orden_detalle))?.incidencias || [];
+    if (JSON.stringify(issues.map(issue=>({tipo:issue.tipo,cantidad_afectada:Number(issue.cantidad_afectada),descripcion:issue.descripcion||null})))
+      !== JSON.stringify(expectedIssues.map(issue=>({tipo:issue.tipo,cantidad_afectada:Number(issue.cantidad_afectada),descripcion:issue.descripcion||null})))) {
+      throw fail('La clave de operación ya se utilizó con otros datos.',409);
+    }
+  }
+  return Number(receipt.id_recepcion);
+}
+
+async function insertarRecepcionConsolidada(conn, idSolicitud, tipo, clave, item, responsable, estado) {
+  const codigo = await siguienteCodigoLote(conn,tipo);
+  const [header] = await conn.execute(`INSERT INTO recepciones
+    (id_orden,id_solicitud,tipo_lote,clave_operacion,codigo_lote,fecha_recepcion,responsable,estado,observaciones)
+    VALUES (NULL,?,?,?,?,CONVERT_TZ(UTC_TIMESTAMP(),'+00:00','-05:00'),?,?,?)`,
+  [idSolicitud,tipo,clave,codigo,responsable,estado,item.observacion]);
+  const details = new Map();
+  for (const line of item.lineas) {
+    const [detail] = await conn.execute(`INSERT INTO recepcion_detalles
+      (id_recepcion,id_orden_detalle,cantidad_recibida,cantidad_conforme,cantidad_danada,cantidad_incorrecta,observaciones)
+      VALUES (?,?,?,?,?,?,NULL)`, [header.insertId,line.id_orden_detalle,line.cantidad_recibida,line.cantidad_conforme,
+      line.cantidad_danada || 0,line.cantidad_incorrecta || 0]);
+    details.set(Number(line.id_orden_detalle),Number(detail.insertId));
+    for (const application of line.aplicaciones || []) await conn.execute(
+      'INSERT INTO incidencia_reposiciones (id_incidencia,id_recepcion_detalle,cantidad_repuesta) VALUES (?,?,?)',
+      [application.id_incidencia,detail.insertId,application.cantidad]);
+    for (const issue of line.incidencias || []) await conn.execute(`INSERT INTO incidencias
+      (id_recepcion_detalle,tipo,cantidad_afectada,descripcion,estado) VALUES (?,?,?,?,'Pendiente')`,
+    [detail.insertId,issue.tipo,issue.cantidad_afectada,issue.descripcion]);
+  }
+  item.id_orden = null; item.detallesGuardados = details;
+  return Number(header.insertId);
 }
 
 async function registrarEntradasKardex(conn, preparados) {
@@ -537,6 +749,42 @@ export const recepcionesService = {
       await conn.commit(); return {id_recepcion:Number(idRecepcion),estado:'Cancelada'};
     } catch(error){await conn.rollback();throw error;} finally{conn.release();}
   },
+  async confirmarBorradorSolicitud(idSolicitud,idRecepcion) {
+    if(!idValido(idSolicitud)||!idValido(idRecepcion))throw fail('Recepción inválida.');
+    const conn=await pool.getConnection();
+    try{
+      await conn.beginTransaction();
+      const [[receipt]]=await conn.query(`SELECT id_recepcion,estado FROM recepciones
+        WHERE id_recepcion=? AND id_solicitud=? FOR UPDATE`,[Number(idRecepcion),Number(idSolicitud)]);
+      if(!receipt)throw fail('Recepción consolidada no encontrada.',404);
+      if(receipt.estado!=='Borrador')throw fail('La recepción ya no está en borrador.',409);
+      const [details]=await conn.query(`SELECT rd.id_recepcion_detalle,rd.id_orden_detalle,rd.cantidad_recibida,rd.cantidad_conforme,
+          rd.cantidad_danada,rd.cantidad_incorrecta,o.id_orden,o.estado
+        FROM recepcion_detalles rd JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+        JOIN ordenes_compra o ON o.id_orden=od.id_orden WHERE rd.id_recepcion=? ORDER BY o.fecha_emision,o.id_orden,od.id_orden_detalle FOR UPDATE`,[Number(idRecepcion)]);
+      if(!details.length||details.some(row=>!['Aprobada','Parcialmente recibida'].includes(row.estado)))throw fail('La compra incluye un pedido que no está habilitado para recibir.',409);
+      if(details.some(row=>Number(row.cantidad_conforme)+Number(row.cantidad_danada)+Number(row.cantidad_incorrecta)!==Number(row.cantidad_recibida)))throw fail('No se puede confirmar: completa la inspección de todas las unidades.',409);
+      await validarCantidadPendiente(conn,details.map(row=>({id_orden_detalle:Number(row.id_orden_detalle),cantidad_recibida:Number(row.cantidad_recibida)})));
+      await conn.query("UPDATE recepciones SET estado='Confirmada' WHERE id_recepcion=? AND estado='Borrador'",[Number(idRecepcion)]);
+      for(const row of details)if(Number(row.cantidad_conforme)>0)await conn.query("INSERT INTO movimientos_inventario (tipo,cantidad,id_recepcion_detalle,descripcion) VALUES ('Entrada',?,?,?)",
+        [Number(row.cantidad_conforme),Number(row.id_recepcion_detalle),'Entrada por recepción consolidada confirmada']);
+      for(const id of new Set(details.map(row=>Number(row.id_orden))))await actualizarEstadoOrdenTrasRecepcion(conn,id);
+      await registrarAuditoria(conn,{id_entidad:Number(idRecepcion),descripcion:`Recepción consolidada ${idRecepcion} confirmada; entradas únicas registradas en Kardex.`,
+        antes:{estado:receipt.estado},despues:{estado:'Confirmada',lineas:lineasAuditoria(details),entradas_kardex:details.reduce((sum,row)=>sum+Number(row.cantidad_conforme),0)}});
+      await conn.commit();return this.obtenerRecepcion(Number(idSolicitud),Number(idRecepcion));
+    }catch(error){await conn.rollback();throw errorDeConcurrencia(error)||error;}finally{conn.release();}
+  },
+  async cancelarBorradorSolicitud(idSolicitud,idRecepcion) {
+    const conn=await pool.getConnection();
+    try{await conn.beginTransaction();
+      const [[row]]=await conn.query('SELECT estado FROM recepciones WHERE id_recepcion=? AND id_solicitud=? FOR UPDATE',[Number(idRecepcion),Number(idSolicitud)]);
+      if(!row)throw fail('Recepción consolidada no encontrada.',404);
+      if(row.estado!=='Borrador')throw fail('Solo se pueden cancelar recepciones en borrador.',409);
+      await conn.query("UPDATE recepciones SET estado='Cancelada' WHERE id_recepcion=?",[Number(idRecepcion)]);
+      await registrarAuditoria(conn,{id_entidad:Number(idRecepcion),descripcion:`Borrador de recepción consolidada ${idRecepcion} cancelado.`,antes:{estado:row.estado},despues:{estado:'Cancelada'}});
+      await conn.commit();return {id_recepcion:Number(idRecepcion),estado:'Cancelada'};
+    }catch(error){await conn.rollback();throw error;}finally{conn.release();}
+  },
   listarOrdenes: idSolicitud => listarOrdenes(idSolicitud),
 
   async obtener(idSolicitud) {
@@ -583,6 +831,46 @@ export const recepcionesService = {
         if (Number(contexto.id_solicitud) !== Number(idSolicitud)) throw fail('El pedido no pertenece a esta solicitud.', 409);
       }
       if (tipo === 'recepcion') {
+        // La pantalla de solicitud masiva envía una sola línea por modelo; se reparte en
+        // orden FIFO entre las líneas originales y se guarda una sola cabecera REC.
+        if (idOrden == null && Array.isArray(body.lineas) && body.lineas.every(line => line?.id_modelo != null)) {
+          const lineasModelo = normalizarLineasRecepcion(body.lineas.map(line => ({ ...line, id_orden_detalle: line.id_modelo })));
+          if (!lineasModelo.length) throw fail('Indica al menos una pieza que llegó hoy.');
+          const cajasModelo = prepararCajasRecepcion(body.cajas,
+            lineasModelo.map(line => ({ ...line, id_modelo: line.id_orden_detalle })), 'id_modelo');
+          const idsModelos = [...new Set(lineasModelo.map(line => line.id_orden_detalle))];
+          const lineasOrigen = await cargarLineasParaAsignacion(conn, Number(idSolicitud), idsModelos);
+          const asignacion = asignarRecepcionPorModelo(lineasModelo, cajasModelo, lineasOrigen);
+          const lineasOrden = await validarLineas(conn, Number(idSolicitud), asignacion.lineas);
+          const lineasAsignadas = asignacion.lineas.map(line => ({ ...line,
+            id_orden: Number(lineasOrden.get(Number(line.id_orden_detalle)).id_orden) }));
+          const item = { id_orden: null, lineas: lineasAsignadas, observacion, responsable };
+          asignarCajasRecepcion(asignacion.cajas, [item]);
+          const repetida = await buscarRecepcionConsolidadaRepetida(conn, Number(idSolicitud), 'REC', clave, lineasAsignadas, observacion);
+          if (repetida) {
+            await verificarCajasRepetidas(conn, [repetida], asignacion.cajas, 'recepcion');
+            await conn.commit();
+            return { repetida: true, recepciones: [await this.obtenerRecepcion(idSolicitud, repetida)] };
+          }
+          await validarCantidadPendiente(conn, lineasAsignadas);
+          const confirmarAhora = body.confirmar === true;
+          const idRecepcion = await insertarRecepcionConsolidada(conn, Number(idSolicitud), 'REC', clave, item,
+            responsable, confirmarAhora ? 'Confirmada' : 'Borrador');
+          await insertarCajasRecepcion(conn, [item], [idRecepcion]);
+          if (confirmarAhora) {
+            await registrarEntradasKardex(conn, [item]);
+            for (const id of new Set(lineasAsignadas.map(line => line.id_orden))) await actualizarEstadoOrdenTrasRecepcion(conn, id);
+          }
+          await registrarAuditoria(conn, { accion: confirmarAhora ? 'confirmar_recepcion' : 'registrar_recepcion',
+            entidad: 'recepcion', id_entidad: idRecepcion,
+            descripcion: confirmarAhora ? `Recepción consolidada ${idRecepcion} confirmada; una entrada por detalle conforme.`
+              : `Borrador de recepción consolidada ${idRecepcion} guardado.`,
+            despues: { id_solicitud: Number(idSolicitud), tipo: 'REC', estado: confirmarAhora ? 'Confirmada' : 'Borrador',
+              lineas: lineasAuditoria(lineasAsignadas), cajas: asignacion.cajas.length } });
+          await conn.commit();
+          return { repetida: false, recepciones: [await this.obtenerRecepcion(idSolicitud, idRecepcion)],
+            confirmacion: confirmarAhora ? 'Recepción consolidada confirmada.' : 'Borrador consolidado guardado.' };
+        }
         if (!Array.isArray(body.lineas) || !body.lineas.length || body.lineas.length > 500) throw fail('Agrega al menos una línea recibida.');
         const recibidas = normalizarLineasRecepcion(body.lineas);
         if (!recibidas.length) throw fail('Indica al menos una pieza que llegó hoy.');
@@ -653,12 +941,13 @@ export const recepcionesService = {
           rd.id_orden_detalle,od.id_orden,od.id_modelo,
           COALESCE(rep.cantidad_repuesta,0) AS cantidad_repuesta
         FROM incidencias i JOIN recepcion_detalles rd ON rd.id_recepcion_detalle=i.id_recepcion_detalle
-        JOIN recepciones r ON r.id_recepcion=rd.id_recepcion JOIN solicitud_ordenes so ON so.id_orden=r.id_orden
+        JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
         JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+        JOIN solicitud_ordenes so ON so.id_orden=od.id_orden
         LEFT JOIN (SELECT id_incidencia,SUM(cantidad_repuesta) AS cantidad_repuesta
           FROM incidencia_reposiciones GROUP BY id_incidencia) rep ON rep.id_incidencia=i.id_incidencia
-        WHERE so.id_solicitud=? ${idOrden == null ? '' : 'AND od.id_orden=?'} AND i.estado IN ('Pendiente','En seguimiento')
-        ORDER BY i.fecha_registro,i.id_incidencia FOR UPDATE`, idOrden == null ? [idSolicitud] : [idSolicitud, idOrden]);
+        WHERE so.id_solicitud=? AND (r.id_solicitud=? OR r.id_orden=od.id_orden) ${idOrden == null ? '' : 'AND od.id_orden=?'} AND i.estado IN ('Pendiente','En seguimiento')
+        ORDER BY i.fecha_registro,i.id_incidencia FOR UPDATE`, idOrden == null ? [idSolicitud,idSolicitud] : [idSolicitud,idSolicitud,idOrden]);
       const abiertas = casos.map(row => ({ ...row, id_incidencia: Number(row.id_incidencia), id_orden: Number(row.id_orden),
         id_orden_detalle: Number(row.id_orden_detalle), id_modelo: Number(row.id_modelo),
         por_reponer: Math.max(0, Number(row.cantidad_afectada) - Number(row.cantidad_repuesta)) }));
@@ -676,10 +965,11 @@ export const recepcionesService = {
           if (!restantes) break;
           const cantidad = Math.min(restantes, caso.por_reponer);
           restantes -= cantidad;
-          let item = preparadosMap.get(caso.id_orden);
+          const claveItem = idOrden == null ? Number(idSolicitud) : caso.id_orden;
+          let item = preparadosMap.get(claveItem);
           if (!item) {
-            item = { id_orden: caso.id_orden, observacion: observacionReposicion, responsable, lineasMap: new Map() };
-            preparadosMap.set(caso.id_orden, item);
+            item = { id_orden: idOrden == null ? null : caso.id_orden, observacion: observacionReposicion, responsable, lineasMap: new Map() };
+            preparadosMap.set(claveItem, item);
           }
           let line = item.lineasMap.get(caso.id_orden_detalle);
           if (!line) {
@@ -693,12 +983,38 @@ export const recepcionesService = {
           aplicacionesPorIncidencia.set(caso.id_incidencia, (aplicacionesPorIncidencia.get(caso.id_incidencia) || 0) + cantidad);
         }
       }
-      const preparados = [...preparadosMap.values()].sort((a, b) => a.id_orden - b.id_orden).map(item => ({
+      const preparados = [...preparadosMap.values()].sort((a, b) => Number(a.id_orden || 0) - Number(b.id_orden || 0)).map(item => ({
         ...item, lineas: [...item.lineasMap.values()].sort((a, b) => a.id_orden_detalle - b.id_orden_detalle),
       }));
-      asignarCajasReposicion(cajasReposicion, preparados, new Map(abiertas.map(caso => [caso.id_orden_detalle, caso.id_modelo])));
+      if (idOrden == null) {
+        const item = preparados[0];
+        const porModelo = new Map();
+        for (const caso of abiertas) {
+          const line = item.lineas.find(row=>row.id_orden_detalle===caso.id_orden_detalle);
+          const cantidad = line?.aplicaciones.filter(app=>app.id_incidencia===caso.id_incidencia).reduce((sum,app)=>sum+app.cantidad,0)||0;
+          if (cantidad) {
+            if(!porModelo.has(caso.id_modelo))porModelo.set(caso.id_modelo,[]);
+            const destinos=porModelo.get(caso.id_modelo);
+            const existente=destinos.find(row=>row.id_orden_detalle===caso.id_orden_detalle);
+            if(existente)existente.restante+=cantidad;
+            else destinos.push({ id_orden_detalle:caso.id_orden_detalle,restante:cantidad });
+          }
+        }
+        item.cajas = (cajasReposicion || []).map(caja=>({ numero_caja:caja.numero,observaciones:caja.observaciones,contenidos:[] }));
+        for (let index=0;index<(cajasReposicion||[]).length;index++) for (const contenido of cajasReposicion[index].contenidos) {
+          let falta=contenido.cantidad_recibida;
+          for(const destino of porModelo.get(Number(contenido.clave))||[]){
+            if(!falta)break; const cantidad=Math.min(falta,destino.restante); if(!cantidad)continue;
+            destino.restante-=cantidad; falta-=cantidad;
+            item.cajas[index].contenidos.push({ ...contenido,id_orden_detalle:destino.id_orden_detalle,
+              cantidad_recibida:cantidad,cantidad_conforme:cantidad,cantidad_danada:0,cantidad_incorrecta:0 });
+          }
+          if(falta)throw fail('El contenido de las cajas no coincide con las incidencias pendientes de reposición.',409);
+        }
+        if([...porModelo.values()].some(rows=>rows.some(row=>row.restante)))throw fail('Faltan unidades de reposición por asignar a las cajas.',409);
+      } else asignarCajasReposicion(cajasReposicion, preparados, new Map(abiertas.map(caso => [caso.id_orden_detalle, caso.id_modelo])));
       const expected = preparados.flatMap(item => item.lineas.map(line => ({ ...line, observacion: item.observacion, id_orden: item.id_orden })));
-      const repetida = await buscarRepetida(conn, 'REP', clave, expected, 'reposicion');
+      const repetida = idOrden == null ? null : await buscarRepetida(conn, 'REP', clave, expected, 'reposicion');
       if (repetida) {
         await verificarCajasRepetidas(conn, repetida, cajasReposicion, 'reposicion');
         await conn.commit();
@@ -706,7 +1022,9 @@ export const recepcionesService = {
           ? this.obtenerRecepcion(idSolicitud, id) : this.obtenerRecepcionOrden(idOrden, id))) };
       }
       for (const item of preparados) item.responsable = responsable;
-      const ids = await insertarLotes(conn, Number(idSolicitud), 'REP', clave, preparados, 'Confirmada');
+      const ids = idOrden == null
+        ? [await insertarRecepcionConsolidada(conn, Number(idSolicitud), 'REP', clave, preparados[0], responsable, 'Confirmada')]
+        : await insertarLotes(conn, Number(idSolicitud), 'REP', clave, preparados, 'Confirmada');
       await insertarCajasRecepcion(conn, preparados, ids);
       await registrarEntradasKardex(conn, preparados);
       for (const [idIncidencia, aplicada] of aplicacionesPorIncidencia) {
@@ -719,7 +1037,7 @@ export const recepcionesService = {
       await registrarAuditoria(conn, { entidad: 'recepcion', id_entidad: ids.join(','),
         descripcion: `Reposición registrada y confirmada: ${ids.length} lote(s); entradas registradas en Kardex.`,
         despues: { tipo: 'REP', estado: 'Confirmada', observacion: observacionReposicion,
-          lotes: preparados.map((item, i) => ({ id_recepcion: ids[i], id_orden: item.id_orden, lineas: lineasAuditoria(item.lineas) })),
+          lotes: preparados.map((item, i) => ({ id_recepcion: ids[i], id_orden: item.id_orden, id_solicitud: idOrden == null ? Number(idSolicitud) : null, lineas: lineasAuditoria(item.lineas) })),
           incidencias: [...aplicacionesPorIncidencia].map(([id_incidencia, cantidad]) => ({ id_incidencia, cantidad_repuesta: cantidad })),
           cajas: Array.isArray(cajasReposicion) ? cajasReposicion.length : 0 } });
       await conn.commit();
@@ -730,7 +1048,7 @@ export const recepcionesService = {
         incidencias_atendidas: casosActualizados, confirmacion: 'Reposición guardada y distribuida por antigüedad.' };
     } catch (error) {
       await conn.rollback();
-      if (error.code === 'ER_DUP_ENTRY' && /uq_recepcion_(lote|operacion)/.test(error.message)) throw fail('Esta recepción ya se registró. Actualiza la vista para ver el lote guardado.', 409);
+      if (error.code === 'ER_DUP_ENTRY' && /uq_recepcion_(lote|operacion|solicitud_operacion)/.test(error.message)) throw fail('Esta recepción ya se registró. Actualiza la vista para ver el lote guardado.', 409);
       throw errorDeConcurrencia(error) || error;
     } finally { conn.release(); }
   },

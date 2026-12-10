@@ -63,9 +63,12 @@ async function construirSolicitud(conn, idSolicitud, bloquear = false) {
   }
   const total=productos.reduce((s,p)=>s+p.cantidad,0);
   if(ids.length && (!Number.isSafeInteger(total)||total<=0))throw fail('El total de la solicitud no es válido.',409);
-  return {...cabecera,version_documento:4,ordenes,productos:productos.map(withModelImageUrl),
+  const { archivo_clave: archivoClave, archivo_nombre: archivoNombre, archivo_mime: archivoMime, ...cabeceraPublica } = cabecera;
+  return {...cabeceraPublica,version_documento:4,ordenes,productos:productos.map(withModelImageUrl),
     distribuciones:distribuciones.map(withModelImageUrl),total,modelos:productos.length,
-    cantidad_ordenes:ordenes.length,colegios:new Set(distribuciones.map(d=>d.id_contrato)).size};
+    cantidad_ordenes:ordenes.length,colegios:new Set(distribuciones.map(d=>d.id_contrato)).size,
+    archivo_cotizacion_nombre:archivoNombre??null,archivo_cotizacion_mime:archivoMime??null,
+    archivo_cotizacion_url:archivoClave?`/api/compras-masivas/solicitudes/${idSolicitud}/documento-cotizacion`:null};
 }
 
 export const solicitudCotizacionService = {
@@ -435,8 +438,9 @@ function resumen(row) {
     fecha_envio:row.fecha_envio??null,fecha_respuesta:row.fecha_respuesta??null,
     cantidad_primer_lote:row.cantidad_primer_lote??null,condiciones_entregas_siguientes:row.condiciones_entregas_siguientes??null,
     adelanto_acordado:row.adelanto_acordado??null,observaciones_compra:row.observaciones_compra??null,
-    archivo_cotizacion_nombre:row.archivo_nombre??null,archivo_cotizacion_mime:row.archivo_mime??null,
-    archivo_cotizacion_url:row.archivo_clave?`/api/compras-masivas/solicitudes/${row.id_solicitud}/documento-cotizacion`:null,
+    archivo_cotizacion_nombre:row.archivo_cotizacion_nombre??row.archivo_nombre??null,
+    archivo_cotizacion_mime:row.archivo_cotizacion_mime??row.archivo_mime??null,
+    archivo_cotizacion_url:row.archivo_cotizacion_url??(row.archivo_clave?`/api/compras-masivas/solicitudes/${row.id_solicitud}/documento-cotizacion`:null),
     modelos:row.modelos??row.productos?.length??0,cantidad_ordenes:row.cantidad_ordenes??row.ordenes?.length??0,
     colegios:row.colegios??new Set((row.distribuciones??[]).map(d=>d.id_contrato)).size};
 }

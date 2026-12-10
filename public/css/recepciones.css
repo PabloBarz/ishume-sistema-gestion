@@ -48,7 +48,7 @@
 .recepciones-proveedor-identidad { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; }
 .recepciones-proveedor-identidad h2 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .recepciones-proveedor-icono { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: var(--radius-sm); background: var(--primary-light); color: var(--primary); font-size: 15px; }
-.recepciones-proveedor-card > header > span { flex-shrink: 0; color: var(--text-muted); font-size: 13px; }
+.recepciones-proveedor-card > header > .recepciones-proveedor-conteo { flex-shrink: 0; color: var(--text-muted); font-size: 13px; text-align: right; }
 
 .recepciones-pedido-card { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(300px, 1.6fr) 240px; align-items: center; gap: 16px 28px; min-width: 0; padding: 18px; }
 .recepciones-pedido-card + .recepciones-pedido-card { border-top: 1px solid var(--border); }
@@ -58,6 +58,19 @@
 .recepciones-colegios { display: flex; flex-wrap: wrap; gap: 6px; }
 .recepciones-colegios > span { padding: 3px 8px; border-radius: var(--radius-xs); background: var(--surface-2); color: var(--text-muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .recepciones-fecha { color: var(--text-muted); font-size: 12px; }
+.recepciones-pedidos-incluidos { min-width: 0; margin-top: 2px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.recepciones-pedidos-incluidos > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.recepciones-pedidos-incluidos > summary::-webkit-details-marker { display: none; }
+.recepciones-pedidos-incluidos > summary::before { content: '›'; color: var(--text-muted); font-size: 18px; line-height: 1; transition: transform .15s ease; }
+.recepciones-pedidos-incluidos[open] > summary::before { transform: rotate(90deg); }
+.recepciones-pedidos-incluidos > summary > span:first-of-type { margin-right: auto; }
+.recepciones-pedidos-incluidos-cantidad { display: inline-grid; min-width: 22px; height: 22px; place-items: center; padding: 0 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.recepciones-pedidos-incluidos-lista { padding: 0 10px 4px; }
+.recepciones-pedido-incluido { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); }
+.recepciones-pedido-incluido > i { padding-top: 2px; color: var(--text-muted); font-size: 14px; }
+.recepciones-pedido-incluido > div { display: grid; gap: 2px; min-width: 0; }
+.recepciones-pedido-incluido strong { color: var(--text); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.recepciones-pedido-incluido span { color: var(--text-muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 
 .recepciones-pedido-centro { display: grid; gap: 12px; min-width: 0; }
 .recepciones-pedido-metricas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

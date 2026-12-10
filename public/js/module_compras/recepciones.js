@@ -60,17 +60,21 @@ export async function init() {
   const params = new URLSearchParams(queryString);
   const solicitudFiltro = params.get('solicitud');
   const ordenId = params.get('orden');
+  const solicitudId = solicitudFiltro && !ordenId ? solicitudFiltro : null;
+  const recepcionConsolidada = Boolean(solicitudId);
   const submodule = ['recepciones/registrar', 'recepciones/entradas', 'recepciones/incidencias'].includes(routePath) ? routePath : 'recepciones';
   const routeForTab = name => `recepciones/${name === 'historial' ? 'entradas' : name === 'incidencias' ? 'incidencias' : 'registrar'}`;
   const detailHash = (page, order = ordenId) => `#/${page}${order ? `?orden=${encodeURIComponent(order)}&solicitud=${encodeURIComponent(solicitudFiltro || '')}` : solicitudFiltro ? `?solicitud=${encodeURIComponent(solicitudFiltro)}` : ''}`;
   let data;
+  let lineasFormulario = [];
   let pendingKey = null;
   let activeListTab = submodule === 'recepciones/entradas' ? 'historial' : submodule === 'recepciones/incidencias' ? 'incidencias' : 'por-recibir';
   const incidentDrafts = new Map();
   // Cajas físicas: obligatorias en la interfaz para registrar recepciones y reposiciones.
   // Las cantidades por modelo se calculan desde las cajas (ver sincronizarDesdeCajas).
   let editorRecepcion = null, editorReposicion = null;
-  editorRecepcion = createCajasEditor(get('[data-cajas-recepcion]'), { modo: 'recepcion', duplicable: false, onChange: () => sincronizarDesdeCajas() });
+  editorRecepcion = createCajasEditor(get('[data-cajas-recepcion]'), { modo: 'recepcion',
+    claveRecepcion: recepcionConsolidada ? 'id_modelo' : 'id_orden_detalle', duplicable: false, onChange: () => sincronizarDesdeCajas() });
   editorReposicion = createCajasEditor(get('[data-cajas-reposicion]'), { modo: 'reposicion', onChange: () => sincronizarReposicionDesdeCajas() });
   let reviewReady = false;
   let reposicionAbierta = false;
@@ -142,7 +146,13 @@ export async function init() {
     get('[data-listado-vacio]').hidden=rows.length>0;
     get('[data-listado-vacio]').textContent=pestana.length&&conFiltros?'No hay pedidos que coincidan con los filtros seleccionados.':'No hay pedidos para mostrar.';
     const groups=new Map(); for(const o of rows){if(!groups.has(o.proveedor))groups.set(o.proveedor,[]);groups.get(o.proveedor).push(o);}
-    get('[data-lista-ordenes]').innerHTML=[...groups].map(([supplier,orders])=>`<section class="recepciones-proveedor-card"><header><div class="recepciones-proveedor-identidad"><span class="recepciones-proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><h2>${esc(supplier)}</h2></div><span>${orders.length} ${orders.length===1?'pedido':'pedidos'}</span></header><div class="recepciones-pedidos-lista">${orders.map(o=>{
+    get('[data-lista-ordenes]').innerHTML=[...groups].map(([supplier,orders])=>{
+      const consolidadas=orders.filter(order=>Number(order.cantidad_pedidos)>1).length;
+      const originales=orders.reduce((sum,order)=>sum+(Number(order.cantidad_pedidos)>1?Number(order.cantidad_pedidos):1),0);
+      const etiquetaOrdenes=consolidadas
+        ? `${formatNumber(consolidadas)} ${consolidadas===1?'orden consolidada':'órdenes consolidadas'}${consolidadas<orders.length?` + ${formatNumber(orders.length-consolidadas)} ${orders.length-consolidadas===1?'orden individual':'órdenes individuales'}`:''}`
+        : `${formatNumber(orders.length)} ${orders.length===1?'orden':'órdenes'}`;
+      return `<section class="recepciones-proveedor-card"><header><div class="recepciones-proveedor-identidad"><span class="recepciones-proveedor-icono" aria-hidden="true"><i class="bi bi-shop"></i></span><h2>${esc(supplier)}</h2></div><span class="recepciones-proveedor-conteo">${etiquetaOrdenes} · ${formatNumber(originales)} ${originales===1?'pedido original':'pedidos originales'}</span></header><div class="recepciones-pedidos-lista">${orders.map(o=>{
       const enabled=receiptEligible(o.estado_orden);
       const pendienteEntrega=Number(o.cantidad_pendiente_entrega||0);
       const porReponer=Number(o.cantidad_por_reponer||0);
@@ -162,13 +172,21 @@ export async function init() {
       } else if(porReponer>0) actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="incidencias">Registrar reposición <span aria-hidden="true">→</span></button>`;
       else actions=`<button class="btn-primary-action" type="button" ${actionAttrs} data-destino="entradas">Ver entradas <span aria-hidden="true">→</span></button>`;
       const alertaReponer=porReponer>0?`<span class="badge badge-warning recepciones-alerta-reposicion"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>${formatNumber(porReponer)} ${porReponer===1?'unidad':'unidades'} por reponer</span>`:'';
+      if(Number(o.cantidad_pedidos)>1){
+        const requestAttrs=`data-abrir-solicitud="${o.id_solicitud}" data-destino="${activeListTab==='historial'?'entradas':activeListTab==='incidencias'?'incidencias':'registrar'}"`;
+        let requestAction=activeListTab==='por-recibir'&&enabled&&puedeEscribir()&&pendienteEntrega>0
+          ?`Registrar llegada <span aria-hidden="true">→</span>`:activeListTab==='incidencias'?'Ver incidencias <span aria-hidden="true">→</span>':'Ver entradas <span aria-hidden="true">→</span>';
+        const included=(o.pedidos_incluidos||[]).map(item=>`<div class="recepciones-pedido-incluido"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><div><strong>${esc(item.codigo)}</strong><span>${esc(item.colegios||'Colegio sin identificar')}</span></div></div>`).join('');
+        return `<article class="recepciones-pedido-card recepciones-pedido-consolidado"><div class="recepciones-pedido-identidad"><div class="recepciones-pedido-codigo"><strong>${esc(o.codigo_solicitud||o.codigo_orden)}</strong><span class="badge ${claseEstado(status)}">${esc(status)}</span></div><div class="recepciones-colegios"><span>${formatNumber(o.cantidad_pedidos)} pedidos originales</span></div><span class="recepciones-fecha">Compra consolidada · ${esc(fechaCorta(o.fecha_emision))}</span><details class="recepciones-pedidos-incluidos"><summary><span>Pedidos incluidos</span><span class="recepciones-pedidos-incluidos-cantidad">${formatNumber((o.pedidos_incluidos||[]).length)}</span></summary><div class="recepciones-pedidos-incluidos-lista">${included}</div></details></div><div class="recepciones-pedido-centro"><div class="recepciones-pedido-metricas"><div><span>Modelos</span><strong>${formatNumber(o.cantidad_modelos)}</strong></div><div><span>Solicitadas</span><strong>${formatNumber(o.cantidad_pedida)}</strong></div><div><span>Recibidas</span><strong>${formatNumber(o.cantidad_recibida)}</strong></div><div><span>Pendientes</span><strong>${formatNumber(o.cantidad_pendiente_entrega)}</strong></div></div></div><div class="recepciones-pedido-final"><span class="badge ${claseEstado(status)}">${esc(status)}</span>${alertaReponer}<div class="recepciones-pedido-acciones"><button class="btn-primary-action" type="button" ${requestAttrs}>${requestAction}</button></div></div></article>`;
+      }
       return `<article class="recepciones-pedido-card"><div class="recepciones-pedido-identidad"><div class="recepciones-pedido-codigo"><strong>${esc(o.codigo_orden)}</strong><span class="badge ${claseEstado(o.estado_orden)}">${esc(o.estado_orden)}</span></div><div class="recepciones-colegios">${schools.length?schools.map(school=>`<span>${esc(school)}</span>`).join(''):'<span>Colegio sin identificar</span>'}</div><span class="recepciones-fecha">Orden · ${esc(fechaCorta(o.fecha_emision))}</span></div><div class="recepciones-pedido-centro"><div class="recepciones-pedido-metricas"><div><span>Modelos</span><strong>${formatNumber(o.cantidad_modelos)}</strong></div><div><span>Solicitadas</span><strong>${formatNumber(o.cantidad_pedida)}</strong></div><div><span>Por completar</span><strong>${formatNumber(o.cantidad_por_completar)}</strong></div></div><div class="recepciones-progreso-resumen"><div class="recepciones-batch-summary"><span>Conformes originales: ${formatNumber(o.cantidad_conforme)}</span><span>Con incidencias originales: ${formatNumber(o.cantidad_problemas)}</span><span>Repuestas: ${formatNumber(o.cantidad_repuesta)}</span><span>Incidencias pendientes: ${formatNumber(o.cantidad_por_reponer)}</span></div><div class="recepciones-progress-info"><span>${Number(o.cantidad_conforme_reposicion)>0?'Cumplimiento (incluye reposiciones)':'Cumplimiento'}</span><strong>${formatNumber(o.cantidad_cumplida)} de ${formatNumber(o.cantidad_pedida)}</strong></div><div class="recepciones-pedido-progreso" role="progressbar" aria-label="Cumplimiento de la orden" aria-valuemin="0" aria-valuemax="${Number(o.cantidad_pedida)}" aria-valuenow="${Number(o.cantidad_cumplida)}" aria-valuetext="${Number(o.cantidad_cumplida)} de ${Number(o.cantidad_pedida)} unidades cumplidas"><span style="width:${progreso}%"></span></div></div></div><div class="recepciones-pedido-final"><span class="badge ${claseEstado(status)}">${status}</span>${alertaReponer}<div class="recepciones-pedido-acciones">${actions}</div></div></article>`;
-    }).join('')}</div></section>`).join('');
+    }).join('')}</div></section>`;
+    }).join('');
     get('[data-listado]').hidden=false;get('[data-listado-contenido]').hidden=false;
   }  function renderResumen() {
     const pedidas = total(data.lineas, 'cantidad_pedida');
     const recibidasAntes = total(data.lineas, 'cantidad_recibida_acumulada');
-    get('[data-order-title]').textContent = data.ordenes[0]?.codigo || '';
+    get('[data-order-title]').textContent = recepcionConsolidada ? (data.codigo || data.codigo_solicitud || '') : (data.ordenes[0]?.codigo || '');
     get('[data-order-subtitle]').textContent = data.proveedor;
     get('[data-pedidas]').textContent = formatNumber(pedidas);
     get('[data-recibido-anterior]').textContent = formatNumber(recibidasAntes);
@@ -199,16 +217,31 @@ export async function init() {
     renderLineas(); renderHistorial(); renderIncidencias(); setTab(activeTab);
   }
   function renderLineas() {
+    if (recepcionConsolidada) {
+      const agrupadas = new Map();
+      for (const line of data.lineas) {
+        const id = Number(line.id_modelo);
+        let group = agrupadas.get(id);
+        if (!group) { group = { ...line, id_orden_detalle:id, cantidad_pedida:0,cantidad_recibida_acumulada:0,
+          cantidad_conforme_acumulada:0,cantidad_por_completar:0,cantidad_pendiente_entrega:0,cantidad_pendiente:0,
+          cantidad_repuesta_acumulada:0,cantidad_problemas_acumulada:0,puede_recibir:false }; agrupadas.set(id,group); }
+        for (const field of ['cantidad_pedida','cantidad_recibida_acumulada','cantidad_conforme_acumulada','cantidad_por_completar',
+          'cantidad_pendiente_entrega','cantidad_pendiente','cantidad_repuesta_acumulada','cantidad_problemas_acumulada']) group[field]+=Number(line[field]||0);
+        group.puede_recibir ||= Boolean(line.puede_recibir);
+      }
+      lineasFormulario=[...agrupadas.values()];
+    } else lineasFormulario=data.lineas;
     const groups=new Map();
-    for(const line of data.lineas){if(!groups.has(line.id_orden))groups.set(line.id_orden,{codigo:line.codigo_orden,lineas:[]});groups.get(line.id_orden).lineas.push(line);}
-    const enabled=data.lineas.some(line=>line.puede_recibir);
+    if (recepcionConsolidada) groups.set(Number(solicitudId),{codigo:data.codigo||data.codigo_solicitud,lineas:lineasFormulario});
+    else for(const line of lineasFormulario){if(!groups.has(line.id_orden))groups.set(line.id_orden,{codigo:line.codigo_orden,lineas:[]});groups.get(line.id_orden).lineas.push(line);}
+    const enabled=lineasFormulario.some(line=>line.puede_recibir);
     if(get('[data-agregar-caja-recepcion]'))get('[data-agregar-caja-recepcion]').disabled=!enabled;
     if(get('[data-llegada-parcial]'))get('[data-llegada-parcial]').disabled=!enabled;
-    get('[data-lineas-recepcion]').innerHTML=[...groups].map(([id,group])=>`<section class="recepciones-orden-card"><header class="recepciones-orden-card-header"><h3>Productos de esta recepción</h3><span>${formatNumber(total(group.lineas,'cantidad_por_completar'))} por completar</span></header><div class="recepciones-table-scroll"><table class="recepciones-tabla recepciones-table-new"><thead><tr><th>Modelo</th><th>Pendiente antes del lote</th><th>Llegaron</th><th>Con problemas</th><th>Conformes</th></tr></thead><tbody>${group.lineas.map(line=>{const puedeRecibir=Boolean(line.puede_recibir)&&Number(line.cantidad_pendiente_entrega)>0;const porReponer=data.incidencias.filter(issue=>Number(issue.id_modelo)===Number(line.id_modelo)).reduce((sum,issue)=>sum+Number(issue.por_reponer||0),0);const detallePendiente=[Number(line.cantidad_pendiente_entrega)>0?`<span class="recepciones-pendiente-llegada">${formatNumber(line.cantidad_pendiente_entrega)} por llegar</span>`:'',porReponer>0?`<span class="recepciones-pendiente-reposicion">${formatNumber(porReponer)} por reponer</span>`:''].filter(Boolean).join('')||'Sin pendientes';return `<tr data-linea="${line.id_orden_detalle}" data-receivable="${puedeRecibir}" data-pendiente="${line.cantidad_pendiente_entrega}" data-original-pendiente="${line.cantidad_pendiente_entrega}" data-pedida="${line.cantidad_pedida}" data-conforme-acumulado="${line.cantidad_conforme_acumulada}"><td data-label="Modelo"><strong>${esc(line.modelo)}</strong>${line.presentacion?`<small>${esc(line.presentacion)}</small>`:''}</td><td data-label="Pendiente antes del lote"><small class="recepciones-modelo-pendiente">${detallePendiente}</small></td><td data-label="Llegaron"><input class="recepciones-cantidad-calculada" type="number" min="0" max="${line.cantidad_pendiente_entrega}" step="1" value="0" data-recibidas aria-label="Unidades que llegaron (suma de las cajas)" readonly ${puedeRecibir?'':'disabled'}><button type="button" class="recepciones-issue-toggle" data-issue-toggle data-issue-line="${line.id_orden_detalle}" hidden>Agregar incidencia</button><small class="recepciones-issue-summary" data-issue-summary></small></td><td data-label="Con problemas"><input type="number" min="0" max="0" step="1" value="0" data-danadas aria-label="Unidades con problemas" readonly ${puedeRecibir?'':'disabled'}></td><td data-label="Conformes"><strong class="recepciones-bien" data-bien>0</strong></td></tr>`;}).join('')}</tbody></table></div></section>`).join('');
+    get('[data-lineas-recepcion]').innerHTML=[...groups].map(([id,group])=>`<section class="recepciones-orden-card"><header class="recepciones-orden-card-header"><h3>${recepcionConsolidada?'Modelos de esta compra':`Productos de ${esc(group.codigo)}`}</h3><span>${formatNumber(total(group.lineas,'cantidad_por_completar'))} por completar</span></header><div class="recepciones-table-scroll"><table class="recepciones-tabla recepciones-table-new"><thead><tr><th>Modelo</th><th>Pendiente antes del lote</th><th>Llegaron</th><th>Con problemas</th><th>Conformes</th></tr></thead><tbody>${group.lineas.map(line=>{const puedeRecibir=Boolean(line.puede_recibir)&&Number(line.cantidad_pendiente_entrega)>0;const porReponer=data.incidencias.filter(issue=>Number(issue.id_modelo)===Number(line.id_modelo)).reduce((sum,issue)=>sum+Number(issue.por_reponer||0),0);const detallePendiente=[Number(line.cantidad_pendiente_entrega)>0?`<span class="recepciones-pendiente-llegada">${formatNumber(line.cantidad_pendiente_entrega)} por llegar</span>`:'',porReponer>0?`<span class="recepciones-pendiente-reposicion">${formatNumber(porReponer)} por reponer</span>`:''].filter(Boolean).join('')||'Sin pendientes';return `<tr data-linea="${lineasFormulario.indexOf(line) >= 0 ? (recepcionConsolidada?line.id_modelo:line.id_orden_detalle) : line.id_orden_detalle}" data-receivable="${puedeRecibir}" data-pendiente="${line.cantidad_pendiente_entrega}" data-original-pendiente="${line.cantidad_pendiente_entrega}" data-pedida="${line.cantidad_pedida}" data-conforme-acumulado="${line.cantidad_conforme_acumulada}"><td data-label="Modelo"><strong>${esc(line.modelo)}</strong>${line.presentacion?`<small>${esc(line.presentacion)}</small>`:''}</td><td data-label="Pendiente antes del lote"><small class="recepciones-modelo-pendiente">${detallePendiente}</small></td><td data-label="Llegaron"><input class="recepciones-cantidad-calculada" type="number" min="0" max="${line.cantidad_pendiente_entrega}" step="1" value="0" data-recibidas aria-label="Unidades que llegaron (suma de las cajas)" readonly ${puedeRecibir?'':'disabled'}><button type="button" class="recepciones-issue-toggle" data-issue-toggle data-issue-line="${recepcionConsolidada?line.id_modelo:line.id_orden_detalle}" hidden>Agregar incidencia</button><small class="recepciones-issue-summary" data-issue-summary></small></td><td data-label="Con problemas"><input type="number" min="0" max="0" step="1" value="0" data-danadas aria-label="Unidades con problemas" readonly ${puedeRecibir?'':'disabled'}></td><td data-label="Conformes"><strong class="recepciones-bien" data-bien>0</strong></td></tr>`;}).join('')}</tbody></table></div></section>`).join('');
     get('[data-receipt-preview]').hidden=false;
     actualizaPreview();
-    editorRecepcion.setModelos(data.lineas.filter(line=>line.puede_recibir&&Number(line.cantidad_pendiente_entrega)>0)
-      .map(line=>({clave:line.id_orden_detalle,nombre:line.modelo,detalle:line.presentacion,maximo:Number(line.cantidad_pendiente_entrega)})));
+    editorRecepcion.setModelos(lineasFormulario.filter(line=>line.puede_recibir&&Number(line.cantidad_pendiente_entrega)>0)
+      .map(line=>({clave:recepcionConsolidada?line.id_modelo:line.id_orden_detalle,nombre:line.modelo,detalle:line.presentacion,maximo:Number(line.cantidad_pendiente_entrega)})));
   }
   // Totales de las cajas → fila de cada modelo. Las incidencias sin editar se generan por tipo desde las cajas;
   // las que el usuario describió se conservan y deben seguir sumando lo mismo que las cajas.
@@ -386,6 +419,18 @@ export async function init() {
   const unidades = cantidad => `${formatNumber(cantidad)} ${Number(cantidad) === 1 ? 'unidad' : 'unidades'}`;
   const badgeEstado = estado => `<span class="badge ${claseEstado(estado)}">${esc(estado)}</span>`;
   const problemas = linea => Number(linea.cantidad_danada) + Number(linea.cantidad_incorrecta);
+  const contenidoCajaResumen = caja => {
+    const grupos = new Map();
+    for (const item of caja.contenidos || []) {
+      const clave = `${item.id_modelo ?? item.modelo}:${item.presentacion || ''}`;
+      const grupo = grupos.get(clave) || { ...item, cantidad_recibida:0,cantidad_danada:0,cantidad_incorrecta:0 };
+      grupo.cantidad_recibida += Number(item.cantidad_recibida || 0);
+      grupo.cantidad_danada += Number(item.cantidad_danada || 0);
+      grupo.cantidad_incorrecta += Number(item.cantidad_incorrecta || 0);
+      grupos.set(clave,grupo);
+    }
+    return [...grupos.values()];
+  };
   const generalModal = (receipt, extra = []) => `${datosModal([
     ['Código', receipt.codigo_lote], ['Proveedor', receipt.proveedor], ['Orden de compra', receipt.codigo_orden],
     ['Fecha', fechaHora(receipt.fecha_recepcion)], ['Estado', { html: badgeEstado(receipt.estado) }], ['Responsable', receipt.responsable], ...extra])}${notaModal('Observación', receipt.observacion)}`;
@@ -397,11 +442,11 @@ export async function init() {
   const cajasLoteHtml = receipt => {
     const cajas = receipt.cajas || [];
     if (!cajas.length) return seccionModal('Cajas recibidas', '<p class="recepciones-modal-nota">Este lote se registró sin cajas.</p>');
-    const imprimir = `<a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion)}"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir etiquetas</a>`;
+    const imprimir = `<a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion, null, receipt.id_solicitud)}"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir etiquetas</a>`;
     return seccionModal(`Cajas recibidas (${formatNumber(cajas.length)})`, `<div class="table-scroll">${tabla([['Caja'], ['Modelos y cantidades'], ['Etiqueta', 1]],
       cajas.map(caja => `<tr><td><a class="cell-primary" href="${rutaConsultaCaja(caja.codigo)}">${esc(caja.codigo)}</a><span class="cell-secondary">Caja ${formatNumber(caja.numero_caja)} de ${formatNumber(cajas.length)}</span></td>
-        <td class="recepciones-modal-contenido"><ul class="recepciones-modal-lista">${caja.contenidos.map(c => `<li>${esc(c.modelo)} <strong>× ${formatNumber(c.cantidad_recibida)}</strong>${problemas(c) ? ` <span class="badge badge-warning">${formatNumber(problemas(c))} con problemas</span>` : ''}</li>`).join('')}</ul>${caja.observaciones ? `<small class="recepciones-modal-nota">${esc(caja.observaciones)}</small>` : ''}</td>
-        <td class="distribucion-accion"><a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion, caja.codigo)}"><i class="bi bi-qr-code" aria-hidden="true"></i> Etiqueta QR</a></td></tr>`).join(''), 'distribucion-tabla-apilable')}</div>`, imprimir);
+        <td class="recepciones-modal-contenido"><ul class="recepciones-modal-lista">${contenidoCajaResumen(caja).map(c => `<li>${esc(c.modelo)} <strong>× ${formatNumber(c.cantidad_recibida)}</strong>${problemas(c) ? ` <span class="badge badge-warning">${formatNumber(problemas(c))} con problemas</span>` : ''}</li>`).join('')}</ul>${caja.observaciones ? `<small class="recepciones-modal-nota">${esc(caja.observaciones)}</small>` : ''}</td>
+        <td class="distribucion-accion"><a class="btn-secondary-action" href="${rutaEtiquetasCajas(receipt.id_orden, receipt.id_recepcion, caja.codigo, receipt.id_solicitud)}"><i class="bi bi-qr-code" aria-hidden="true"></i> Etiqueta QR</a></td></tr>`).join(''), 'distribucion-tabla-apilable')}</div>`, imprimir);
   };
   const noDisponible = () => showToast('El registro ya no está disponible. Actualiza la vista.', 'warning');
   const incidenciasDeDetalle = idDetalle => data.incidencias.filter(issue => Number(issue.id_recepcion_detalle) === Number(idDetalle));
@@ -505,7 +550,7 @@ export async function init() {
 
   async function cargar() {
     try {
-      if (!ordenId) {
+      if (!ordenId && !solicitudId) {
         get('.recepciones-page > .page-header').hidden = false;
         get('[data-detalle]').hidden = true;
         get('[data-listado]').hidden = false;
@@ -517,18 +562,20 @@ export async function init() {
         get('[data-listado-estado]').textContent = '';
         return;
       }
-      if (!/^\d+$/.test(ordenId)) throw new Error('El pedido indicado no es válido.');
+      if ((ordenId && !/^\d+$/.test(ordenId)) || (solicitudId && !/^\d+$/.test(solicitudId))) throw new Error('El pedido indicado no es válido.');
       get('.recepciones-page > .page-header').hidden = true;
       get('[data-listado]').hidden = true;
       get('[data-detalle]').hidden = false;
       mensaje('[data-recepciones-estado]', 'Cargando pedido…');
-      const result = await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`);
+      const result = await http(recepcionConsolidada
+        ? `/api/recepciones/solicitudes/${encodeURIComponent(solicitudId)}`
+        : `/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`);
       if (!result?.success || !result.data) throw new Error('No se pudo cargar el detalle del pedido.');
       data = result.data;
       mensaje('[data-recepciones-estado]', '');
       renderResumen();
     } catch (error) {
-      if (ordenId) mensaje('[data-recepciones-estado]', error.message, true);
+      if (ordenId || solicitudId) mensaje('[data-recepciones-estado]', error.message, true);
       else { get('[data-listado-estado]').textContent = error.message; get('[data-listado-estado]').classList.add('recepciones-error'); }
       showToast(error.message, 'error');
     }
@@ -546,7 +593,8 @@ export async function init() {
     if(confirmarLote||cancelarLote){
       const id=Number((confirmarLote||cancelarLote).dataset.confirmarLote||(confirmarLote||cancelarLote).dataset.cancelarLote);
       const action=confirmarLote?'confirmar':'cancelar';
-      void http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}/recepciones/${id}/${action}`,'POST',{})
+      const scope=recepcionConsolidada?`/api/recepciones/solicitudes/${encodeURIComponent(solicitudId)}`:`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`;
+      void http(`${scope}/recepciones/${id}/${action}`,'POST',{})
         .then(()=>{showToast(action==='confirmar'?'Recepción confirmada.':'Borrador cancelado.','success');return cargar();})
         .catch(error=>{showToast(error.message,'error');});
       return;
@@ -562,13 +610,19 @@ export async function init() {
       if (page !== submodule) location.hash = detailHash(page);
       setTab(tab.dataset.tab);
     }
+    const openRequest = event.target.closest('[data-abrir-solicitud]');
+    if (openRequest) {
+      const page = `recepciones/${openRequest.dataset.destino || 'registrar'}`;
+      location.hash = `#/${page}?solicitud=${encodeURIComponent(openRequest.dataset.abrirSolicitud)}`;
+      return;
+    }
     const openOrder = event.target.closest('[data-abrir-orden]');
     if (openOrder) {
       const page = openOrder.dataset.destino ? `recepciones/${openOrder.dataset.destino}`
         : submodule === 'recepciones' ? (activeListTab === 'historial' ? 'recepciones/entradas' : activeListTab === 'incidencias' ? 'recepciones/incidencias' : puedeEscribir() ? 'recepciones/registrar' : 'recepciones/entradas') : submodule;
       location.hash = `#/${page}?orden=${encodeURIComponent(openOrder.dataset.abrirOrden)}&solicitud=${encodeURIComponent(openOrder.dataset.solicitud)}`;
     }
-    if (event.target.closest('[data-volver-lista]')) location.hash = detailHash(submodule, null);
+    if (event.target.closest('[data-volver-lista]')) location.hash = '#/recepciones';
     const step = event.target.closest('[data-step]');
     if (step) { if (step.closest('[data-linea]').dataset.receivable !== 'true') return;
       const row = step.closest('[data-linea]');
@@ -656,10 +710,12 @@ export async function init() {
       const incidencias=amount&&saved?normalizarIncidenciasUi(saved.incidencias,arrived):[];
       const cantidad_danada=incidencias.filter(issue=>issue.tipo==='Daño').reduce((sum,issue)=>sum+issue.cantidad_afectada,0);
       const cantidad_incorrecta=incidencias.filter(issue=>issue.tipo==='Modelo incorrecto').reduce((sum,issue)=>sum+issue.cantidad_afectada,0);
-      return {id_orden_detalle:id,cantidad_recibida:arrived,cantidad_conforme:arrived-amount,cantidad_danada,cantidad_incorrecta,incidencias};
+      return { ...(recepcionConsolidada?{id_modelo:id}:{id_orden_detalle:id}),cantidad_recibida:arrived,
+        cantidad_conforme:arrived-amount,cantidad_danada,cantidad_incorrecta,incidencias };
     }).filter(line=>line.cantidad_recibida>0);
     const key=pendingKey||uuid();pendingKey=key;busy=true;get('[data-confirm-recepcion]').disabled=true;
-    try{const result=await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`,'POST',{tipo:'recepcion',confirmar:true,clave_operacion:key,observacion:get('[data-observacion]').value,lineas,cajas:editorRecepcion.payload()});
+    const scope=recepcionConsolidada?`/api/recepciones/solicitudes/${encodeURIComponent(solicitudId)}`:`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`;
+    try{const result=await http(scope,'POST',{tipo:'recepcion',confirmar:true,clave_operacion:key,observacion:get('[data-observacion]').value,lineas,cajas:editorRecepcion.payload()});
       pendingKey=null;get('[data-review-dialog]').close();incidentDrafts.clear();editorRecepcion.limpiar();get('[data-observacion]').value='';get('[data-error-recepcion]').hidden=true;
       showToast(result.data.confirmacion||'Recepción confirmada.','success');await cargar();}
     catch(error){get('[data-error-recepcion]').textContent=error.message;get('[data-error-recepcion]').hidden=false;showToast(error.message,'error');}
@@ -749,7 +805,8 @@ export async function init() {
     const key = pendingKey || uuid(); pendingKey = key; busy = true;
     get('[data-error-reposicion]').hidden = true; get('[data-guardar-reposicion]').disabled = true;
     try {
-      const result = await http(`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`, 'POST', { tipo: 'reposicion', clave_operacion: key, observacion: get('[data-observacion-reposicion]').value, modelos, cajas: editorReposicion.payload() });
+      const scope=recepcionConsolidada?`/api/recepciones/solicitudes/${encodeURIComponent(solicitudId)}`:`/api/recepciones/ordenes/${encodeURIComponent(ordenId)}`;
+      const result = await http(scope, 'POST', { tipo: 'reposicion', clave_operacion: key, observacion: get('[data-observacion-reposicion]').value, modelos, cajas: editorReposicion.payload() });
       pendingKey = null; reposicionAbierta = false; get('[data-observacion-reposicion]').value = ''; editorReposicion.limpiar();
       showToast(result.data.confirmacion || 'Reposición guardada.', 'success');
       await cargar();

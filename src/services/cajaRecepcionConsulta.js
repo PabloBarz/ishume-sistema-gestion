@@ -27,11 +27,18 @@ const fechaTexto = valor => { const fecha = aFecha(valor); return fecha ? FORMAT
 const fechaIso = valor => aFecha(valor)?.toISOString() || '';
 
 function seccionContenido(caja) {
+  const contenidos = new Map();
+  for (const contenido of caja.contenidos) {
+    const clave = `${contenido.id_modelo}:${contenido.presentacion || ''}`;
+    const fila = contenidos.get(clave) || { ...contenido, cantidad_recibida:0,cantidad_conforme:0,cantidad_danada:0,cantidad_incorrecta:0 };
+    for (const campo of ['cantidad_recibida','cantidad_conforme','cantidad_danada','cantidad_incorrecta']) fila[campo] += Number(contenido[campo] || 0);
+    contenidos.set(clave,fila);
+  }
   return {
     titulo: 'Contenido de la caja',
     columnas: [{ texto: 'Modelo' }, { texto: 'Presentación' }, { texto: 'Llegaron', numerica: true }, { texto: 'Conformes', numerica: true },
       { texto: 'Dañadas', numerica: true }, { texto: 'Modelo incorrecto', numerica: true }],
-    filas: caja.contenidos.map(c => [c.modelo, c.presentacion || '—', c.cantidad_recibida, c.cantidad_conforme, c.cantidad_danada, c.cantidad_incorrecta]),
+    filas: [...contenidos.values()].map(c => [c.modelo, c.presentacion || '—', c.cantidad_recibida, c.cantidad_conforme, c.cantidad_danada, c.cantidad_incorrecta]),
   };
 }
 
@@ -124,7 +131,7 @@ export function construirFichaCajaRecepcion({ recepcion, caja, incidencias = [],
 export function createConsultorCajaRecepcion({ pool = poolPredeterminado, recepciones = recepcionesService, distribucion = distribucionService } = {}) {
   async function ubicar(codigo) {
     try {
-      const [[ubicacion]] = await pool.query(`/* cajas:ubicar_caja */ SELECT rc.id_recepcion,r.id_orden
+      const [[ubicacion]] = await pool.query(`/* cajas:ubicar_caja */ SELECT rc.id_recepcion,r.id_orden,r.id_solicitud
         FROM recepcion_cajas rc JOIN recepciones r ON r.id_recepcion=rc.id_recepcion WHERE rc.codigo=?`, [codigo]);
       return ubicacion || null;
     } catch (error) {
@@ -137,7 +144,9 @@ export function createConsultorCajaRecepcion({ pool = poolPredeterminado, recepc
     const ubicacion = await ubicar(codigo);
     if (!ubicacion) return null;
     const idRecepcion = Number(ubicacion.id_recepcion);
-    const data = await recepciones.obtenerOrden(Number(ubicacion.id_orden));
+    const data = ubicacion.id_solicitud != null
+      ? await recepciones.obtener(Number(ubicacion.id_solicitud))
+      : await recepciones.obtenerOrden(Number(ubicacion.id_orden));
     const recepcion = data.recepciones.find(item => Number(item.id_recepcion) === idRecepcion);
     const caja = recepcion?.cajas?.find(item => item.codigo === codigo);
     if (!caja) return null;

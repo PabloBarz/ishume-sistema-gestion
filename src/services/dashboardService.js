@@ -153,16 +153,18 @@ const SQL_RECEPCIONES = `SELECT r.tipo_lote,
   WHERE r.estado='Confirmada'
   GROUP BY r.tipo_lote`;
 
-const SQL_RECEPCIONES_RECIENTES = `SELECT r.id_recepcion,r.id_orden,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,
-    o.codigo AS codigo_orden,p.razon_social AS proveedor,so.id_solicitud,
+const SQL_RECEPCIONES_RECIENTES = `SELECT r.id_recepcion,IF(r.id_solicitud IS NULL,MIN(od.id_orden),NULL) AS id_orden,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,
+    IF(r.id_solicitud IS NULL,MIN(o.codigo),s.codigo) AS codigo_orden,p.razon_social AS proveedor,COALESCE(r.id_solicitud,MIN(so.id_solicitud)) AS id_solicitud,
     COALESCE(SUM(rd.cantidad_recibida),0) AS recibidas,COALESCE(SUM(rd.cantidad_conforme),0) AS conformes
   FROM recepciones r
-  JOIN ordenes_compra o ON o.id_orden=r.id_orden
+  JOIN recepcion_detalles rd ON rd.id_recepcion=r.id_recepcion
+  JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+  JOIN ordenes_compra o ON o.id_orden=COALESCE(r.id_orden,od.id_orden)
   JOIN proveedores p ON p.id_proveedor=o.id_proveedor
-  LEFT JOIN solicitud_ordenes so ON so.id_orden=r.id_orden
-  LEFT JOIN recepcion_detalles rd ON rd.id_recepcion=r.id_recepcion
+  LEFT JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+  LEFT JOIN solicitudes_cotizacion s ON s.id_solicitud=COALESCE(r.id_solicitud,so.id_solicitud)
   WHERE r.estado='Confirmada' AND r.fecha_recepcion>=?
-  GROUP BY r.id_recepcion,r.id_orden,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,o.codigo,p.razon_social,so.id_solicitud
+  GROUP BY r.id_recepcion,r.id_orden,r.id_solicitud,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,s.codigo,p.razon_social
   ORDER BY r.fecha_recepcion DESC,r.id_recepcion DESC
   LIMIT ${LIMITE_RECEPCIONES}`;
 
@@ -175,25 +177,29 @@ const SQL_ACTIVIDAD = `SELECT * FROM (
     LEFT JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
     WHERE o.fecha_creacion>=?
     UNION ALL
-    SELECT CASE WHEN r.tipo_lote='REP' THEN 'reposicion' ELSE 'recepcion' END,r.fecha_recepcion,r.codigo_lote,r.id_orden,so.id_solicitud,
-      o.codigo,p.razon_social,r.responsable,NULL,NULL,COALESCE(SUM(rd.cantidad_conforme),0)
-    FROM recepciones r JOIN ordenes_compra o ON o.id_orden=r.id_orden
+    SELECT CASE WHEN r.tipo_lote='REP' THEN 'reposicion' ELSE 'recepcion' END,r.fecha_recepcion,r.codigo_lote,IF(r.id_solicitud IS NULL,MIN(od.id_orden),NULL),COALESCE(r.id_solicitud,MIN(so.id_solicitud)),
+      IF(r.id_solicitud IS NULL,MIN(o.codigo),s.codigo),p.razon_social,r.responsable,NULL,NULL,COALESCE(SUM(rd.cantidad_conforme),0)
+    FROM recepciones r JOIN recepcion_detalles rd ON rd.id_recepcion=r.id_recepcion
+    JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+    JOIN ordenes_compra o ON o.id_orden=COALESCE(r.id_orden,od.id_orden)
     JOIN proveedores p ON p.id_proveedor=o.id_proveedor
-    LEFT JOIN solicitud_ordenes so ON so.id_orden=r.id_orden
-    LEFT JOIN recepcion_detalles rd ON rd.id_recepcion=r.id_recepcion
+    LEFT JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+    LEFT JOIN solicitudes_cotizacion s ON s.id_solicitud=COALESCE(r.id_solicitud,so.id_solicitud)
     WHERE r.estado='Confirmada' AND r.fecha_recepcion>=?
-    GROUP BY r.id_recepcion,r.tipo_lote,r.fecha_recepcion,r.codigo_lote,r.id_orden,so.id_solicitud,o.codigo,p.razon_social,r.responsable
+    GROUP BY r.id_recepcion,r.tipo_lote,r.fecha_recepcion,r.codigo_lote,r.id_orden,r.id_solicitud,s.codigo,p.razon_social,r.responsable
     UNION ALL
-    SELECT 'incidencia',MIN(i.fecha_registro),r.codigo_lote,r.id_orden,so.id_solicitud,
-      o.codigo,p.razon_social,r.responsable,NULL,COUNT(*),SUM(i.cantidad_afectada)
+    SELECT 'incidencia',MIN(i.fecha_registro),r.codigo_lote,IF(r.id_solicitud IS NULL,MIN(od.id_orden),NULL),COALESCE(r.id_solicitud,MIN(so.id_solicitud)),
+      IF(r.id_solicitud IS NULL,MIN(o.codigo),s.codigo),p.razon_social,r.responsable,NULL,COUNT(*),SUM(i.cantidad_afectada)
     FROM incidencias i
     JOIN recepcion_detalles rd ON rd.id_recepcion_detalle=i.id_recepcion_detalle
     JOIN recepciones r ON r.id_recepcion=rd.id_recepcion AND r.estado='Confirmada'
-    JOIN ordenes_compra o ON o.id_orden=r.id_orden
+    JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+    JOIN ordenes_compra o ON o.id_orden=COALESCE(r.id_orden,od.id_orden)
     JOIN proveedores p ON p.id_proveedor=o.id_proveedor
-    LEFT JOIN solicitud_ordenes so ON so.id_orden=r.id_orden
+    LEFT JOIN solicitud_ordenes so ON so.id_orden=o.id_orden
+    LEFT JOIN solicitudes_cotizacion s ON s.id_solicitud=COALESCE(r.id_solicitud,so.id_solicitud)
     WHERE i.fecha_registro>=?
-    GROUP BY r.id_recepcion,r.codigo_lote,r.id_orden,so.id_solicitud,o.codigo,p.razon_social,r.responsable
+    GROUP BY r.id_recepcion,r.codigo_lote,r.id_orden,r.id_solicitud,s.codigo,p.razon_social,r.responsable
   ) actividad
   ORDER BY fecha DESC,referencia DESC
   LIMIT ${LIMITE_ACTIVIDAD}`;

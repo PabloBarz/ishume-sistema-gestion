@@ -57,19 +57,24 @@ export function normalizarAsignaciones(body) {
 
 // Reglas de negocio de una operación, sobre datos ya bloqueados dentro de la transacción.
 // lotes y distribuciones son Map por id; asignaciones son las filas existentes de recepcion_asignaciones.
-export function planificarAsignaciones({ idOrden, solicitudes, lotes, distribuciones, asignaciones }) {
+export function planificarAsignaciones({ idOrden = null, idSolicitud = null, solicitudes, lotes, distribuciones, asignaciones }) {
   for (const solicitud of solicitudes) {
     const lote = lotes.get(solicitud.id_recepcion_detalle);
     const distribucion = distribuciones.get(solicitud.id_distribucion);
     if (!lote) throw fail('El lote de recepción seleccionado no existe.', 404);
     if (!distribucion) throw fail('La distribución planificada seleccionada no existe.', 404);
-    if (n(lote.id_orden) !== idOrden || n(lote.id_orden_linea) !== idOrden) {
-      throw fail(`El lote ${lote.codigo_lote} no pertenece a esta orden de compra.`, 409);
+    if (idSolicitud != null
+      ? n(lote.id_solicitud) !== idSolicitud || n(lote.id_orden_linea) !== n(distribucion.id_orden)
+      : n(lote.id_orden_linea) !== idOrden) throw fail('El lote no corresponde a esta compra y a la línea original seleccionada.', 409);
+    if (idSolicitud != null && !ESTADOS_ORDEN_DISTRIBUIBLE.includes(distribucion.estado_orden)) {
+      throw fail('El pedido original de esta distribución no está habilitado para distribuir unidades.', 409);
     }
     if (lote.estado !== 'Confirmada') {
       throw fail(`El lote ${lote.codigo_lote} no está confirmado; solo se distribuyen recepciones confirmadas.`, 409);
     }
-    if (n(distribucion.id_orden) !== idOrden) throw fail('La distribución planificada no pertenece a esta orden de compra.', 409);
+    if (idSolicitud != null ? n(distribucion.id_solicitud) !== idSolicitud : n(distribucion.id_orden) !== idOrden) {
+      throw fail('La distribución planificada no pertenece a esta compra.', 409);
+    }
     if (n(distribucion.id_modelo) !== n(distribucion.id_modelo_contrato)) {
       throw fail('La distribución planificada no coincide con el modelo del contrato.', 409);
     }
@@ -208,7 +213,7 @@ export function construirDetalleOrden({ cabecera, lineas, distribuciones, lotes,
     cantidad_pendiente: total(lineasDetalle, 'cantidad_pendiente'), cantidad_por_recibir: total(lineasDetalle, 'cantidad_por_recibir'),
   };
   return {
-    ...cabecera, id_orden: n(cabecera.id_orden), id_solicitud: cabecera.id_solicitud == null ? null : n(cabecera.id_solicitud),
+    ...cabecera, id_orden: cabecera.id_orden == null ? null : n(cabecera.id_orden), id_solicitud: cabecera.id_solicitud == null ? null : n(cabecera.id_solicitud),
     resumen: { ...resumen, estado: estadoDistribucion(resumen) },
     lineas: lineasDetalle, distribuciones: distribucionesDetalle, lotes: lotesDetalle,
     pares: [...porPar].map(([clave, cantidad]) => {
@@ -242,7 +247,8 @@ export function construirDetalleLote(detalleOrden, recepcion) {
   return {
     id_recepcion: idRecepcion, codigo_lote: recepcion.codigo_lote, tipo_lote: recepcion.tipo_lote, estado: recepcion.estado,
     fecha_recepcion: recepcion.fecha_recepcion, responsable: recepcion.responsable ?? null,
-    id_orden: detalleOrden.id_orden, codigo_orden: detalleOrden.codigo_orden, estado_orden: detalleOrden.estado_orden,
+    id_orden: detalleOrden.id_orden, id_solicitud: recepcion.id_solicitud ?? null,
+    codigo_orden: detalleOrden.codigo_orden, estado_orden: detalleOrden.estado_orden,
     proveedor: detalleOrden.proveedor, codigo_solicitud: detalleOrden.codigo_solicitud ?? null,
     habilitada, resumen, modelos, pares, alertas: detalleOrden.alertas,
   };
@@ -369,12 +375,12 @@ async function cargarDetalleOrden(conn, idOrden) {
     WHERE od.id_orden=? ORDER BY cr.cliente_colegio,cr.id_contrato,d.id_distribucion`, [idOrden]);
   // Solo lotes confirmados: los borradores y cancelados nunca aportan unidades disponibles.
   const [lotes] = await conn.query(`/* distribucion:orden_lotes */
-    SELECT rd.id_recepcion_detalle,rd.id_recepcion,rd.id_orden_detalle,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,
+    SELECT rd.id_recepcion_detalle,rd.id_recepcion,rd.id_orden_detalle,od.id_orden AS id_orden_linea,r.id_solicitud,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,
       rd.cantidad_recibida,rd.cantidad_conforme,rd.cantidad_danada,rd.cantidad_incorrecta
     FROM recepcion_detalles rd JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
     JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
-    WHERE r.id_orden=? AND od.id_orden=? AND r.estado='Confirmada'
-    ORDER BY r.fecha_recepcion,r.id_recepcion,rd.id_recepcion_detalle`, [idOrden, idOrden]);
+    WHERE od.id_orden=? AND r.estado='Confirmada'
+    ORDER BY r.fecha_recepcion,r.id_recepcion,rd.id_recepcion_detalle`, [idOrden]);
   const [asignaciones] = await conn.query(`/* distribucion:orden_asignaciones */
     SELECT ra.id_asignacion,ra.id_recepcion_detalle,ra.id_distribucion,ra.cantidad_clasificada,ra.fecha_clasificacion,ra.observaciones,
       r.codigo_lote,r.estado AS estado_lote,rd.id_orden_detalle AS linea_lote,d.id_orden_detalle AS linea_distribucion
@@ -383,9 +389,49 @@ async function cargarDetalleOrden(conn, idOrden) {
     JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
     JOIN orden_distribuciones d ON d.id_distribucion=ra.id_distribucion
     JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle
-    WHERE od.id_orden=? OR r.id_orden=?
-    ORDER BY ra.fecha_clasificacion DESC,ra.id_asignacion DESC`, [idOrden, idOrden]);
+    WHERE od.id_orden=?
+    ORDER BY ra.fecha_clasificacion DESC,ra.id_asignacion DESC`, [idOrden]);
   return construirDetalleOrden({ cabecera, lineas, distribuciones, lotes, asignaciones });
+}
+
+async function cargarDetalleSolicitud(conn, idSolicitud) {
+  const [ordenes] = await conn.query(`SELECT o.id_orden,o.codigo AS codigo_orden,o.estado AS estado_orden,
+      DATE_FORMAT(o.fecha_emision,'%Y-%m-%d') AS fecha_emision,p.razon_social AS proveedor,
+      s.id_solicitud,s.codigo AS codigo_solicitud
+    FROM solicitud_ordenes so JOIN ordenes_compra o ON o.id_orden=so.id_orden
+    JOIN proveedores p ON p.id_proveedor=o.id_proveedor
+    JOIN solicitudes_cotizacion s ON s.id_solicitud=so.id_solicitud
+    WHERE so.id_solicitud=? ORDER BY o.fecha_emision,o.id_orden`, [idSolicitud]);
+  if (!ordenes.length) throw fail('Compra consolidada no encontrada.', 404);
+  const ids = ordenes.map(row => Number(row.id_orden));
+  const [lineas] = await conn.query(`SELECT od.id_orden_detalle,od.id_orden,od.id_modelo,m.nombre AS modelo,m.presentacion,m.tipo,m.categoria,m.imagen_path,od.cantidad_pedida
+    FROM orden_detalles od JOIN ${catalogoModelosSql} m ON m.id_modelo=od.id_modelo
+    WHERE od.id_orden IN (?) ORDER BY m.categoria,m.nombre,od.id_orden_detalle`, [ids]);
+  const [distribuciones] = await conn.query(`SELECT d.id_distribucion,d.id_orden_detalle,d.id_detalle_contrato,d.cantidad_asignada,d.cantidad_extra,
+      od.id_orden,od.id_modelo,cd.id_modelo AS id_modelo_contrato,cd.cantidad_requerida AS cantidad_requerida_contrato,
+      cr.id_contrato,cr.id_contrato_api,cr.cliente_colegio AS colegio,DATE_FORMAT(cr.fecha_entrega,'%Y-%m-%d') AS fecha_entrega,
+      s.id_solicitud
+    FROM orden_distribuciones d JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle
+    JOIN contrato_detalles cd ON cd.id_detalle_contrato=d.id_detalle_contrato JOIN contratos_referencia cr ON cr.id_contrato=cd.id_contrato
+    JOIN solicitud_ordenes s ON s.id_orden=od.id_orden WHERE s.id_solicitud=?
+    ORDER BY cr.cliente_colegio,cr.id_contrato,d.id_distribucion`, [idSolicitud]);
+  const [lotes] = await conn.query(`SELECT rd.id_recepcion_detalle,rd.id_recepcion,rd.id_orden_detalle,r.id_orden,
+      od.id_orden AS id_orden_linea,r.id_solicitud,r.codigo_lote,r.tipo_lote,r.fecha_recepcion,r.responsable,
+      rd.cantidad_recibida,rd.cantidad_conforme,rd.cantidad_danada,rd.cantidad_incorrecta
+    FROM recepcion_detalles rd JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
+    JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
+    WHERE (r.id_solicitud=? OR r.id_orden IN (?)) AND r.estado='Confirmada'
+    ORDER BY r.fecha_recepcion,r.id_recepcion,rd.id_recepcion_detalle`, [idSolicitud,ids]);
+  const [asignaciones] = await conn.query(`SELECT ra.id_asignacion,ra.id_recepcion_detalle,ra.id_distribucion,ra.cantidad_clasificada,ra.fecha_clasificacion,ra.observaciones,
+      r.codigo_lote,r.estado AS estado_lote,rd.id_orden_detalle AS linea_lote,d.id_orden_detalle AS linea_distribucion
+    FROM recepcion_asignaciones ra JOIN recepcion_detalles rd ON rd.id_recepcion_detalle=ra.id_recepcion_detalle
+    JOIN recepciones r ON r.id_recepcion=rd.id_recepcion JOIN orden_distribuciones d ON d.id_distribucion=ra.id_distribucion
+    JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle
+    WHERE od.id_orden IN (?) ORDER BY ra.fecha_clasificacion DESC,ra.id_asignacion DESC`, [ids]);
+  const cabecera = { id_orden:null,id_solicitud:Number(idSolicitud),codigo_orden:ordenes[0].codigo_solicitud,
+    codigo_solicitud:ordenes[0].codigo_solicitud,estado_orden:ordenes.every(o=>ESTADOS_ORDEN_DISTRIBUIBLE.includes(o.estado_orden))?'Aprobada':'Pendiente',
+    proveedor:ordenes[0].proveedor,ordenes:ordenes.map(o=>({id_orden:Number(o.id_orden),codigo:o.codigo_orden,estado:o.estado_orden})) };
+  return construirDetalleOrden({ cabecera,lineas,distribuciones,lotes,asignaciones });
 }
 
 // Exportada para Preparación: misma fuente de cantidades distribuidas, sin duplicar cálculos.
@@ -453,43 +499,51 @@ export function createDistribucionService({ pool = poolPredeterminado } = {}) {
       if (!idValido(idRecepcion)) throw fail('Recepción inválida.');
       return lectura(async (conn) => {
         const [[recepcion]] = await conn.query(`/* distribucion:lote_recepcion */
-          SELECT id_recepcion,id_orden,codigo_lote,tipo_lote,estado,fecha_recepcion,responsable
+          SELECT id_recepcion,id_orden,id_solicitud,codigo_lote,tipo_lote,estado,fecha_recepcion,responsable
           FROM recepciones WHERE id_recepcion=?`, [idRecepcion]);
         if (!recepcion) throw fail('La recepción no existe.', 404);
         if (recepcion.estado !== 'Confirmada') {
           throw fail(`La recepción ${recepcion.codigo_lote} está en estado ${recepcion.estado}; solo se distribuyen recepciones confirmadas.`, 409);
         }
-        return construirDetalleLote(await cargarDetalleOrden(conn, n(recepcion.id_orden)), recepcion);
+        const detalle = recepcion.id_solicitud != null
+          ? await cargarDetalleSolicitud(conn, n(recepcion.id_solicitud))
+          : await cargarDetalleOrden(conn, n(recepcion.id_orden));
+        return construirDetalleLote(detalle, recepcion);
       });
     },
 
     // Bloqueos en orden fijo: orden de compra → lotes → distribuciones → asignaciones.
     // El bloqueo de la fila de la orden serializa toda distribución de sus líneas.
-    async registrarAsignaciones(idOrden, body) {
-      if (!idValido(idOrden)) throw fail('Orden de compra inválida.');
+    async registrarAsignaciones(idOrden, body, idSolicitud = null) {
+      if (idSolicitud != null ? !idValido(idSolicitud) : !idValido(idOrden)) throw fail('Orden de compra inválida.');
       const solicitudes = normalizarAsignaciones(body);
       const idsLote = [...new Set(solicitudes.map(s => s.id_recepcion_detalle))].sort((a, b) => a - b);
       const idsDistribucion = [...new Set(solicitudes.map(s => s.id_distribucion))].sort((a, b) => a - b);
       const conn = await pool.getConnection();
       try {
         await conn.beginTransaction();
-        const [[orden]] = await conn.query(`/* distribucion:bloquear_orden */
-          SELECT id_orden,estado FROM ordenes_compra WHERE id_orden=? FOR UPDATE`, [idOrden]);
-        if (!orden) throw fail('Orden de compra no encontrada.', 404);
-        if (!ESTADOS_ORDEN_DISTRIBUIBLE.includes(orden.estado)) throw fail('La orden de compra no está habilitada para distribuir unidades.', 409);
+        const [ordenesBloqueadas] = idSolicitud != null
+          ? await conn.query(`SELECT o.id_orden,o.estado FROM solicitud_ordenes so JOIN ordenes_compra o ON o.id_orden=so.id_orden
+              WHERE so.id_solicitud=? ORDER BY o.id_orden FOR UPDATE`, [idSolicitud])
+          : await conn.query(`/* distribucion:bloquear_orden */ SELECT id_orden,estado FROM ordenes_compra WHERE id_orden=? FOR UPDATE`, [idOrden]);
+        if (!ordenesBloqueadas.length) throw fail('Orden de compra no encontrada.', 404);
+        if (idSolicitud == null && ordenesBloqueadas.some(orden => !ESTADOS_ORDEN_DISTRIBUIBLE.includes(orden.estado))) throw fail('La orden de compra no está habilitada para distribuir unidades.', 409);
+        const idsOrden = ordenesBloqueadas.map(row => Number(row.id_orden));
 
         const [infoLotes] = await conn.query(`/* distribucion:lotes_solicitados */
-          SELECT rd.id_recepcion_detalle,rd.id_orden_detalle,r.id_orden,r.estado,r.codigo_lote,r.tipo_lote,
+          SELECT rd.id_recepcion_detalle,rd.id_orden_detalle,r.id_orden,r.id_solicitud,r.estado,r.codigo_lote,r.tipo_lote,
             od.id_orden AS id_orden_linea,od.id_modelo
           FROM recepcion_detalles rd JOIN recepciones r ON r.id_recepcion=rd.id_recepcion
           JOIN orden_detalles od ON od.id_orden_detalle=rd.id_orden_detalle
           WHERE rd.id_recepcion_detalle IN (?)`, [idsLote]);
         const [infoDistribuciones] = await conn.query(`/* distribucion:distribuciones_solicitadas */
-          SELECT d.id_distribucion,d.id_orden_detalle,d.cantidad_extra,od.id_orden,od.id_modelo,
-            cd.id_modelo AS id_modelo_contrato,cd.id_contrato,cr.cliente_colegio AS colegio
+          SELECT d.id_distribucion,d.id_orden_detalle,d.cantidad_extra,od.id_orden,o.estado AS estado_orden,od.id_modelo,
+            cd.id_modelo AS id_modelo_contrato,cd.id_contrato,cr.cliente_colegio AS colegio,so.id_solicitud
           FROM orden_distribuciones d JOIN orden_detalles od ON od.id_orden_detalle=d.id_orden_detalle
           JOIN contrato_detalles cd ON cd.id_detalle_contrato=d.id_detalle_contrato
           JOIN contratos_referencia cr ON cr.id_contrato=cd.id_contrato
+          JOIN solicitud_ordenes so ON so.id_orden=od.id_orden
+          JOIN ordenes_compra o ON o.id_orden=od.id_orden
           WHERE d.id_distribucion IN (?)`, [idsDistribucion]);
         // Un contrato despachado queda cerrado: no recibe nuevas distribuciones.
         // El bloqueo compartido del contrato espera a un despacho en curso (que lo bloquea en exclusiva)
@@ -529,7 +583,7 @@ export function createDistribucionService({ pool = poolPredeterminado } = {}) {
         const distribuciones = new Map(infoDistribuciones.filter(fila => asignadas.has(n(fila.id_distribucion)))
           .map(fila => [n(fila.id_distribucion), { ...fila, cantidad_asignada: asignadas.get(n(fila.id_distribucion)) }]));
 
-        const plan = planificarAsignaciones({ idOrden, solicitudes, lotes, distribuciones,
+        const plan = planificarAsignaciones({ idOrden, idSolicitud, solicitudes, lotes, distribuciones,
           asignaciones: [...asignacionesLote, ...asignacionesDistribucion] });
         if (plan.repetida) {
           await conn.commit();
@@ -544,7 +598,7 @@ export function createDistribucionService({ pool = poolPredeterminado } = {}) {
         }
         await registrarAuditoria(conn, () => {
           const unidades = total(plan.inserciones, 'cantidad');
-          return { id_entidad: idOrden, descripcion: `Distribución registrada: ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}.`,
+          return { id_entidad: idSolicitud ?? idOrden, descripcion: `Distribución registrada: ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}.`,
             despues: { asignaciones: plan.inserciones.map(item => ({ id_recepcion_detalle: item.id_recepcion_detalle,
               id_distribucion: item.id_distribucion, cantidad: item.cantidad, observaciones: item.observaciones ?? null })) } };
         });

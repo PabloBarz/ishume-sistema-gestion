@@ -13,6 +13,9 @@ router.get('/recepciones/:recepcionId', ...consultar, distribucionController.obt
 router.post('/ordenes/:ordenId/asignaciones', csrfProtection, requireAuthentication, requirePermission('distribucion.registrar'),
   auditar({ modulo: 'distribucion', accion: 'registrar_asignaciones', entidad: 'orden_compra', idEntidad: req => req.params.ordenId }),
   distribucionController.registrarAsignaciones);
+router.post('/solicitudes/:solicitudId/asignaciones', csrfProtection, requireAuthentication, requirePermission('distribucion.registrar'),
+  auditar({ modulo: 'distribucion', accion: 'registrar_asignaciones', entidad: 'solicitud_cotizacion', idEntidad: req => req.params.solicitudId }),
+  distribucionController.registrarAsignacionesSolicitud);
 router.get('/contratos', ...consultar, distribucionController.listarContratos);
 router.get('/contratos/:contratoId', ...consultar, distribucionController.obtenerContrato);
 

@@ -10,15 +10,27 @@ import { rutaEmbalajeContrato } from '../shared/embalajeCalculos.js';
 const idValido = valor => /^\d+$/.test(String(valor || '')) && Number(valor) > 0;
 export const NOTA_CONTENIDO_VARIABLE = 'Contenido sujeto a cambios hasta confirmar el despacho.';
 
+const contenidosCaja = caja => {
+  const agrupados = new Map();
+  for (const item of caja.contenidos || []) {
+    const clave = `${item.id_modelo ?? item.modelo}:${item.presentacion || ''}`;
+    const grupo = agrupados.get(clave) || { ...item, cantidad_recibida:0,cantidad_conforme:0,cantidad_danada:0,cantidad_incorrecta:0,cantidad:0 };
+    for (const campo of ['cantidad_recibida','cantidad_conforme','cantidad_danada','cantidad_incorrecta','cantidad']) grupo[campo] += Number(item[campo] || 0);
+    agrupados.set(clave,grupo);
+  }
+  return [...agrupados.values()];
+};
+
 // CR-: { orden, recepcion, caja }. CD-: { contrato, caja }. null si el enlace no es válido.
 export function parametrosEtiquetas(hash = globalThis.location?.hash || '') {
   const params = new URLSearchParams(String(hash).split('?')[1] || '');
-  const orden = params.get('orden'), recepcion = params.get('recepcion'), caja = params.get('caja'), contrato = params.get('contrato');
+  const orden = params.get('orden'), solicitud = params.get('solicitud'), recepcion = params.get('recepcion'), caja = params.get('caja'), contrato = params.get('contrato');
   if (contrato != null && orden == null && recepcion == null) {
     return idValido(contrato) ? { contrato: Number(contrato), caja: caja || null } : null;
   }
-  if (!idValido(orden) || !idValido(recepcion)) return null;
-  return { orden: Number(orden), recepcion: Number(recepcion), caja: caja || null };
+  if (!idValido(recepcion) || (!idValido(orden) && !idValido(solicitud))) return null;
+  return { orden: idValido(orden) ? Number(orden) : null, solicitud: idValido(solicitud) ? Number(solicitud) : null,
+    recepcion: Number(recepcion), caja: caja || null };
 }
 
 // Advierte cuando el QR no abrirá desde otro dispositivo: APP_PUBLIC_URL en localhost o distinta del sitio actual.
@@ -37,7 +49,7 @@ export function advertenciaOrigen(url, origenActual = globalThis.location?.origi
 
 export function etiquetaHtml(caja, recepcion) {
   const total = recepcion.cajas.length;
-  const contenido = caja.contenidos.map(c => `<li><span>${esc(c.modelo)}${c.presentacion ? ` · ${esc(c.presentacion)}` : ''}</span><strong>${formatNumber(c.cantidad_recibida)}</strong>${
+  const contenido = contenidosCaja(caja).map(c => `<li><span>${esc(c.modelo)}${c.presentacion ? ` · ${esc(c.presentacion)}` : ''}</span><strong>${formatNumber(c.cantidad_recibida)}</strong>${
     c.cantidad_danada + c.cantidad_incorrecta ? `<small>${formatNumber(c.cantidad_conforme)} conformes · ${formatNumber(c.cantidad_danada)} dañadas · ${formatNumber(c.cantidad_incorrecta)} modelo incorrecto</small>` : ''}</li>`).join('');
   return `<article class="caja-etiqueta" aria-label="Etiqueta ${esc(caja.codigo)}">
     <header><strong class="caja-etiqueta-codigo">${esc(caja.codigo)}</strong><span>Caja ${formatNumber(caja.numero_caja)} de ${formatNumber(total)}</span></header>
@@ -102,7 +114,8 @@ export async function init() {
   const params = parametrosEtiquetas();
   if (!params) { error('El enlace de etiquetas no es válido. Ábrelo desde el detalle de un lote en Recepciones o de un contrato en Embalaje.'); return; }
   const despacho = params.contrato != null;
-  raiz.querySelector('[data-volver]').href = despacho ? rutaEmbalajeContrato(params.contrato) : `#/recepciones/entradas?orden=${params.orden}`;
+  raiz.querySelector('[data-volver]').href = despacho ? rutaEmbalajeContrato(params.contrato)
+    : params.solicitud ? `#/recepciones/entradas?solicitud=${params.solicitud}` : `#/recepciones/entradas?orden=${params.orden}`;
   try {
     let cajas;
     if (despacho) {
@@ -117,7 +130,10 @@ export async function init() {
         nota.hidden = false;
       }
     } else {
-      const { data: recepcion } = await http(`/api/recepciones/ordenes/${params.orden}/recepciones/${params.recepcion}`);
+      const endpoint = params.solicitud
+        ? `/api/recepciones/solicitudes/${params.solicitud}/recepciones/${params.recepcion}`
+        : `/api/recepciones/ordenes/${params.orden}/recepciones/${params.recepcion}`;
+      const { data: recepcion } = await http(endpoint);
       cajas = (recepcion.cajas || []).filter(caja => !params.caja || caja.codigo === params.caja);
       if (!cajas.length) { error(params.caja ? 'La caja indicada no pertenece a este lote.' : 'Este lote se registró sin cajas: no hay etiquetas que imprimir.'); return; }
       hoja.innerHTML = cajas.map(caja => etiquetaHtml(caja, recepcion)).join('');

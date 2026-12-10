@@ -29,6 +29,9 @@ export function createDistribucionController(service = distribucionService) {
     registrarAsignaciones: (req, res) => responder(res, () => service.registrarAsignaciones(
       id(req.params.ordenId, 'Orden de compra inválida.'), req.body,
     )),
+    registrarAsignacionesSolicitud: (req, res) => responder(res, () => service.registrarAsignaciones(
+      null, req.body, id(req.params.solicitudId, 'Compra consolidada inválida.'),
+    )),
     listarContratos: (req, res) => responder(res, () => service.listarContratos()),
     obtenerContrato: (req, res) => responder(res, () => service.obtenerContrato(id(req.params.contratoId, 'Contrato inválido.'))),
   };

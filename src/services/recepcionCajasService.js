@@ -31,10 +31,10 @@ const tablasFaltantes = () => fail(`Las tablas de cajas no están instaladas: el
 // Recepción: valida las cajas contra las líneas ya normalizadas (normalizarLineasRecepcion).
 // Además, con cajas, las incidencias de cada tipo deben sumar exactamente las dañadas/incorrectas.
 // Devuelve null si la solicitud no trae cajas (comportamiento anterior).
-export function prepararCajasRecepcion(cajas, lineas) {
+export function prepararCajasRecepcion(cajas, lineas, claveRecepcion = 'id_orden_detalle') {
   if (cajas == null) return null;
-  const normalizadas = normalizarCajas(cajas, 'recepcion');
-  verificarCajasContraLineas(normalizadas, lineas.map(linea => ({ clave: linea.id_orden_detalle,
+  const normalizadas = normalizarCajas(cajas, 'recepcion', claveRecepcion);
+  verificarCajasContraLineas(normalizadas, lineas.map(linea => ({ clave: linea[claveRecepcion],
     cantidad_recibida: linea.cantidad_recibida, cantidad_conforme: linea.cantidad_conforme,
     cantidad_danada: linea.cantidad_danada, cantidad_incorrecta: linea.cantidad_incorrecta })));
   for (const linea of lineas) {
@@ -169,9 +169,13 @@ export async function verificarCajasRepetidas(conn, idsRecepcion, cajas, modo) {
   for (const fila of filas) {
     const id = Number(fila.id_recepcion_caja);
     if (!guardadas.has(id)) guardadas.set(id, { observaciones: fila.observaciones, contenidos: [] });
-    guardadas.get(id).contenidos.push({ clave: Number(porModelo ? fila.id_modelo : fila.id_orden_detalle),
+    const clave = Number(porModelo ? fila.id_modelo : fila.id_orden_detalle);
+    const existente = guardadas.get(id).contenidos.find(contenido => contenido.clave === clave);
+    const contenido = { clave,
       cantidad_recibida: Number(fila.cantidad_recibida), cantidad_conforme: Number(fila.cantidad_conforme),
-      cantidad_danada: Number(fila.cantidad_danada), cantidad_incorrecta: Number(fila.cantidad_incorrecta) });
+      cantidad_danada: Number(fila.cantidad_danada), cantidad_incorrecta: Number(fila.cantidad_incorrecta) };
+    if (existente) for (const campo of ['cantidad_recibida','cantidad_conforme','cantidad_danada','cantidad_incorrecta']) existente[campo] += contenido[campo];
+    else guardadas.get(id).contenidos.push(contenido);
   }
   if (huella([...guardadas.values()], porModelo) !== huella(cajas || [], porModelo)) {
     throw fail('La clave de operación ya se utilizó con otras cajas.', 409);

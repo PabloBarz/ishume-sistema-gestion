@@ -63,8 +63,8 @@ function observacionCaja(valor, numero) {
 }
 
 // Devuelve las cajas normalizadas en el orden recibido (numero 1..n) o lanza un error con status 400.
-export function normalizarCajas(cajas, modo) {
-  const campo = MODOS_CAJA[modo];
+export function normalizarCajas(cajas, modo, campoRecepcion = MODOS_CAJA[modo]) {
+  const campo = modo === 'recepcion' ? campoRecepcion : MODOS_CAJA[modo];
   if (!campo) throw errorCajas('Tipo de registro de cajas inválido.');
   if (!Array.isArray(cajas) || !cajas.length) throw errorCajas('Registra al menos una caja.');
   if (cajas.length > LIMITES_CAJAS.cajas) throw errorCajas(`Se admiten hasta ${LIMITES_CAJAS.cajas} cajas por registro.`);
@@ -149,8 +149,10 @@ export function verificarCajasContraLineas(cajas, lineas) {
 }
 
 // Ruta interna de la vista de etiquetas de un lote; con `codigo`, solo la etiqueta de esa caja.
-export function rutaEtiquetasCajas(idOrden, idRecepcion, codigo = null) {
-  const params = new URLSearchParams({ orden: String(idOrden), recepcion: String(idRecepcion) });
+export function rutaEtiquetasCajas(idOrden, idRecepcion, codigo = null, idSolicitud = null) {
+  const params = new URLSearchParams({ recepcion: String(idRecepcion) });
+  if (idSolicitud != null) params.set('solicitud', String(idSolicitud));
+  else params.set('orden', String(idOrden));
   if (codigo) params.set('caja', codigo);
   return `#/cajas/etiquetas?${params}`;
 }

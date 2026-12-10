@@ -336,7 +336,8 @@ CREATE TABLE secuencias_codigo_caja (
 -- la misma operacion sobre una orden.
 CREATE TABLE recepciones (
   id_recepcion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  id_orden INT UNSIGNED NOT NULL,
+  id_orden INT UNSIGNED NULL,
+  id_solicitud INT UNSIGNED NULL,
   tipo_lote ENUM('REC','REP') NOT NULL,
   clave_operacion CHAR(36) NOT NULL,
   codigo_lote VARCHAR(50) NOT NULL,
@@ -346,8 +347,15 @@ CREATE TABLE recepciones (
   observaciones TEXT NULL,
   CONSTRAINT uq_recepcion_lote UNIQUE (codigo_lote),
   CONSTRAINT uq_recepcion_operacion UNIQUE (id_orden,tipo_lote,clave_operacion),
+  CONSTRAINT uq_recepcion_solicitud_operacion UNIQUE (id_solicitud,tipo_lote,clave_operacion),
+  CONSTRAINT ck_recepcion_un_origen CHECK (
+    (id_orden IS NOT NULL AND id_solicitud IS NULL)
+    OR (id_orden IS NULL AND id_solicitud IS NOT NULL)
+  ),
   CONSTRAINT fk_recepcion_orden FOREIGN KEY (id_orden)
-    REFERENCES ordenes_compra(id_orden) ON UPDATE CASCADE ON DELETE RESTRICT
+    REFERENCES ordenes_compra(id_orden) ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_recepcion_solicitud FOREIGN KEY (id_solicitud)
+    REFERENCES solicitudes_cotizacion(id_solicitud) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- 16. Cantidades por producto dentro de cada lote, incluidas incidencias.

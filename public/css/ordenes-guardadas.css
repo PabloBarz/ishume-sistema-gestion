@@ -80,6 +80,35 @@
 #ordenesGuardadas .orden-generada-acciones > .btn-cancel { border-color: var(--border); background: var(--brand-white); color: var(--text); }
 #ordenesGuardadas .orden-generada-acciones > .btn-cancel:hover { border-color: var(--border); background: var(--surface-2); }
 
+/* Detalle compacto de una orden generada. */
+#ordenesGuardadas #inventoryModal.orden-detalle-modal .modal-panel { width: min(620px,100%); }
+#ordenesGuardadas #inventoryModal.orden-detalle-modal .modal-body-custom { padding: 18px 22px; }
+#ordenesGuardadas #inventoryModal.orden-detalle-modal .modal-subtitle { font-weight: 600; color: var(--text); }
+#ordenesGuardadas .orden-detalle-contenido { display: grid; gap: 16px; min-width: 0; }
+#ordenesGuardadas .orden-detalle-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#ordenesGuardadas .orden-detalle-codigo { color: var(--text-muted); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-detalle-proveedor { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 0; }
+#ordenesGuardadas .orden-detalle-proveedor > div { min-width: 0; }
+#ordenesGuardadas .orden-detalle-proveedor dt,
+#ordenesGuardadas .orden-detalle-acuerdo > div > span { color: var(--text-muted); font-size: 12px; }
+#ordenesGuardadas .orden-detalle-proveedor dd { margin: 3px 0 0; color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-detalle-acuerdo { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; padding: 13px 15px; border: 1px solid rgb(248 120 0 / 24%); border-radius: 10px; background: var(--primary-light); }
+#ordenesGuardadas .orden-detalle-acuerdo > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+#ordenesGuardadas .orden-detalle-acuerdo > div > strong { color: var(--text); font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-detalle-acuerdo > div:first-child > strong { color: var(--primary-dark); font-size: 16px; }
+#ordenesGuardadas :is(.orden-detalle-documento,.orden-detalle-modelos) { display: grid; gap: 8px; min-width: 0; }
+#ordenesGuardadas :is(.orden-detalle-documento,.orden-detalle-modelos) h3 { margin: 0; color: var(--text); font-size: 14px; font-weight: 700; }
+#ordenesGuardadas .orden-detalle-archivo { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--brand-white); color: var(--text); text-decoration: none; }
+#ordenesGuardadas .orden-detalle-archivo:hover { border-color: var(--primary); background: var(--surface-2); }
+#ordenesGuardadas .orden-detalle-archivo > i:first-child { flex: 0 0 auto; color: var(--primary); font-size: 18px; }
+#ordenesGuardadas .orden-detalle-archivo > span { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
+#ordenesGuardadas .orden-detalle-archivo > i:last-child { flex: 0 0 auto; color: var(--text-muted); font-size: 13px; }
+#ordenesGuardadas .orden-detalle-sin-archivo { margin: 0; color: var(--text-muted); font-size: 13px; }
+#ordenesGuardadas .orden-detalle-modelos ul { display: grid; gap: 0; margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
+#ordenesGuardadas .orden-detalle-modelos li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; padding: 9px 2px; border-bottom: 1px solid var(--border); }
+#ordenesGuardadas .orden-detalle-modelos li > span { min-width: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-detalle-modelos li > strong { flex: 0 0 64px; color: var(--text); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 640px) {
   #ordenesGuardadas #ordenesBuscador { padding: 12px 14px; }
   #ordenesGuardadas .orden-tarjeta[data-grupo] > .pendientes-proveedor-encabezado,
@@ -94,4 +123,7 @@
 @media (max-width: 480px) {
   /* Código, unidades y ojo en una sola línea mientras quepan; solo pasan abajo si no hay espacio. */
   #ordenesGuardadas .orden-tarjeta[data-grupo] .pedido-eleccion { flex: 1 1 auto; }
+  #ordenesGuardadas #inventoryModal.orden-detalle-modal .modal-body-custom { padding: 14px; }
+  #ordenesGuardadas .orden-detalle-contenido { gap: 13px; }
+  #ordenesGuardadas .orden-detalle-acuerdo { grid-template-columns: 1fr; gap: 9px; }
 }

@@ -29,6 +29,7 @@ let secuenciaEditor = 0;
 
 export function createCajasEditor(contenedor, {
   modo = 'recepcion', onChange = () => {}, unaSola = false, duplicable = true,
+  claveRecepcion = 'id_orden_detalle',
   textoVacio = 'Aún no hay cajas. Agrega una caja por cada caja física recibida.', titulo = numeroCaja => `Caja ${numeroCaja}`,
 } = {}) {
   const conClasificacion = modo === 'recepcion';
@@ -43,7 +44,7 @@ export function createCajasEditor(contenedor, {
     return cajas.map(caja => ({
       observaciones: caja.observaciones.trim() || null,
       contenidos: caja.contenidos.map(c => (conClasificacion
-        ? { id_orden_detalle: Number(c.clave), cantidad_recibida: numero(c.recibida), cantidad_danada: numero(c.danada), cantidad_incorrecta: numero(c.incorrecta) }
+        ? { [claveRecepcion]: Number(c.clave), cantidad_recibida: numero(c.recibida), cantidad_danada: numero(c.danada), cantidad_incorrecta: numero(c.incorrecta) }
         : { id_modelo: Number(c.clave), cantidad: numero(c.recibida) })),
     }));
   }
@@ -71,7 +72,7 @@ export function createCajasEditor(contenedor, {
       return { ok: false, mensaje: 'Usa cantidades enteras de cero o mayores en las cajas.' };
     }
     let normalizadas;
-    try { normalizadas = normalizarCajas(payload(), modo); } catch (error) { return { ok: false, mensaje: error.message }; }
+    try { normalizadas = normalizarCajas(payload(), modo, claveRecepcion); } catch (error) { return { ok: false, mensaje: error.message }; }
     for (const [clave, total] of totalizarCajas(normalizadas)) {
       const modelo = modelos.find(m => Number(m.clave) === clave);
       if (!modelo) return { ok: false, mensaje: 'Una caja contiene un modelo que no está disponible.' };

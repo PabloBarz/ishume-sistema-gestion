@@ -88,6 +88,20 @@ export async function init() {
       : '<p>Sin documento adjunto</p>';
     return '<section class="orden-consulta-cotizacion"><h4>Cotización registrada</h4>'+filas.map(([dt,dd])=>'<p>'+esc(dt)+': '+esc(dd)+'</p>').join('')+documento+'</section>';
   }
+  function detalleOrden(data) {
+    const productos=consolidarOrden(data).productos;
+    const mime=data.archivo_cotizacion_mime||'';
+    const icono=mime==='application/pdf'?'bi-file-earmark-pdf'
+      :['image/jpeg','image/png'].includes(mime)?'bi-file-earmark-image':'bi-file-earmark';
+    const archivo=data.archivo_cotizacion_url&&data.archivo_cotizacion_nombre
+      ?`<a class="orden-detalle-archivo" href="${esc(data.archivo_cotizacion_url)}" target="_blank" rel="noopener" aria-label="Abrir cotización adjunta: ${esc(data.archivo_cotizacion_nombre)}"><i class="bi ${icono}" aria-hidden="true"></i><span>${esc(data.archivo_cotizacion_nombre)}</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>`
+      :'<p class="orden-detalle-sin-archivo">No se adjuntó cotización</p>';
+    return `<div class="orden-detalle-contenido"><div class="orden-detalle-cabecera"><span class="orden-detalle-codigo">${esc(data.codigo)}</span><span class="badge ${claseEstado(data.estado)}">${esc(data.estado||'Sin estado')}</span></div>
+      <dl class="orden-detalle-proveedor"><div><dt>Proveedor</dt><dd>${esc(data.proveedor)}</dd></div><div><dt>Fecha de emisión</dt><dd>${esc(fecha(data.fecha))}</dd></div></dl>
+      <section class="orden-detalle-acuerdo" aria-label="Condiciones acordadas"><div><span>Importe acordado</span><strong>${data.importe_acordado==null?'Pendiente de acuerdo':esc(moneda(data.importe_acordado))}</strong></div><div><span>Fecha límite de pago</span><strong>${esc(data.fecha_limite_pago?fecha(data.fecha_limite_pago):'Sin definir')}</strong></div><div><span>Entrega estimada</span><strong>${esc(data.fecha_entrega_ofrecida?fecha(data.fecha_entrega_ofrecida):'No indicada')}</strong></div></section>
+      <section class="orden-detalle-documento"><h3>Cotización adjunta</h3>${archivo}</section>
+      <section class="orden-detalle-modelos"><h3>Modelos solicitados</h3><ul>${productos.map(producto=>`<li><span>${esc(producto.modelo)}</span><strong>${formatNumber(producto.cantidad)}</strong></li>`).join('')}</ul></section></div>`;
+  }
   function vistaOrdenCompra(data) {
     const consolidado=consolidarOrden(data);
     return `<dl class="orden-consulta-datos"><div><dt>Orden de compra</dt><dd>${esc(data.codigo)}</dd></div><div><dt>Proveedor</dt><dd>${esc(data.proveedor)}</dd></div><div><dt>Fecha de emisión</dt><dd>${esc(data.fecha)}</dd></div><div><dt>Estado</dt><dd>${esc(data.estado)}</dd></div></dl>${tabla(consolidado.productos)}<p class="orden-consulta-total">Total de unidades: <strong>${formatNumber(consolidado.total)}</strong></p>`;
@@ -323,6 +337,7 @@ export async function init() {
     const esEnvio=titulo==='Orden lista para enviar';
     const subtitulo=esEnvio?row.codigo:`${row.proveedor} · ${row.codigo}`;
     el('inventoryModal').classList.toggle('orden-envio-modal',esEnvio);
+    el('inventoryModal').classList.toggle('orden-detalle-modal',titulo==='Detalle de la orden');
     modal.open(titulo,subtitulo,parrafo('Cargando orden…'),[cerrarBoton()]);
     try{const {data}=await http(`/api/compras-masivas/solicitudes/${row.id_solicitud}`);return turno===consultaModal&&root.isConnected?data:null;}
     catch(error){if(turno===consultaModal){modal.open(titulo,subtitulo,parrafo(error.message),[cerrarBoton()]);showToast(error.message,'error');}return null;}
@@ -349,7 +364,7 @@ export async function init() {
   async function abrirDetalle(row){
     const data=await cargarEnModal(row,'Detalle de la orden');
     if(!data)return;
-    modal.open('Detalle de la orden',`${row.proveedor} · ${row.codigo}`,bloque(`${detalle(data,'orden')}<section class="orden-envio-pasos"><h4>Órdenes internas y PDF</h4>${pdfsOrden(data.ordenes||[],{vistaPrevia:true})}</section>`),[cerrarBoton()]);
+    modal.open('Detalle de la orden',data.codigo,bloque(detalleOrden(data)),[cerrarBoton()]);
   }
   // Ventana única de aprobación: muestra lo que se aprueba y respeta las reglas del backend.
   function abrirAprobacion(row){

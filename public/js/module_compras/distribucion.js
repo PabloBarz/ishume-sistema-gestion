@@ -193,6 +193,7 @@ export async function init() {
     buscar.addEventListener('input', render);
     filtro.addEventListener('change', render);
     await cargar();
+    return cargar;
   }
 
   // ── Detalle de orden: lotes confirmados como sección principal ──
@@ -272,9 +273,10 @@ export async function init() {
     if (!idRecepcion) { mostrarCarga('[data-estado-lote]', null, 'Selecciona un lote confirmado desde Recepciones.', true); return; }
     try {
       const lote = (await http(`${API}/recepciones/${idRecepcion}`)).data;
-      history.replaceState(null, '', `#/distribucion?orden=${lote.id_orden}`);
-      mostrarVista('orden');
-      const recargar = await iniciarDetalleOrden(lote.id_orden);
+      history.replaceState(null, '', lote.id_solicitud
+        ? `#/distribucion?solicitud=${lote.id_solicitud}` : `#/distribucion?orden=${lote.id_orden}`);
+      mostrarVista(lote.id_solicitud ? 'ordenes' : 'orden');
+      const recargar = lote.id_solicitud ? await iniciarListaOrdenes() : await iniciarDetalleOrden(lote.id_orden);
       abrirDistribucion(idRecepcion, { datos: lote, alRegistrar: recargar });
     } catch (error) {
       mostrarCarga('[data-estado-lote]', null, error.status === 404 ? 'La recepción no existe.' : error.message, true);
@@ -286,58 +288,55 @@ export async function init() {
     let lote = datos;
     try { if (!lote) lote = (await http(`${API}/recepciones/${idRecepcion}`)).data; } catch (error) { showToast(error.message, 'error'); return; }
     // Solo los contratos con cantidad pendiente admiten unidades.
-    const vistaLote = { ...lote, modelos: lote.modelos.filter(m => !idDetalle || m.id_recepcion_detalle === idDetalle)
+    const vistaLote = { ...lote, modelos: lote.modelos.filter(m => (!idDetalle || m.id_recepcion_detalle === idDetalle) && m.cantidad_disponible > 0)
       .map(m => ({ ...m, completados: m.contratos.filter(c => !c.cantidad_pendiente).length, contratos: m.contratos.filter(c => c.cantidad_pendiente > 0) })) };
     const idCampo = clave => `dist-${clave.replace(':', '-')}`;
-    const campos = vistaLote.modelos.flatMap(m => m.contratos.map(c => idCampo(clavePar(m.id_recepcion_detalle, c.id_distribucion))));
-    const unModelo = vistaLote.modelos.length === 1 ? vistaLote.modelos[0] : null;
-    const ficha = [['Lote', `${lote.codigo_lote} · ${lote.tipo_lote === 'REP' ? 'Reposición' : 'Recepción'}`], ['Orden de compra', lote.codigo_orden], ['Proveedor', lote.proveedor],
-      ...(unModelo ? [['Modelo', unModelo.modelo], ['Conformes', num(unModelo.cantidad_conforme)], ['Ya distribuidas', num(unModelo.cantidad_distribuida)], ['Disponibles', num(unModelo.cantidad_disponible)]] : [])];
-    const cuerpo = cuerpoModal(`<dl class="distribucion-ficha">${ficha.map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join('')}</dl>
+    let modeloActual = 0;
+    const seleccion = new Map();
+    const claveCantidad = (m, c) => clavePar(m.id_recepcion_detalle, c.id_distribucion);
+    const cuerpo = cuerpoModal(`<div class="dist-wizard" data-dist-wizard>
+      <div class="dist-overall-summary"><div><span>Total seleccionado</span><strong data-total-progress></strong></div><div><span>Modelos completos</span><strong data-models-complete></strong></div></div>
+      <div class="dist-overall-track" role="progressbar" aria-label="Unidades seleccionadas" aria-valuemin="0" aria-valuemax="${vistaLote.modelos.reduce((s,m)=>s+m.cantidad_disponible,0)}" aria-valuenow="0"><span data-overall-bar></span></div>
       ${!lote.habilitada ? `<p class="distribucion-alertas" role="alert">La orden está en estado ${esc(lote.estado_orden)} y no admite nuevas distribuciones.</p>` : ''}
-      ${vistaLote.modelos.map((m) => {
-        const filas = m.contratos.map((c) => {
-          const id = idCampo(clavePar(m.id_recepcion_detalle, c.id_distribucion));
-          return `<tr><td><span class="cell-primary">${esc(c.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${c.id_contrato_api ? `Contrato ${esc(c.id_contrato_api)}` : 'Contrato manual'}${c.fecha_entrega ? ` · Entrega ${esc(fechaCorta(c.fecha_entrega))}` : ''}</span></td>
-            <td class="num">${num(c.cantidad_requerida)}</td><td class="num">${num(c.cantidad_extra)}</td><td class="num"><strong>${num(c.cantidad_asignada)}</strong></td>
-            <td class="num">${num(c.cantidad_distribuida)}</td><td class="num">${num(c.cantidad_pendiente)}</td>
-            <td class="distribucion-campo-cantidad"><label class="visually-hidden" for="${id}">Unidades para ${esc(contratoEtiqueta(c))}</label>
-              <input class="input-custom" id="${id}" type="number" inputmode="numeric" min="0" max="${Math.min(c.cantidad_pendiente, m.cantidad_disponible)}" step="1" placeholder="0"
-              data-cantidad="${clavePar(m.id_recepcion_detalle, c.id_distribucion)}"${!lote.habilitada || !m.cantidad_disponible ? ' disabled' : ''}>
-              <small class="field-error" id="err-${id}" role="alert"></small></td></tr>`;
-        }).join('');
-        const aviso = !m.cantidad_disponible ? 'Todas las unidades conformes de este modelo ya fueron distribuidas.'
-          : !m.contratos.length ? 'Ningún contrato tiene unidades pendientes de este modelo; las disponibles quedan como excedente.'
-            : m.cantidad_sin_contrato ? `${num(m.cantidad_sin_contrato)} unidades no tienen contrato pendiente y quedarán como excedente.` : '';
-        return `<section class="distribucion-modelo">${unModelo ? '' : `<p class="cell-primary">${esc(m.modelo)} <span class="cell-secondary">Conformes ${num(m.cantidad_conforme)} · Distribuidas ${num(m.cantidad_distribuida)} · Disponibles ${num(m.cantidad_disponible)}</span></p>`}
-          ${m.contratos.length ? `<div class="table-scroll">${tabla([['Colegio'], ['Requerido', 1], ['Extra', 1], ['Asignado', 1], ['Distribuido', 1], ['Pendiente', 1], ['A distribuir']], filas, 'distribucion-tabla-modal distribucion-tabla-apilable')}</div>` : ''}
-          ${m.completados ? `<p class="cell-secondary">${num(m.completados)} ${m.completados === 1 ? 'contrato ya completó' : 'contratos ya completaron'} lo planificado.</p>` : ''}
-          ${aviso ? `<p class="distribucion-nota">${esc(aviso)}</p>` : ''}
-          ${m.contratos.length && m.cantidad_disponible ? `<div class="chart-bar-item distribucion-seleccion" data-seleccion="${m.id_recepcion_detalle}"><div class="chart-bar-label"><span data-seleccion-texto></span><strong data-seleccion-total></strong></div><div class="chart-bar-track"><div class="chart-bar-fill" style="width:0%"></div></div></div>` : ''}
-        </section>`;
-      }).join('') || '<p class="distribucion-vacio">Este lote no tiene unidades para distribuir.</p>'}
-      <div class="distribucion-observacion"><label class="form-label-custom" for="distribucionObservacion">Observación (opcional)</label>
-        <input class="input-custom" id="distribucionObservacion" type="text" maxlength="255" autocomplete="off"><small class="field-error" id="err-distribucionObservacion" role="alert"></small></div>`);
-
-    etiquetar(cuerpo);
-    const cantidades = () => new Map([...cuerpo.querySelectorAll('[data-cantidad]')].map(input => [input.dataset.cantidad, leerCantidad(input.value)]));
+      <label class="dist-model-label" for="distModelo">Modelo</label><select class="input-custom" id="distModelo" data-model-select aria-label="Seleccionar modelo">${vistaLote.modelos.map((m,i)=>`<option value="${i}">${esc(m.modelo)} · ${num(m.cantidad_disponible)} disponibles</option>`).join('')}</select>
+      <section class="dist-active-model" data-active-model></section>
+      ${vistaLote.modelos.length > 1 ? '<nav class="dist-model-nav" aria-label="Navegación entre modelos"><button type="button" class="btn-cancel" data-model-prev>Anterior</button><span data-model-position></span><button type="button" class="btn-cancel" data-model-next>Siguiente</button></nav>' : ''}
+      <details class="dist-observation"><summary>Agregar observación (opcional)</summary><div><input class="input-custom" id="distribucionObservacion" type="text" maxlength="255" autocomplete="off"><small class="field-error" id="err-distribucionObservacion" role="alert"></small></div></details>
+    </div>`);
+    const wizard = cuerpo.querySelector('[data-dist-wizard]');
+    const selector = wizard.querySelector('[data-model-select]');
+    const activeModel = wizard.querySelector('[data-active-model]');
+    const cantidades = () => new Map([...seleccion].map(([key, value]) => [key, leerCantidad(value)]));
+    const totalDisponible = vistaLote.modelos.reduce((s, m) => s + m.cantidad_disponible, 0);
+    const sumaModelo = (m) => m.contratos.reduce((s,c)=>{const valor=leerCantidad(seleccion.get(claveCantidad(m,c)));return s+(valor===null?0:valor);},0);
+    const renderModelo = () => {
+      const m = vistaLote.modelos[modeloActual];
+      if (!m) { activeModel.innerHTML = '<p class="distribucion-vacio">Este lote no tiene unidades para distribuir.</p>'; return; }
+      const asignado = sumaModelo(m), restantes = Math.max(0,m.cantidad_disponible-asignado);
+      activeModel.innerHTML = `<div class="dist-model-progress"><div class="dist-model-heading"><strong>${esc(m.modelo)}</strong><span class="dist-model-state" data-model-state${restantes?' hidden':''}>Completo</span></div><div class="dist-model-count"><strong><span data-model-assigned>${num(asignado)}</span> <span>de ${num(m.cantidad_disponible)} unidades</span></strong><span data-model-remaining>${restantes ? `${num(restantes)} sin asignar` : `${num(asignado)} asignadas`}</span></div><div class="dist-overall-track" data-model-track role="progressbar" aria-label="Avance de ${esc(m.modelo)}" aria-valuemin="0" aria-valuemax="${m.cantidad_disponible}" aria-valuenow="${asignado}"><span data-model-bar style="width:${m.cantidad_disponible?Math.min(100,Math.round(asignado*100/m.cantidad_disponible)):0}%"></span></div><small class="field-error dist-model-error" data-model-error role="alert" hidden></small><div class="dist-model-actions"><button type="button" class="btn-cancel" data-clear-model>Limpiar</button><button type="button" class="dist-assign-all" data-assign-all>Asignar todo</button></div></div>
+        <div class="dist-school-list" aria-label="Colegios con pendiente para este modelo">${m.contratos.length ? m.contratos.map(c=>{const key=claveCantidad(m,c), id=idCampo(key), raw=seleccion.has(key)?String(seleccion.get(key)):'0', parsed=leerCantidad(raw), val=parsed===null?0:parsed;return `<div class="dist-school-row"><div class="dist-school-name"><strong>${esc(c.colegio||'Colegio sin nombre')}</strong><span data-row-pending="${key}">Pendiente: ${num(c.cantidad_pendiente-val)} de ${num(c.cantidad_pendiente)}</span></div><div class="dist-quantity-control"><button type="button" data-step="-1" data-key="${key}" aria-label="Quitar una unidad" ${val<=0||parsed===null||!lote.habilitada?'disabled':''}>−</button><input class="input-custom" id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(raw)}" data-cantidad="${key}" aria-label="Unidades para ${esc(c.colegio||'Colegio sin nombre')}" ${!lote.habilitada?'disabled':''}><button type="button" data-step="1" data-key="${key}" aria-label="Agregar una unidad" ${val>=c.cantidad_pendiente||parsed===null||!lote.habilitada?'disabled':''}>+</button></div><small class="field-error" id="err-${id}" role="alert"></small></div>`}).join(''):'<p class="distribucion-nota">Ningún colegio tiene unidades pendientes de este modelo.</p>'}</div>`;
+      const progress = activeModel.querySelector('.dist-model-progress');
+      progress.querySelector('[data-assign-all]').disabled = !lote.habilitada || !restantes || !m.contratos.length;
+      progress.querySelector('[data-clear-model]').disabled = !asignado;
+    };
     let payloadPendiente = null; // se conserva tras un error de red para reintentar sin duplicar
     let enviando = false;
 
     // Resumen dinámico por modelo: seleccionadas frente a disponibles del lote.
     const actualizarResumen = () => {
-      const { errores, porModelo, total } = validarDistribucionLote(vistaLote, cantidades());
-      for (const m of vistaLote.modelos) {
-        const bloque = cuerpo.querySelector(`[data-seleccion="${m.id_recepcion_detalle}"]`);
-        if (!bloque) continue;
-        const suma = porModelo.get(m.id_recepcion_detalle) || 0;
-        const error = errores.find(e => e.modelo === m.id_recepcion_detalle);
-        bloque.classList.toggle('distribucion-error', Boolean(error));
-        bloque.querySelector('[data-seleccion-texto]').textContent = error ? error.mensaje
-          : `Quedarán ${num(Math.max(0, m.cantidad_disponible - suma))} disponibles en el lote`;
-        bloque.querySelector('[data-seleccion-total]').textContent = `${num(suma)} de ${num(m.cantidad_disponible)} seleccionadas`;
-        bloque.querySelector('.chart-bar-fill').style.width = `${Math.min(100, Math.round(suma * 100 / m.cantidad_disponible))}%`;
-      }
+      const { errores, total } = validarDistribucionLote(vistaLote, cantidades());
+      const completos = vistaLote.modelos.filter(m => m.cantidad_disponible > 0 && sumaModelo(m) >= m.cantidad_disponible).length;
+      wizard.querySelector('[data-total-progress]').textContent = `${num(total)} de ${num(totalDisponible)} seleccionadas`;
+      wizard.querySelector('[data-models-complete]').textContent = `${completos} de ${vistaLote.modelos.length}`;
+      const position = wizard.querySelector('[data-model-position]');
+      if (position) position.textContent = `${modeloActual + 1} de ${vistaLote.modelos.length}`;
+      const previous = wizard.querySelector('[data-model-prev]');
+      const next = wizard.querySelector('[data-model-next]');
+      if (previous) previous.disabled = modeloActual === 0;
+      if (next) next.disabled = modeloActual === vistaLote.modelos.length - 1;
+      wizard.querySelector('[data-overall-bar]').style.width = `${totalDisponible ? Math.min(100, Math.round(total * 100 / totalDisponible)) : 0}%`;
+      const track = wizard.querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(total));
+      actualizarModeloActual();
       revisar.disabled = !lote.habilitada || total === 0 || errores.length > 0;
     };
     // Error bajo el campo con setError/clearErrors (patrón err-{id} de utils.js); se limpia al corregir.
@@ -346,48 +345,139 @@ export async function init() {
       const error = validarDistribucionLote(vistaLote, new Map([[clave, leerCantidad(input.value)]])).errores.find(e => e.clave === clave);
       if (error) setError(input.id, `err-${input.id}`, error.mensaje); else clearErrors([input.id]);
     };
+    const ajustarCantidad = (clave, cambio, input) => {
+      const m = vistaLote.modelos[modeloActual];
+      const c = m?.contratos.find(x => claveCantidad(m, x) === clave);
+      if (!m || !c) return;
+      const parsed = leerCantidad(input.value);
+      if (parsed === null) return;
+      const max = Math.min(c.cantidad_pendiente, Math.max(0, m.cantidad_disponible - (sumaModelo(m) - parsed)));
+      const cantidad = Math.max(0, Math.min(max, parsed + cambio));
+      seleccion.set(clave, cantidad);
+      input.value = String(cantidad);
+      clearErrors([input.id]);
+      payloadPendiente = null;
+      actualizarResumen();
+    };
+    const actualizarModeloActual = () => {
+      const m = vistaLote.modelos[modeloActual];
+      if (!m) return;
+      const asignado = sumaModelo(m);
+      const restantes = Math.max(0, m.cantidad_disponible - asignado);
+      const porcentaje = m.cantidad_disponible ? Math.min(100, Math.round(asignado * 100 / m.cantidad_disponible)) : 0;
+      activeModel.querySelector('[data-model-assigned]').textContent = num(asignado);
+      activeModel.querySelector('[data-model-remaining]').textContent = restantes ? `${num(restantes)} sin asignar` : `${num(asignado)} asignadas`;
+      activeModel.querySelector('[data-model-state]').hidden = restantes > 0;
+      activeModel.querySelector('[data-model-bar]').style.width = `${porcentaje}%`;
+      activeModel.querySelector('[data-model-track]').setAttribute('aria-valuenow', String(asignado));
+      const errorModelo = validarDistribucionLote(vistaLote, cantidades()).errores.find(error => error.modelo === m.id_recepcion_detalle);
+      const mensajeError = activeModel.querySelector('[data-model-error]');
+      mensajeError.textContent = errorModelo?.mensaje || '';
+      mensajeError.hidden = !errorModelo;
+      for (const c of m.contratos) {
+        const key = claveCantidad(m, c);
+        const input = [...activeModel.querySelectorAll('[data-cantidad]')].find(field => field.dataset.cantidad === key);
+        if (!input) continue;
+        const parsed = leerCantidad(input.value);
+        const valor = parsed === null ? 0 : parsed;
+        activeModel.querySelector(`[data-row-pending="${key}"]`).textContent = `Pendiente: ${num(Math.max(0, c.cantidad_pendiente - valor))} de ${num(c.cantidad_pendiente)}`;
+        const otros = asignado - valor;
+        const max = Math.min(c.cantidad_pendiente, Math.max(0, m.cantidad_disponible - otros));
+        const controles = [...activeModel.querySelectorAll('[data-key]')].filter(button => button.dataset.key === key);
+        const menos = controles.find(button => button.dataset.step === '-1');
+        const mas = controles.find(button => button.dataset.step === '1');
+        menos.disabled = !lote.habilitada || parsed === null || valor <= 0;
+        mas.disabled = !lote.habilitada || parsed === null || valor >= max;
+      }
+      activeModel.querySelector('[data-assign-all]').disabled = !lote.habilitada || !restantes || !m.contratos.length;
+      activeModel.querySelector('[data-clear-model]').disabled = !asignado;
+    };
     cuerpo.addEventListener('input', (event) => {
       payloadPendiente = null;
-      if (event.target.matches('[data-cantidad]')) validarCampo(event.target);
+      if (event.target.matches('[data-cantidad]')) {
+        seleccion.set(event.target.dataset.cantidad, event.target.value);
+        if (leerCantidad(event.target.value) !== null) clearErrors([event.target.id]);
+      }
       if (event.target.id === 'distribucionObservacion') clearErrors(['distribucionObservacion']);
       actualizarResumen();
     });
+    cuerpo.addEventListener('change', event => {
+      if (!event.target.matches('[data-cantidad]')) return;
+      seleccion.set(event.target.dataset.cantidad, event.target.value);
+      validarCampo(event.target);
+      actualizarResumen();
+    });
+    selector.addEventListener('change', () => {
+      modeloActual = Number(selector.value);
+      renderModelo();
+      cuerpo.querySelectorAll('[data-cantidad]').forEach(validarCampo);
+      actualizarResumen();
+    });
+    cuerpo.addEventListener('wheel', event => {
+      const input = event.target.closest('[data-cantidad]');
+      if (!input) return;
+      event.preventDefault();
+      if (!lote.habilitada || !event.deltaY) return;
+      ajustarCantidad(input.dataset.cantidad, event.deltaY < 0 ? 1 : -1, input);
+    }, { passive: false });
+    cuerpo.addEventListener('click', (event) => {
+      const step = event.target.closest('[data-step]');
+      if (step) {
+        const input = activeModel.querySelector(`[data-cantidad="${step.dataset.key}"]`);
+        if (input) ajustarCantidad(step.dataset.key, Number(step.dataset.step), input);
+      }
+      if (event.target.closest('[data-assign-all]')) {
+        const m = vistaLote.modelos[modeloActual]; let room = Math.max(0, m.cantidad_disponible - sumaModelo(m));
+        for (const c of m.contratos) { const key=claveCantidad(m,c), parsed=leerCantidad(seleccion.get(key)), current=parsed===null?0:parsed, add=Math.min(room,Math.max(0,c.cantidad_pendiente-current)); seleccion.set(key,current+add); room-=add; }
+        for (const input of activeModel.querySelectorAll('[data-cantidad]')) { input.value = String(seleccion.get(input.dataset.cantidad) ?? 0); clearErrors([input.id]); }
+        actualizarResumen();
+      }
+      if (event.target.closest('[data-clear-model]')) {
+        const m = vistaLote.modelos[modeloActual]; for (const c of m.contratos) { const key=claveCantidad(m,c); seleccion.delete(key); }
+        for (const input of activeModel.querySelectorAll('[data-cantidad]')) { input.value = '0'; clearErrors([input.id]); }
+        actualizarResumen();
+      }
+      if (event.target.closest('[data-model-prev]') || event.target.closest('[data-model-next]')) {
+        cuerpo.querySelectorAll('[data-cantidad]').forEach(validarCampo);
+        if (validarDistribucionLote(vistaLote,cantidades()).errores.length) return;
+        if (event.target.closest('[data-model-prev]')) { modeloActual=Math.max(0,modeloActual-1); selector.value=String(modeloActual); renderModelo(); }
+        else { modeloActual=Math.min(vistaLote.modelos.length-1,modeloActual+1); selector.value=String(modeloActual); renderModelo(); }
+      }
+    });
 
-    const cancelar = modal.createButton('Cancelar', 'btn-cancel', () => modal.close());
+    const cancelar = modal.createButton('Cancelar selección', 'btn-cancel', () => modal.close());
     const revisar = modal.createButton('Revisar distribución', 'btn-primary-action', () => revisarDistribucion());
     revisar.dataset.requiresPermission = 'distribucion.registrar';
     const titulo = 'Distribuir unidades';
-    const subtitulo = unModelo ? `${lote.codigo_lote} · ${unModelo.modelo}` : lote.codigo_lote;
-    const abrirFormulario = () => modal.open(titulo, subtitulo, cuerpo, [cancelar, revisar]);
+    const abrirFormulario = () => modal.open(titulo, `${lote.codigo_lote} · ${lote.codigo_orden} · ${lote.proveedor}`, cuerpo, [cancelar, revisar]);
 
     async function revisarDistribucion() {
-      clearErrors([...campos, 'distribucionObservacion']);
-      cuerpo.querySelectorAll('[data-cantidad]').forEach(validarCampo);
+      clearErrors([...cuerpo.querySelectorAll('[data-cantidad]')].map(input=>input.id).concat('distribucionObservacion'));
       const nota = cuerpo.querySelector('#distribucionObservacion').value.trim();
       if (nota.length > 255) { setError('distribucionObservacion', 'err-distribucionObservacion', 'Máximo 255 caracteres.'); return; }
       const { errores, items, total } = validarDistribucionLote(vistaLote, cantidades());
       if (errores.length || !total) {
-        if (!total && campos[0]) setError(campos[0], `err-${campos[0]}`, 'Indica cuántas unidades recibirá al menos un contrato.');
+        if (!total) {
+          const primerCampo = cuerpo.querySelector('[data-cantidad]');
+          if (primerCampo) setError(primerCampo.id, `err-${primerCampo.id}`, 'Indica cuántas unidades recibirá al menos un colegio.');
+          else showToast('No hay colegios con unidades pendientes para distribuir.', 'warning');
+        }
         actualizarResumen();
         return;
       }
       const payload = payloadPendiente || construirPayload(items, lote.pares, nota);
-      const lineas = items.map((item) => {
-        const m = vistaLote.modelos.find(x => x.id_recepcion_detalle === item.id_recepcion_detalle);
-        const c = m.contratos.find(x => x.id_distribucion === item.id_distribucion);
-        return `• ${c.colegio}${unModelo ? '' : ` (${m.modelo})`}: ${num(item.cantidad)} ${item.cantidad === 1 ? 'unidad' : 'unidades'} — pendiente después: ${num(c.cantidad_pendiente - item.cantidad)}`;
-      });
-      const quedan = vistaLote.modelos.reduce((s, m) => s + m.cantidad_disponible, 0) - total;
-      // Revisión con el componente de confirmación existente del modal compartido.
-      const confirmado = await modal.confirm({
-        title: 'Revisar distribución', subtitle: `Lote ${lote.codigo_lote} · Orden ${lote.codigo_orden}`,
-        message: [`Se distribuirán ${num(total)} unidades conformes:`, ...lineas, '',
-          quedan ? `Quedarán ${num(quedan)} unidades disponibles en el lote.` : 'El lote quedará completamente distribuido.',
-          ...(nota ? [`Observación: ${nota}`] : []), 'Esta operación no genera movimientos de Kardex.'].join('\n'),
-        confirmLabel: 'Confirmar distribución', cancelLabel: 'Volver a editar',
-      });
-      if (!confirmado) { abrirFormulario(); return; }
-      await registrar(payload);
+      const grupos = vistaLote.modelos.map(m=>({ modelo:m, filas:items.filter(i=>i.id_recepcion_detalle===m.id_recepcion_detalle).map(i=>({item:i,contrato:m.contratos.find(c=>c.id_distribucion===i.id_distribucion)})) })).filter(g=>g.filas.length);
+      const colegios = new Set(items.map(i=>{const c=vistaLote.modelos.find(m=>m.id_recepcion_detalle===i.id_recepcion_detalle)?.contratos.find(x=>x.id_distribucion===i.id_distribucion);return c?.id_contrato_api?`api:${c.id_contrato_api}`:`nombre:${normalizar(c?.colegio)}`})).size;
+      const quedan = totalDisponible-total;
+      const review = cuerpoModal(`<section class="dist-review"><div class="dist-review-kpis"><div><span>Unidades</span><strong>${num(total)}</strong></div><div><span>Modelos</span><strong>${grupos.length}</strong></div><div><span>Colegios</span><strong>${num(colegios)}</strong></div></div>
+        <div class="dist-review-list" data-review-list>${grupos.map((g,i)=>`<section class="dist-review-model" ${i>=3?'hidden':''}><header><strong>${esc(g.modelo.modelo)}</strong><b>${num(g.filas.reduce((s,x)=>s+x.item.cantidad,0))} uds.</b></header>${g.filas.map(x=>`<div class="dist-review-row"><span>${esc(x.contrato.colegio||'Colegio sin nombre')}</span><strong>${num(x.item.cantidad)}</strong></div>`).join('')}</section>`).join('')}</div>
+        ${grupos.length>3?'<button type="button" class="dist-show-more" data-review-more>Ver más</button>':''}<p class="dist-review-status">${quedan?`Quedarán ${num(quedan)} unidades sin asignar`:'Todas las unidades están asignadas'}</p>${nota?`<p class="dist-review-note">${esc(nota)}</p>`:''}</section>`);
+      const more = review.querySelector('[data-review-more]');
+      more?.addEventListener('click',()=>{const hidden=[...review.querySelectorAll('.dist-review-model[hidden]')]; const expand=Boolean(hidden.length); review.querySelectorAll('.dist-review-model').forEach((el,i)=>{el.hidden=!expand&&i>=3;});more.textContent=expand?'Ver menos':'Ver más';});
+      const volver = modal.createButton('Volver a editar', 'btn-cancel', abrirFormulario);
+      const confirmar = modal.createButton('Confirmar distribución', 'btn-primary-action', () => registrar(payload));
+      confirmar.dataset.requiresPermission='distribucion.registrar';
+      modal.open('Revisar distribución', `${lote.codigo_lote} · ${lote.codigo_orden} · ${lote.proveedor}`, review, [volver, confirmar]);
     }
 
     async function registrar(payload) {
@@ -395,8 +485,12 @@ export async function init() {
       enviando = true;
       payloadPendiente = payload;
       try {
-        const { data } = await http(`${API}/ordenes/${lote.id_orden}/asignaciones`, 'POST', payload);
+        const endpoint = lote.id_solicitud
+          ? `${API}/solicitudes/${lote.id_solicitud}/asignaciones`
+          : `${API}/ordenes/${lote.id_orden}/asignaciones`;
+        const { data } = await http(endpoint, 'POST', payload);
         payloadPendiente = null;
+        modal.close();
         showToast(data?.mensaje || 'Distribución registrada.', data?.repetida ? 'info' : 'success');
         await alRegistrar();
       } catch (error) {
@@ -413,7 +507,7 @@ export async function init() {
       } finally { enviando = false; }
     }
 
-    abrirFormulario();
+    renderModelo(); abrirFormulario();
     actualizarResumen();
   }
 

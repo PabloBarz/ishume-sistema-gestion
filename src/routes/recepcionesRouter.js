@@ -17,5 +17,7 @@ router.post('/ordenes/:ordenId/recepciones/:recepcionId/cancelar', csrfProtectio
 router.get('/solicitudes/:solicitudId', requireAuthentication, requirePermission('compras.consultar'), recepcionesController.obtener);
 router.get('/solicitudes/:solicitudId/recepciones/:recepcionId', requireAuthentication, requirePermission('compras.consultar'), recepcionesController.detalle);
 router.post('/solicitudes/:solicitudId', csrfProtection, requireAuthentication, requirePermission('recepciones.registrar'), recepcion('registrar_recepcion', req => req.params.solicitudId), recepcionesController.registrar);
+router.post('/solicitudes/:solicitudId/recepciones/:recepcionId/confirmar', csrfProtection, requireAuthentication, requirePermission('recepciones.registrar'), recepcion('confirmar_recepcion', req => req.params.recepcionId), recepcionesController.confirmarSolicitud);
+router.post('/solicitudes/:solicitudId/recepciones/:recepcionId/cancelar', csrfProtection, requireAuthentication, requirePermission('recepciones.registrar'), recepcion('cancelar_recepcion', req => req.params.recepcionId), recepcionesController.cancelarSolicitud);
 
 export default router;

@@ -23,9 +23,9 @@ const unidades = valor => `${numero(valor)} ${Number(valor) === 1 ? 'unidad' : '
 const tono = estado => claseEstado(estado).replace('badge-', '');
 const vacio = (icono, texto) => `<div class="empty-state dashboard-vacio"><i class="bi ${icono}" aria-hidden="true"></i><p>${esc(texto)}</p></div>`;
 // Sin recepciones.registrar el enlace abre las entradas registradas (consulta) en vez del registro.
-const enlaceRecepcion = item => item?.id_orden && item?.id_solicitud
-  ? `#/recepciones/${hasPermission('recepciones.registrar') ? 'registrar' : 'entradas'}?orden=${encodeURIComponent(item.id_orden)}&solicitud=${encodeURIComponent(item.id_solicitud)}`
-  : '#/recepciones';
+const enlaceRecepcion = item => item?.id_solicitud
+  ? `#/recepciones/${hasPermission('recepciones.registrar') ? 'registrar' : 'entradas'}?${item.id_orden ? `orden=${encodeURIComponent(item.id_orden)}&` : ''}solicitud=${encodeURIComponent(item.id_solicitud)}`
+  : item?.id_orden ? `#/recepciones/${hasPermission('recepciones.registrar') ? 'registrar' : 'entradas'}?orden=${encodeURIComponent(item.id_orden)}` : '#/recepciones';
 const metrica = (etiqueta, valor, nota = '') => `<div><dt>${esc(etiqueta)}</dt><dd>${numero(valor)}</dd>${nota ? `<p>${esc(nota)}</p>` : ''}</div>`;
 
 export function textoPeriodo(periodo, fechaDesde) {
