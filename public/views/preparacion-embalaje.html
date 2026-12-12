@@ -1,5 +1,5 @@
 <section class="distribucion-page prep-emb-page" id="preparacionEmbalajeModulo" aria-labelledby="prepEmbTitulo">
-<header class="page-header"><div><h1 class="page-title" id="prepEmbTitulo">Preparaci&oacute;n y embalaje</h1><p class="distribucion-subtitulo">Registra lo que se prepara de cada contrato y gu&aacute;rdalo en sus cajas f&iacute;sicas (CD-) con su QR, sin cambiar de pantalla. Preparar no embala: las unidades preparadas quedan disponibles para las cajas.</p></div></header>
+<header class="page-header"><div><h1 class="page-title" id="prepEmbTitulo">Preparaci&oacute;n y embalaje</h1><p class="distribucion-subtitulo">Registra avances y coloca las unidades preparadas en cajas del contrato.</p></div></header>
 
 <section class="distribucion-vista" data-vista="contratos" hidden aria-label="Contratos en preparación y embalaje">
 <p class="distribucion-mensaje" data-estado-contratos role="status" aria-live="polite">Cargando contratos...</p>
@@ -27,9 +27,9 @@
 <p class="distribucion-mensaje distribucion-vacio-panel" data-estado-embalaje role="status" hidden></p>
 <div data-contenido-embalaje>
 <p class="distribucion-nota distribucion-vacio-panel" data-nota-embalaje></p>
-<section class="prep-emb-nuevas distribucion-vacio-panel" aria-labelledby="prepEmbNuevasTitulo" data-panel-nueva data-requires-permission="embalaje.gestionar" hidden><div class="prep-emb-subencabezado"><h4 id="prepEmbNuevasTitulo">Nuevas cajas</h4><button class="btn-secondary-action" type="button" data-una-por-modelo><i class="bi bi-boxes" aria-hidden="true"></i> Una caja por modelo pendiente</button></div>
+<details class="prep-emb-nuevas distribucion-vacio-panel" aria-labelledby="prepEmbNuevasTitulo" data-panel-nueva data-requires-permission="embalaje.gestionar" hidden><summary><h4 id="prepEmbNuevasTitulo"><i class="bi bi-plus-circle" aria-hidden="true"></i> Crear cajas</h4><span>Agregar unidades preparadas a cajas nuevas</span></summary><div class="prep-emb-nuevas-contenido"><div class="prep-emb-subencabezado"><span class="cell-secondary">Agrega los modelos y sus cantidades.</span><button class="btn-secondary-action" type="button" data-una-por-modelo><i class="bi bi-boxes" aria-hidden="true"></i> Una caja por modelo</button></div>
 <div class="caja-editor" data-editor-nuevas></div>
-<div class="embalaje-guardar"><p class="prep-emb-ayuda">Solo puedes embalar unidades ya preparadas. Una caja puede llevar varios modelos y un modelo puede repartirse en varias cajas. Los c&oacute;digos CD- se asignan al guardar.</p><button class="btn-primary-action" type="button" data-guardar-cajas><i class="bi bi-save" aria-hidden="true"></i> Guardar cajas</button></div></section>
+<div class="embalaje-guardar"><button class="btn-primary-action" type="button" data-guardar-cajas><i class="bi bi-save" aria-hidden="true"></i> Guardar cajas</button></div></div></details>
 <div class="embalaje-cajas distribucion-vacio-panel" data-cajas-activas></div>
 <details class="prep-emb-anuladas distribucion-vacio-panel" data-panel-anuladas hidden><summary>Cajas anuladas <span data-anuladas-conteo></span></summary><p class="distribucion-nota">Las cajas anuladas conservan su c&oacute;digo y contenido, pero no cuentan como embaladas ni se imprimen.</p><div class="embalaje-cajas" data-cajas-anuladas></div></details>
 </div></section>

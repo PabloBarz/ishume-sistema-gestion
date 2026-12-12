@@ -20,21 +20,54 @@ export function codigoDesdeHash(hash = globalThis.location?.hash || '') {
   return analizarCodigoCaja(params.get('codigo') || '');
 }
 
-const celda = (valor, numerica) => `<td${numerica ? ' class="num"' : ''}>${esc(typeof valor === 'number' ? formatNumber(valor) : valor)}</td>`;
+function tonoColumna(texto = '', titulo = '') {
+  const nombre = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const seccion = titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/incidencia/.test(seccion) && /unidad|repuesta/.test(nombre)) return 'danger';
+  if (/danad|incorrect|incidencia|anulad|cancelad/.test(nombre)) return 'danger';
+  if (/pendiente|por confirmar/.test(nombre)) return 'warning';
+  if (/conforme|recibid|repuest|embalad|despachad|confirmad/.test(nombre)) return 'success';
+  if (/a despachar|destino|contrato|colegio|lote|llegaron|unidades/.test(nombre)) return 'info';
+  return '';
+}
+
+function tonoEvento(evento = '') {
+  const nombre = evento.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/incidencia|anulad|cancelad|incorrect|danad/.test(nombre)) return 'danger';
+  if (/pendiente|borrador|espera/.test(nombre)) return 'warning';
+  return 'success';
+}
+
+const celda = (valor, columna, titulo) => {
+  const numerica = Boolean(columna?.numerica);
+  const tono = numerica ? tonoColumna(columna.texto, titulo) : '';
+  const contenido = esc(typeof valor === 'number' ? formatNumber(valor) : valor);
+  return `<td${numerica ? ' class="num"' : ''}>${numerica
+    ? `<span class="caja-valor-num${tono ? ` caja-valor-num--${tono}` : ''}">${contenido}</span>` : contenido}</td>`;
+};
+
+function claseSeccion(titulo = '') {
+  const nombre = titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/contenido/.test(nombre)) return 'caja-seccion--contenido';
+  if (/incidencia/.test(nombre)) return 'caja-seccion--incidencias';
+  if (/distribucion/.test(nombre)) return 'caja-seccion--distribucion';
+  if (/embalaje/.test(nombre)) return 'caja-seccion--embalaje';
+  return '';
+}
 
 function seccionHtml(seccion, indice) {
   const id = `cajaSeccion${indice}`;
   const filas = seccion.filas.length
-    ? seccion.filas.map(fila => `<tr>${fila.map((valor, i) => celda(valor, seccion.columnas[i]?.numerica)).join('')}</tr>`).join('')
+    ? seccion.filas.map(fila => `<tr>${fila.map((valor, i) => celda(valor, seccion.columnas[i], seccion.titulo)).join('')}</tr>`).join('')
     : `<tr><td colspan="${Math.max(1, seccion.columnas.length)}" class="cell-secondary">Sin registros.</td></tr>`;
-  return `<section class="card-panel" aria-labelledby="${id}"><div class="panel-header"><h3 class="panel-title" id="${id}">${esc(seccion.titulo)}</h3></div>
+  return `<section class="card-panel caja-seccion ${claseSeccion(seccion.titulo)}" aria-labelledby="${id}"><div class="panel-header"><h3 class="panel-title" id="${id}">${esc(seccion.titulo)}</h3></div>
     ${seccion.nota ? `<p class="distribucion-nota distribucion-vacio-panel">${esc(seccion.nota)}</p>` : ''}
     <div class="table-scroll">${tabla(seccion.columnas.map(col => [esc(col.texto), col.numerica]), filas, 'distribucion-tabla-apilable')}</div></section>`;
 }
 
 function historialHtml(historial) {
   if (!historial.length) return '<p class="distribucion-nota distribucion-vacio-panel">Aún no hay acontecimientos registrados para esta caja.</p>';
-  return `<ol class="caja-historial">${historial.map(evento => `<li class="caja-historial-paso">
+  return `<ol class="caja-historial">${historial.map(evento => `<li class="caja-historial-paso caja-historial-paso--${tonoEvento(evento.evento)}">
     <span class="caja-historial-marca" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
     <div class="caja-historial-contenido"><div class="caja-historial-cabecera"><h4>${esc(evento.evento)}</h4><span class="cell-secondary">${esc(evento.fecha ? fechaHora(evento.fecha) : '')}</span></div>
     ${evento.detalle ? `<p class="caja-historial-texto">${esc(evento.detalle)}</p>` : ''}</div></li>`).join('')}</ol>`;
@@ -43,6 +76,7 @@ function historialHtml(historial) {
 // Ficha completa de la caja. Todo texto recibido se escapa: la vista nunca interpreta HTML del servidor.
 export function fichaHtml(caja) {
   const tipo = ETIQUETAS_TIPO_CAJA[caja.tipo] || 'Caja';
+  const sinIncidencias = caja.tipo === 'recepcion' && !caja.secciones.some(seccion => /incidencia/i.test(seccion.titulo));
   const resumen = caja.resumen.length
     ? `<dl class="distribucion-ficha">${caja.resumen.map(item => `<div><dt>${esc(item.etiqueta)}</dt><dd>${esc(item.valor || '—')}</dd></div>`).join('')}</dl>`
     : '<p class="distribucion-nota">Sin datos adicionales.</p>';
@@ -56,6 +90,7 @@ export function fichaHtml(caja) {
       ${caja.titulo ? `<p>${esc(caja.titulo)}${caja.subtitulo ? ` · ${esc(caja.subtitulo)}` : ''}</p>` : ''}
     </div><button class="btn-secondary-action" type="button" data-actualizar><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar</button></header>
     ${caja.aviso ? `<p class="distribucion-error caja-aviso" role="alert"><i class="bi bi-exclamation-octagon" aria-hidden="true"></i> ${esc(caja.aviso)}</p>` : ''}
+    ${sinIncidencias ? '<p class="caja-incidencias-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> Sin incidencias</p>' : ''}
     <section class="card-panel" aria-labelledby="cajaDatosTitulo"><div class="panel-header"><h3 class="panel-title" id="cajaDatosTitulo">Datos de la caja</h3></div>
       <div class="distribucion-vacio-panel">${resumen}</div></section>
     ${caja.secciones.map(seccionHtml).join('')}

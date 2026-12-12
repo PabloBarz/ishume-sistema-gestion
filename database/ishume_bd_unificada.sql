@@ -353,9 +353,11 @@ CREATE TABLE recepciones (
     OR (id_orden IS NULL AND id_solicitud IS NOT NULL)
   ),
   CONSTRAINT fk_recepcion_orden FOREIGN KEY (id_orden)
-    REFERENCES ordenes_compra(id_orden) ON UPDATE CASCADE ON DELETE RESTRICT,
+  REFERENCES ordenes_compra(id_orden)
+  ON UPDATE RESTRICT ON DELETE RESTRICT,
   CONSTRAINT fk_recepcion_solicitud FOREIGN KEY (id_solicitud)
-    REFERENCES solicitudes_cotizacion(id_solicitud) ON UPDATE CASCADE ON DELETE RESTRICT
+    REFERENCES solicitudes_cotizacion(id_solicitud)
+    ON UPDATE RESTRICT ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- 16. Cantidades por producto dentro de cada lote, incluidas incidencias.

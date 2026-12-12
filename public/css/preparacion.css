@@ -3,12 +3,62 @@
    Reutiliza la disposición de Distribución (.distribucion-*), .card-panel, .table-custom,
    .stat-card-inline, .chart-bar-* y el modal compartido #inventoryModal. Aquí solo va lo propio.
 ══════════════════════════════════════════ */
-/* Modal de confirmación del despacho: datos de solo lectura, modelos con total y observación opcional. */
+/* Encabezado e indicadores compactos de Despacho. */
+.despacho-contrato-encabezado { align-items: flex-start; }
+.despacho-contrato-encabezado h2 { gap: 8px; }
+.despacho-page [data-contrato-estado].badge-info { color: var(--primary-dark); background: var(--primary-light); }
+.despacho-contrato-metadatos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.despacho-contrato-metadatos > span { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.despacho-contrato-metadatos small { color: var(--text-muted); font-size: 11px; }
+.despacho-contrato-metadatos strong { overflow-wrap: anywhere; font-size: 12px; font-weight: 600; }
+.despacho-page .distribucion-resumen .stat-card-inline { gap: 5px 10px; padding: 13px 16px; }
+.despacho-page .distribucion-resumen .stat-icon { width: 34px; height: 34px; font-size: 16px; }
+.despacho-page .distribucion-resumen .stat-label { font-size: 12px; }
+.despacho-requisitos { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; padding: 0; background: transparent; }
+.despacho-requisitos > div { align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.despacho-requisitos dt { max-width: 68%; font-size: 12px; line-height: 1.4; }
+.despacho-requisitos dd { flex: 0 0 auto; }
+.despacho-requisitos .badge { font-size: 10px; }
+.despacho-embalaje-panel .panel-header { flex-wrap: wrap; gap: 8px; }
+.despacho-embalaje-resumen { display: grid; gap: 8px; }
+.despacho-embalaje-resumen dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.despacho-embalaje-resumen dl > div { display: grid; gap: 3px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.despacho-embalaje-resumen dt { color: var(--text-muted); font-size: 11px; }
+.despacho-embalaje-resumen dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.despacho-embalaje-resumen p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
+.despacho-embalaje-resumen p.is-pending { color: var(--warning); }
+.despacho-embalaje-resumen p.is-complete { color: var(--success); }
+
+/* Modal de confirmación: lectura tipo «Revisar recepción», conservando el flujo actual. */
 #despachoModulo #inventoryModal .modal-panel { max-width: 720px; }
 .despacho-confirmacion { display: grid; gap: 14px; }
 .despacho-confirmacion section { display: grid; gap: 6px; }
 .despacho-confirmacion-titulo { margin: 0; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .despacho-confirmacion .distribucion-ficha { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); padding: 10px 12px; }
+.despacho-confirmacion .distribucion-ficha > div { min-width: 0; }
+.despacho-confirmacion .distribucion-ficha dd { overflow-wrap: anywhere; }
+.despacho-confirmacion-indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.despacho-confirmacion-indicadores > article { display: grid; gap: 4px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.despacho-confirmacion-indicadores > article > span { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 11px; }
+.despacho-confirmacion-indicadores .bi { color: var(--primary); }
+.despacho-confirmacion-indicadores strong { font-size: 19px; font-variant-numeric: tabular-nums; }
+.despacho-confirmacion-seccion-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.despacho-confirmacion-cajas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.despacho-confirmacion-cajas > article { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.despacho-confirmacion-cajas header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 10px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+.despacho-confirmacion-cajas header strong { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.despacho-confirmacion-cajas header span { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+.despacho-confirmacion-cajas ul { display: grid; gap: 5px; margin: 0; padding: 8px 0 0; list-style: none; }
+.despacho-confirmacion-cajas li { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
+.despacho-confirmacion-cajas li > span { min-width: 0; overflow-wrap: anywhere; }
+.despacho-confirmacion-cajas li small { color: var(--text-muted); }
+.despacho-confirmacion-cajas li > strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.despacho-confirmacion-total-cajas { margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 12px; text-align: right; }
+.despacho-confirmacion-vacio { margin: 0; padding: 12px; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-muted); font-size: 12px; }
+.despacho-confirmacion-pendiente { display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--warning-light); color: var(--warning); font-size: 12px; line-height: 1.45; }
+.despacho-confirmacion-pendiente .bi { flex: 0 0 auto; }
+#despachoModulo #inventoryModal .modal-panel:has(.despacho-confirmacion) { display: flex; flex-direction: column; width: min(940px, calc(100vw - 32px)); max-width: 940px; max-height: min(900px, calc(100dvh - 32px)); }
+#despachoModulo #inventoryModal .modal-panel:has(.despacho-confirmacion) .modal-body-custom { min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
 .despacho-confirmacion-tabla { border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .despacho-confirmacion-tabla .table-custom { margin: 0; min-width: 0; }
 .despacho-confirmacion-tabla th:first-child { text-align: left; }
@@ -22,6 +72,12 @@
 .despacho-registro-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 /* En pantallas angostas la tabla del modal se compacta para que las cantidades se vean sin desplazar. */
 @media (max-width: 640px) {
+  .despacho-contrato-metadatos > span { flex: 1 1 145px; }
+  .despacho-embalaje-resumen dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .despacho-confirmacion-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .despacho-confirmacion-cajas { grid-template-columns: minmax(0, 1fr); }
+  #despachoModulo #inventoryModal.modal-overlay:has(.despacho-confirmacion) { padding: 8px; }
+  #despachoModulo #inventoryModal .modal-panel:has(.despacho-confirmacion) { width: 100%; max-height: calc(100dvh - 16px); }
   .despacho-confirmacion-tabla :is(th, td) { padding: 8px 6px; }
   .despacho-confirmacion-tabla :is(th, td):first-child { padding-left: 10px; }
   .despacho-confirmacion-tabla :is(th, td):last-child { padding-right: 10px; }
@@ -102,6 +158,19 @@
 .despacho-detalle-total [data-total-detalle] { color: var(--brand-orange); font-family: var(--font-display); font-size: 20px; }
 
 .despacho-detalle-pie { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-muted); font-size: 12px; text-align: center; }
+.despacho-detalle-cajas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.despacho-detalle-caja { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.despacho-detalle-caja header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.despacho-detalle-caja header strong { color: var(--brand-orange); font-family: var(--font-display); font-size: 16px; overflow-wrap: anywhere; }
+.despacho-detalle-caja header span, .despacho-detalle-caja-total { color: var(--text-muted); font-size: 12px; }
+.despacho-detalle-caja-total { margin: 8px 0 !important; }
+.despacho-detalle-caja-total strong { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
+.despacho-detalle-caja ul { margin: 0; padding: 0; list-style: none; }
+.despacho-detalle-caja li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.despacho-detalle-caja li span { min-width: 0; overflow-wrap: anywhere; }
+.despacho-detalle-caja li small { color: var(--text-muted); }
+.despacho-detalle-caja li strong { flex: none; font-variant-numeric: tabular-nums; }
+.despacho-detalle-cajas-vacio { margin: 0 !important; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; }
 
 @media (max-width: 760px) {
   .despacho-detalle-columnas { grid-template-columns: minmax(0, 1fr); }

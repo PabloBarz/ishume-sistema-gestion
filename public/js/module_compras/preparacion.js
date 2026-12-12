@@ -74,20 +74,18 @@ export function abrirRegistroAvance({ modal, contrato: c, alTerminar }) {
   const idCampo = idLinea => `prep-${idLinea}`;
   const campos = lineas.map(l => idCampo(l.id_detalle_contrato));
   const cuerpo = document.createElement('div');
-  cuerpo.className = 'distribucion-modal';
-  cuerpo.innerHTML = `<dl class="distribucion-ficha">${[['Contrato', contratoSubtitulo(c)], ['Distribuido', num(c.cantidad_distribuida)],
-    ['Preparado', num(c.cantidad_preparada)], ['Pendiente de preparar', num(c.cantidad_pendiente)]].map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join('')}</dl>
-    <div class="table-scroll">${tabla([['Modelo'], ['Distribuido', 1], ['Preparado', 1], ['Pendiente', 1], ['A preparar']], lineas.map((l) => {
+  cuerpo.className = 'distribucion-modal prep-emb-avance';
+  cuerpo.innerHTML = `<div class="table-scroll">${tabla([['Modelo'], ['Pendiente', 1], ['A preparar']], lineas.map((l) => {
       const id = idCampo(l.id_detalle_contrato);
-      return `<tr><td><span class="cell-primary">${esc(l.modelo)}</span><span class="cell-secondary">${l.version_vigente === false ? 'Línea de una versión anterior del contrato · ' : ''}Incluye extras: ${num(l.cantidad_extra)}</span></td>
-        <td class="num">${num(l.cantidad_distribuida)}</td><td class="num">${num(l.cantidad_preparada)}</td><td class="num">${num(l.cantidad_pendiente)}</td>
+      return `<tr><td><span class="cell-primary">${esc(l.modelo)}</span></td>
+        <td class="num">${num(l.cantidad_pendiente)}</td>
         <td class="distribucion-campo-cantidad"><label class="visually-hidden" for="${id}">Unidades a preparar de ${esc(l.modelo)}</label>
           <input class="input-custom" id="${id}" type="number" inputmode="numeric" min="0" max="${l.cantidad_pendiente}" step="1" placeholder="0" data-linea="${l.id_detalle_contrato}">
           <small class="field-error" id="err-${id}" role="alert"></small></td></tr>`;
     }).join(''), 'distribucion-tabla-modal distribucion-tabla-apilable')}</div>
-    ${c.lineas.length > lineas.length ? `<p class="cell-secondary">${num(c.lineas.length - lineas.length)} ${c.lineas.length - lineas.length === 1 ? 'modelo no tiene' : 'modelos no tienen'} unidades distribuidas pendientes de preparar.</p>` : ''}
-    <div class="distribucion-observacion"><label class="form-label-custom" for="preparacionObservacion">Observación (opcional)</label>
-      <input class="input-custom" id="preparacionObservacion" type="text" maxlength="${MAX_OBSERVACION}" autocomplete="off"><small class="field-error" id="err-preparacionObservacion" role="alert"></small></div>`;
+    <details class="prep-emb-observacion"><summary>Agregar observación (opcional)</summary>
+      <div class="distribucion-observacion"><label class="form-label-custom" for="preparacionObservacion">Observación</label>
+        <input class="input-custom" id="preparacionObservacion" type="text" maxlength="${MAX_OBSERVACION}" autocomplete="off"><small class="field-error" id="err-preparacionObservacion" role="alert"></small></div></details>`;
   etiquetar(cuerpo);
 
   const cantidades = () => new Map([...cuerpo.querySelectorAll('[data-linea]')].map(input => [Number(input.dataset.linea), leerCantidad(input.value)]));
@@ -108,7 +106,7 @@ export function abrirRegistroAvance({ modal, contrato: c, alTerminar }) {
   const cancelar = modal.createButton('Cancelar', 'btn-cancel', () => modal.close());
   const revisar = modal.createButton('Revisar avance', 'btn-primary-action', () => revisarAvance());
   revisar.dataset.requiresPermission = 'preparacion.registrar';
-  const abrirFormulario = () => modal.open('Registrar avance de preparación', c.colegio || contratoSubtitulo(c), cuerpo, [cancelar, revisar]);
+  const abrirFormulario = () => modal.open('Registrar avance de preparación', [c.colegio, contratoSubtitulo(c)].filter(Boolean).join(' · '), cuerpo, [cancelar, revisar]);
 
   async function revisarAvance() {
     clearErrors([...campos, 'preparacionObservacion']);
@@ -128,9 +126,8 @@ export function abrirRegistroAvance({ modal, contrato: c, alTerminar }) {
     const confirmado = await modal.confirm({
       title: 'Revisar avance', subtitle: `${c.colegio || ''} · ${contratoSubtitulo(c)}`,
       message: [`Se registrarán ${unidades(total)} preparadas:`, ...detalle, '',
-        quedan ? `Quedarán ${unidades(quedan)} distribuidas pendientes de preparar.` : 'Todas las unidades distribuidas quedarán preparadas.',
-        ...(nota ? [`Observación: ${nota}`] : []), 'El avance queda en el historial y no genera movimientos de Kardex.',
-        'Por ahora, un avance registrado no se puede editar ni eliminar: revisa las cantidades antes de confirmar.'].join('\n'),
+        quedan ? `Quedarán ${unidades(quedan)} pendientes de preparar.` : 'La preparación quedará completa.',
+        ...(nota ? [`Observación: ${nota}`] : []), 'Este avance quedará en el historial y no se podrá editar.'].join('\n'),
       confirmLabel: 'Confirmar avance', cancelLabel: 'Volver a editar',
     });
     if (!confirmado) { abrirFormulario(); return; }

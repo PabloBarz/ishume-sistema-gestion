@@ -79,6 +79,48 @@
 #distribucionModulo #inventoryModal .modal-header-custom,
 #distribucionModulo #inventoryModal .modal-footer-custom { flex: 0 0 auto; }
 #distribucionModulo #inventoryModal .modal-body-custom { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* Consulta «Ver distribuciones» en Avance por contrato: tabla completa, sin scroll lateral. */
+#distribucionModulo #inventoryModal.modal-overlay:has(.distribucion-modal > .table-scroll > .distribucion-tabla) {
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 2vw, 24px);
+}
+#distribucionModulo #inventoryModal .modal-panel:has(.distribucion-modal > .table-scroll > .distribucion-tabla) {
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(900px, calc(100dvh - 32px));
+}
+#distribucionModulo #inventoryModal .modal-panel:has(.distribucion-modal > .table-scroll > .distribucion-tabla) .modal-body-custom {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll:has(> .distribucion-tabla) { overflow-x: hidden; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla tr > :nth-child(1) { width: 29%; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla tr > :nth-child(2) { width: 11%; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla tr > :nth-child(3) { width: 16%; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla tr > :nth-child(4) { width: 13%; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla tr > :nth-child(5) { width: 12%; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla tr > :nth-child(6) { width: 19%; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla :is(th, td) { padding: 9px 8px; white-space: normal; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla td:first-child :is(.cell-primary, .cell-secondary) {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  -webkit-box-orient: initial;
+}
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla .num { white-space: nowrap; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla .distribucion-avance { min-width: 0; gap: 5px; }
+#distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla .distribucion-avance strong { flex: 0 0 auto; }
 .dist-wizard { display: grid; gap: 12px; }
 .dist-overall-summary { display: flex; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
 .dist-overall-summary > div { display: grid; gap: 2px; }
@@ -174,6 +216,12 @@
 }
 @media (max-width: 520px) {
   #distribucionModulo #inventoryModal .modal-panel { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  #distribucionModulo #inventoryModal.modal-overlay:has(.distribucion-modal > .table-scroll > .distribucion-tabla) { padding: 8px; }
+  #distribucionModulo #inventoryModal .modal-panel:has(.distribucion-modal > .table-scroll > .distribucion-tabla) { width: 100%; max-height: calc(100dvh - 16px); }
+  #distribucionModulo #inventoryModal .modal-panel:has(.distribucion-modal > .table-scroll > .distribucion-tabla) .modal-body-custom { padding: 12px; }
+  #distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla :is(th, td) { padding: 7px 4px; font-size: 11px; }
+  #distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla .distribucion-avance { gap: 3px; }
+  #distribucionModulo #inventoryModal .distribucion-modal > .table-scroll > .distribucion-tabla .distribucion-avance strong { font-size: 10px; }
   .dist-wizard { gap: 8px; }
   .dist-product-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .dist-product-controls { max-width: 250px; }

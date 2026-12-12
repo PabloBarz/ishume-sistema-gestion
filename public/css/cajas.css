@@ -26,6 +26,73 @@
   .caja-identificacion { flex-direction: column; align-items: flex-start; }
 }
 
+/* Consulta QR: lectura rápida, primero en móvil; conserva el contenido y acciones existentes. */
+.caja-page [data-contenido] { display: grid; gap: 14px; min-width: 0; }
+.caja-page .distribucion-encabezado { align-items: center; gap: 12px 20px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--brand-white); box-shadow: var(--shadow-sm); }
+.caja-page .distribucion-encabezado > div { min-width: 0; }
+.caja-page .distribucion-encabezado h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 6px; color: var(--text); font-size: 22px; }
+.caja-page .distribucion-encabezado h2 > span:first-child { font-variant-numeric: tabular-nums; letter-spacing: .015em; overflow-wrap: anywhere; }
+.caja-page .distribucion-encabezado > div > p:last-child { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.caja-page .distribucion-encabezado > button { flex: 0 0 auto; min-height: 40px; }
+.caja-page .card-panel { min-width: 0; overflow: hidden; }
+.caja-page .card-panel > .panel-header { padding-bottom: 9px; border-bottom: 1px solid var(--border); }
+.caja-page .card-panel > .panel-header .panel-title { font-size: 15px; }
+.caja-page .card-panel > .table-scroll { max-width: 100%; }
+.caja-page table.distribucion-tabla { width: 100%; }
+.caja-page table.distribucion-tabla :is(th, td) { overflow-wrap: anywhere; }
+.caja-page table.distribucion-tabla td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.caja-page .distribucion-ficha { gap: 8px; }
+.caja-page .distribucion-ficha > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.caja-page .distribucion-ficha dd { overflow-wrap: anywhere; }
+.caja-page .caja-historial { padding-right: 14px; padding-left: 14px; }
+.caja-page .caja-identificacion { gap: 12px; }
+.caja-page .caja-qr { width: 104px; height: 104px; }
+.caja-page .distribucion-encabezado .badge { padding: 5px 9px; border: 1px solid transparent; font-size: 12px; font-weight: 700; }
+.caja-page .distribucion-encabezado .badge-success { border-color: var(--success-light); }
+.caja-page .distribucion-encabezado .badge-warning { border-color: var(--warning-light); }
+.caja-page .distribucion-encabezado .badge-danger { border-color: var(--danger-light); }
+.caja-page .distribucion-encabezado .badge-info { border-color: var(--primary-light); }
+.caja-page .caja-tipo { color: var(--primary-dark); }
+.caja-page .caja-seccion--contenido .panel-title::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 8px 2px 0; border-radius: 50%; background: var(--primary); }
+.caja-page .caja-seccion--contenido tbody td:first-child { color: var(--text); font-weight: 650; }
+.caja-page .caja-seccion--incidencias tbody td:first-child { color: var(--text); font-weight: 600; }
+.caja-page .caja-valor-num { display: inline-block; min-width: 2ch; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; }
+.caja-page .caja-valor-num--success { background: var(--success-light); color: var(--success); }
+.caja-page .caja-valor-num--warning { background: var(--warning-light); color: var(--warning); }
+.caja-page .caja-valor-num--danger { background: var(--danger-light); color: var(--danger); }
+.caja-page .caja-valor-num--info { background: var(--primary-light); color: var(--primary-dark); }
+.caja-page .caja-incidencias-ok { display: inline-flex; align-items: center; gap: 7px; justify-self: start; margin: -4px 0 0; padding: 6px 10px; border: 1px solid var(--success-light); border-radius: 999px; background: var(--success-light); color: var(--success); font-size: 12px; font-weight: 650; }
+.caja-page .caja-historial-paso--success .caja-historial-marca { border-color: var(--success); background: var(--success-light); color: var(--success); }
+.caja-page .caja-historial-paso--warning .caja-historial-marca { border-color: var(--warning); background: var(--warning-light); color: var(--warning); }
+.caja-page .caja-historial-paso--danger .caja-historial-marca { border-color: var(--danger); background: var(--danger-light); color: var(--danger); }
+.caja-page .caja-historial-paso--success:not(:last-child)::before { background: var(--success); }
+.caja-page .caja-historial-paso--warning:not(:last-child)::before { background: var(--warning); }
+.caja-page .caja-historial-paso--danger:not(:last-child)::before { background: var(--danger); }
+
+@media (max-width: 760px) {
+  .caja-page [data-contenido] { gap: 10px; }
+  .caja-page .distribucion-encabezado { align-items: stretch; padding: 14px; }
+  .caja-page .distribucion-encabezado h2 { font-size: 20px; }
+  .caja-page .distribucion-encabezado > button { width: auto; align-self: flex-start; min-height: 44px; padding-right: 14px; padding-left: 14px; }
+  .caja-page .card-panel > .table-scroll:has(> .distribucion-tabla-apilable) { max-width: none; padding: 8px 10px 10px; }
+  .caja-page .distribucion-tabla-apilable tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .caja-page .distribucion-tabla-apilable tbody td { min-width: 0; overflow-wrap: anywhere; }
+  .caja-page .distribucion-tabla-apilable tbody td.num { white-space: normal; }
+  .caja-page .distribucion-ficha { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .caja-page .caja-historial { padding-right: 4px; padding-left: 4px; }
+  .caja-page .caja-historial-paso { grid-template-columns: 30px minmax(0, 1fr); gap: 9px; }
+  .caja-page .caja-historial-marca { width: 30px; height: 30px; }
+  .caja-page .caja-historial-paso:not(:last-child)::before { left: 14px; top: 30px; }
+  .caja-page .caja-identificacion { align-items: flex-start; }
+  .caja-page .caja-url { width: 100%; }
+}
+
+@media (max-width: 380px) {
+  .caja-page .distribucion-ficha { grid-template-columns: minmax(0, 1fr); }
+  .caja-page .distribucion-tabla-apilable tbody tr { grid-template-columns: minmax(0, 1fr); }
+  .caja-page .distribucion-tabla-apilable tbody td:first-child { grid-column: 1; }
+}
+
 /* ── Editor de cajas (Recepciones y Reposiciones) ───────────────────────── */
 .caja-oculto { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .caja-editor { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }

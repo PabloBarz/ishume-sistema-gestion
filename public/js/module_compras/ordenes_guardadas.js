@@ -386,6 +386,9 @@ export async function init() {
   function abrirCotizacion(row){
     solicitudActiva=Number(row.id_solicitud);archivoGuardado=Boolean(row.archivo_cotizacion_url);claveCotizacion=crypto.randomUUID();
     limpiarVistaPreviaLocal();el('registrarCotizacionForm').reset();clearErrors(CAMPOS_COTIZACION);
+    const minimoFecha=hoyLimaIso();
+    el('cotizacionFechaEntrega').min=minimoFecha;
+    el('cotizacionFechaPago').min=minimoFecha;
     el('registrarCotizacionContexto').textContent=`${row.proveedor} · ${row.codigo}`;
     el('cotizacionImporte').value=row.importe_cotizado??'';
     el('cotizacionFechaEntrega').value=String(row.fecha_entrega_ofrecida??'').slice(0,10);
@@ -523,7 +526,7 @@ export async function init() {
     event.preventDefault();if(ocupado||!solicitudActiva||!claveCotizacion)return;
     if(!mostrarErrores(CAMPOS_COTIZACION,erroresCotizacion(valoresCotizacion()))){showToast('Revisa los campos marcados.','warning');return;}
     const file=el('cotizacionArchivo').files[0]||null;
-    const payload={clave_operacion:claveCotizacion,importe_acordado:importeNormalizado(el('cotizacionImporte').value),
+    const payload={clave_operacion:claveCotizacion,importe_acordado:Number(importeNormalizado(el('cotizacionImporte').value)),
       // El backend recibe DD/MM/AAAA (normalizeQuoteRegistration): conversión de texto, sin Date ni zona horaria.
       fecha_entrega:isoAFechaManual(el('cotizacionFechaEntrega').value),
       fecha_limite_pago:isoAFechaManual(el('cotizacionFechaPago').value)||null};

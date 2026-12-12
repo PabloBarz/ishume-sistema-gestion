@@ -9,29 +9,96 @@
 .prep-emb-tabla td > .cell-secondary { display: block; }
 /* Título y contador juntos a la izquierda; la acción a la derecha. */
 .prep-emb-page .panel-header > .cell-secondary { margin-right: auto; margin-left: 10px; }
-.prep-emb-ayuda { flex: 1 1 320px; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.5; }
 
-/* Resumen: dos grupos compactos, preparación y embalaje, cada uno con su estado y su avance. */
-.prep-emb-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.prep-emb-grupo { display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
-.prep-emb-grupo header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.prep-emb-grupo h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; }
-.prep-emb-grupo p { margin: 0; font-size: 12px; }
-.prep-emb-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.prep-emb-dato { display: grid; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
-.prep-emb-dato span { color: var(--text-muted); font-size: 12px; }
-.prep-emb-dato strong { font-size: 20px; font-variant-numeric: tabular-nums; }
-.prep-emb-dato.is-exito strong { color: var(--success); }
-.prep-emb-dato.is-alerta strong { color: var(--warning); }
+/* Resumen compacto: ambas etapas comparten una sola superficie y muestran solo sus totales clave. */
+.prep-emb-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.prep-emb-etapa { display: grid; align-content: center; gap: 8px; min-width: 0; padding: 12px 16px; }
+.prep-emb-etapa + .prep-emb-etapa { border-left: 1px solid var(--border); }
+.prep-emb-etapa header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.prep-emb-etapa h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.prep-emb-etapa-cantidad { margin: 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.prep-emb-etapa-cantidad strong { color: var(--text); font-size: 15px; }
+.prep-emb-progreso .chart-bar-fill { background: var(--text-muted); }
+.prep-emb-etapa.is-complete .chart-bar-fill, .prep-emb-progreso.is-complete .chart-bar-fill { background: var(--success); }
+.prep-emb-etapa.is-progress .chart-bar-fill, .prep-emb-progreso.is-progress .chart-bar-fill { background: var(--brand-orange); }
+.prep-emb-etapa.is-warning .chart-bar-fill, .prep-emb-progreso.is-warning .chart-bar-fill { background: var(--warning); }
+.prep-emb-etapa.is-complete .badge-info { color: var(--success); background: var(--success-light); }
+.prep-emb-etapa.is-progress .badge-warning { color: var(--primary-dark); background: var(--primary-light); }
+.prep-emb-etapa.is-warning .badge-danger { color: var(--warning); background: var(--warning-light); }
+.prep-emb-estados .badge-info { color: var(--success); background: var(--success-light); }
+.prep-emb-estados .badge-warning { color: var(--primary-dark); background: var(--primary-light); }
+.prep-emb-estados .badge-danger { color: var(--warning); background: var(--warning-light); }
+.prep-emb-progreso .distribucion-avance strong { min-width: 42px; text-align: right; }
 
 /* Cajas nuevas dentro del panel de cajas. */
-.prep-emb-nuevas { display: grid; gap: 12px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: var(--radius-sm); }
+.prep-emb-nuevas { display: grid; gap: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.prep-emb-nuevas > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--brand-orange); color: var(--brand-black); cursor: pointer; list-style: none; transition: filter .15s ease; }
+.prep-emb-nuevas > summary::-webkit-details-marker { display: none; }
+.prep-emb-nuevas > summary:hover { filter: brightness(.96); }
+.prep-emb-nuevas > summary:focus-visible { outline: 2px solid var(--primary-dark); outline-offset: 2px; }
+.prep-emb-nuevas > summary h4 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.prep-emb-nuevas > summary > span { color: rgb(0 0 0 / 68%); font-size: 13px; }
+.prep-emb-nuevas > summary::after { content: '⌄'; color: var(--brand-black); font-size: 18px; line-height: 1; }
+.prep-emb-nuevas[open] > summary::after { content: '⌃'; }
+.prep-emb-nuevas[open] > summary { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.prep-emb-nuevas-contenido { display: grid; gap: 12px; padding: 14px; }
 .prep-emb-subencabezado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.prep-emb-subencabezado h4 { margin: 0; font-size: 15px; }
 .prep-emb-anuladas > summary { cursor: pointer; font-weight: 600; }
 .prep-emb-anuladas[open] > summary { margin-bottom: 10px; }
 .prep-emb-anuladas > .distribucion-nota { margin-bottom: 10px; }
 .distribucion-desplegable > summary h3 { margin: 0; }
+
+/* Detalle de contrato: aire entre secciones y jerarquía de información sin cambiar el flujo. */
+.prep-emb-page .distribucion-bloque { gap: 20px; }
+.prep-emb-page .distribucion-encabezado { padding-bottom: 4px; }
+.prep-emb-tabla { min-width: 720px; }
+.prep-emb-tabla td { vertical-align: middle; }
+.prep-emb-tabla .cell-primary { font-weight: 650; }
+.prep-emb-tabla .num { font-variant-numeric: tabular-nums; }
+.prep-emb-page [data-seccion="productos"] > .distribucion-nota,
+.prep-emb-page [data-seccion="cajas"] > .distribucion-nota { line-height: 1.55; }
+.embalaje-guardar { padding-top: 2px; }
+.embalaje-guardar .btn-primary-action { flex: 0 0 auto; }
+.embalaje-caja { gap: 10px; padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.embalaje-caja header { padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.embalaje-caja header a { font-size: 15px; }
+.embalaje-caja-identidad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.embalaje-caja-total { flex: 0 0 auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.embalaje-caja ul { display: grid; gap: 4px; padding-left: 20px; line-height: 1.45; }
+.embalaje-caja-meta { line-height: 1.45; }
+.embalaje-caja-acciones-primarias { display: flex; flex-wrap: wrap; }
+.embalaje-caja-mas, .embalaje-caja-registro { border-top: 1px solid var(--border); padding-top: 8px; }
+.embalaje-caja-mas > summary, .embalaje-caja-registro > summary { color: var(--text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.embalaje-caja-acciones { gap: 8px; padding-top: 8px; }
+.embalaje-caja-mas [data-anular-caja] { border-color: var(--danger-light); background: var(--danger-light); color: var(--danger); }
+.embalaje-caja-mas [data-anular-caja]:hover { border-color: var(--danger); background: var(--danger-light); }
+.embalaje-caja-registro > p:first-of-type { margin-top: 8px; }
+.prep-emb-anuladas > summary { padding: 4px 0; }
+
+/* Modal de avance: organiza la ficha, la tabla de cantidades y la nota en bloques legibles. */
+.prep-emb-avance { gap: 18px; }
+.prep-emb-avance .distribucion-tabla-modal { min-width: 0; }
+.prep-emb-avance .distribucion-tabla-modal th { white-space: normal; }
+.prep-emb-avance .distribucion-campo-cantidad { width: 130px; }
+.prep-emb-avance .distribucion-campo-cantidad .input-custom { min-height: 42px; font-size: 16px; font-variant-numeric: tabular-nums; }
+.prep-emb-avance .distribucion-observacion { padding-top: 4px; }
+.prep-emb-observacion > summary { color: var(--text-muted); font-size: 13px; cursor: pointer; }
+.prep-emb-observacion .distribucion-observacion { padding-top: 8px; }
+.prep-emb-page #inventoryModal .modal-panel:has(.prep-emb-avance) { width: min(760px, calc(100vw - 32px)); }
+.prep-emb-page #inventoryModal .modal-panel:has(.caja-editor) { display: flex; flex-direction: column; width: min(780px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+.prep-emb-page #inventoryModal .modal-panel:has(.caja-editor) .modal-header-custom,
+.prep-emb-page #inventoryModal .modal-panel:has(.caja-editor) .modal-footer-custom { flex: 0 0 auto; }
+.prep-emb-page #inventoryModal .modal-panel:has(.caja-editor) .modal-body-custom { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.prep-emb-page #inventoryModal .modal-footer-custom { gap: 10px; }
+
+@media (max-width: 760px) {
+  .prep-emb-tabla { min-width: 0; }
+  .prep-emb-nuevas-contenido { padding: 12px; }
+  .prep-emb-subencabezado > button { width: 100%; justify-content: center; }
+  .embalaje-guardar { align-items: stretch; }
+  .embalaje-guardar .btn-primary-action { width: 100%; justify-content: center; }
+  .prep-emb-avance .distribucion-tabla-modal { min-width: 0; }
+}
 
 /* QR de una caja en el modal compartido. */
 .embalaje-qr { display: grid; justify-items: center; gap: 8px; text-align: center; }
@@ -40,13 +107,12 @@
 .embalaje-qr-url { overflow-wrap: anywhere; }
 
 @media (max-width: 900px) {
-  .prep-emb-resumen { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .prep-emb-resumen { grid-template-columns: minmax(0, 1fr); }
+  .prep-emb-etapa + .prep-emb-etapa { border-top: 1px solid var(--border); border-left: 0; }
 }
 @media (max-width: 768px) {
   .prep-emb-page .distribucion-filtros { grid-template-columns: minmax(0, 1fr); }
-  .prep-emb-grupo { padding: 12px; }
-  .prep-emb-dato { padding: 6px 8px; }
-  .prep-emb-dato strong { font-size: 18px; }
+  .prep-emb-etapa { padding: 12px; }
   .prep-emb-page .panel-header { flex-wrap: wrap; gap: 8px; }
   .prep-emb-page .panel-header > .btn-primary-action { width: 100%; justify-content: center; }
 }

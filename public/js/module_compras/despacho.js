@@ -24,7 +24,7 @@ const badge = estado => `<span class="badge ${COLOR_DESPACHO[estado] || 'badge-n
 const contratoSubtitulo = c => `${c.id_contrato_api ? `Contrato ${c.id_contrato_api}` : 'Contrato manual'}${c.fecha_entrega ? ` · Entrega ${fechaCorta(c.fecha_entrega)}` : ''}`;
 const horaLima = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
 const numeroContrato = c => (c.id_contrato_api ? `N.º ${c.id_contrato_api}` : `Manual · registro ${c.id_contrato}`);
-const cumple = (ok, texto = ok ? 'Cumplido' : 'Pendiente') => `<span class="badge ${ok ? 'badge-success' : 'badge-warning'}">${esc(texto)}</span>`;
+const cumple = (ok, noCumple = false) => `<span class="badge ${ok ? 'badge-success' : noCumple ? 'badge-danger' : 'badge-warning'}">${ok ? 'Cumplido' : noCumple ? 'No cumple' : 'Pendiente'}</span>`;
 
 // Requisitos visibles antes de confirmar; el backend los vuelve a comprobar con el contrato bloqueado.
 export function requisitosDespacho(c) {
@@ -105,6 +105,7 @@ export function resumenDetalleDespacho(c) {
       ['Observaciones', d.observaciones || 'Sin observaciones', true],
     ],
     lineas,
+    cajas: (d.cajas || []).map(caja => ({ ...caja, contenidos: (caja.contenidos || []).map(modelo => ({ ...modelo })) })),
     total: lineas.reduce((s, l) => s + l.cantidad, 0),
     requerida: sumar('requerida'),
     extra: sumar('extra'),
@@ -199,6 +200,9 @@ export async function init() {
   // ── Detalle: requisitos, modelos y confirmación (o el despacho registrado) ──
   async function iniciarDetalle(id) {
     let contrato = null;
+    let embalajeDetalle = null;
+    let embalajeConsultado = false;
+    let promesaEmbalaje = Promise.resolve();
     let payloadPendiente = null; // se conserva tras un error de red para reenviar exactamente lo mismo
     let enviando = false;
     let observacionTexto = ''; // se conserva entre aperturas del modal (p. ej., tras un error de red)
@@ -210,14 +214,29 @@ export async function init() {
       const nota = get('[data-embalaje-nota]');
       get('[data-ir-embalaje]').href = rutaEmbalajeContrato(id);
       try {
-        const resumen = resumenEmbalajeDespacho((await http(`/api/embalajes/contratos/${id}`)).data);
+        embalajeDetalle = (await http(`/api/embalajes/contratos/${id}`)).data;
+        embalajeConsultado = true;
+        const resumen = resumenEmbalajeDespacho(embalajeDetalle);
         estadoEmbalaje.className = `badge ${resumen.clase}`;
         estadoEmbalaje.textContent = resumen.etiqueta;
         estadoEmbalaje.hidden = false;
-        nota.textContent = resumen.texto;
+        get('[data-embalaje-cajas]').textContent = num(embalajeDetalle.cajas_activas);
+        get('[data-embalaje-unidades]').textContent = unidades(embalajeDetalle.cantidad_embalada);
+        get('[data-embalaje-pendientes]').textContent = unidades(embalajeDetalle.cantidad_pendiente);
+        const pendientes = Number(embalajeDetalle.cantidad_pendiente) || 0;
+        nota.className = pendientes ? 'is-pending' : 'is-complete';
+        nota.textContent = pendientes
+          ? `Quedan ${unidades(pendientes)} sin embalar. El despacho puede confirmarse igualmente.`
+          : 'Todo lo preparado está embalado.';
       } catch {
+        embalajeDetalle = null;
+        embalajeConsultado = true;
         estadoEmbalaje.hidden = true;
+        get('[data-embalaje-cajas]').textContent = '—';
+        get('[data-embalaje-unidades]').textContent = '—';
+        get('[data-embalaje-pendientes]').textContent = '—';
         nota.textContent = 'Estado del embalaje no disponible.';
+        nota.className = 'is-unavailable';
       }
     };
 
@@ -226,7 +245,7 @@ export async function init() {
       try {
         contrato = (await http(`${API}/contratos/${id}`)).data;
         render();
-        void cargarEmbalaje();
+        promesaEmbalaje = cargarEmbalaje();
         mostrarCarga('[data-estado-contrato]', '[data-contenido-contrato]', '');
       } catch (error) {
         const mensaje = error.status === 404 ? 'El contrato no existe en los registros de ISHUME.' : (error.message || 'No se pudo cargar el contrato.');
@@ -244,7 +263,12 @@ export async function init() {
       estado.className = `badge ${COLOR_DESPACHO[c.estado] || 'badge-neutral'}`;
       estado.textContent = c.estado;
       estado.hidden = false;
-      get('[data-contrato-subtitulo]').textContent = [contratoSubtitulo(c), c.cliente_nombre ? `Encargado: ${c.cliente_nombre}` : '', c.codigo].filter(Boolean).join(' · ');
+      get('[data-contrato-subtitulo]').innerHTML = [
+        ['Contrato', c.id_contrato_api ? `Contrato ${c.id_contrato_api}` : 'Registro manual'],
+        ['Entrega', c.fecha_entrega ? fechaCorta(c.fecha_entrega) : 'Sin fecha'],
+        ['Encargado', c.cliente_nombre || 'No registrado'],
+        ['Despacho', c.codigo || '—'],
+      ].map(([label, valor]) => `<span><small>${esc(label)}</small><strong>${esc(valor)}</strong></span>`).join('');
       const alertas = get('[data-alertas-contrato]');
       alertas.hidden = !c.alertas.length;
       alertas.innerHTML = c.alertas.length ? `<strong>Revisa estas inconsistencias de datos:</strong><ul>${c.alertas.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '';
@@ -253,19 +277,18 @@ export async function init() {
         kpi('distribucion-kpi-primario', 'bi-journal-minus', 'Salidas de Kardex', registrado.movimientos),
         kpi('distribucion-kpi-primario', 'bi-boxes', 'Modelos', new Set(registrado.lineas.map(l => l.id_modelo)).size),
       ].join('') : [
-        kpi('distribucion-kpi-primario', 'bi-box-seam', 'Unidades a despachar', c.cantidad_total),
+        kpi('distribucion-kpi-primario', 'bi-box-seam', 'A despachar', c.cantidad_total),
         kpi('distribucion-kpi-exito', 'bi-plus-circle', 'Extras incluidas', c.cantidad_extra),
-        kpi('distribucion-kpi-alerta', 'bi-hourglass-split', 'Pendiente de preparar', c.cantidad_pendiente_preparar),
+        kpi('distribucion-kpi-alerta', 'bi-hourglass-split', 'Por preparar', c.cantidad_pendiente_preparar),
       ].join('');
-      const sinCompra = c.lineas_sin_compra.map(l => `${l.modelo} (faltan ${unidades(l.cantidad_sin_compra)})`).join(', ');
       get('[data-nota-contrato]').textContent = registrado
         ? `Despacho ${registrado.codigo} confirmado el ${fechaHora(registrado.fecha_despacho)}: ${unidades(registrado.cantidad_total)} y ${salidas(registrado.movimientos)}.`
         : c.disponible_para_despacho
-          ? `Listo para despachar: se registrarán ${unidades(c.cantidad_total)} (incluye ${unidades(c.cantidad_extra)} extra) y ${salidas(c.lineas.length)}.`
-          : `Aún no se puede despachar: ${c.motivos.join(' ')}${sinCompra ? ` Sin compra suficiente: ${sinCompra}.` : ''}`;
+          ? 'Listo para confirmar. El despacho es completo y definitivo.'
+          : 'Completa los requisitos pendientes para habilitar la confirmación.';
 
       get('[data-ir-preparacion]').href = rutaPreparacionContrato(c.id_contrato);
-      get('[data-requisitos]').innerHTML = requisitosDespacho(c).map(([texto, ok]) => `<div><dt>${esc(texto)}</dt><dd>${cumple(ok)}</dd></div>`).join('');
+      get('[data-requisitos]').innerHTML = requisitosDespacho(c).map(([texto, ok]) => `<div><dt>${esc(texto)}</dt><dd>${cumple(ok, /compras|stock/i.test(texto))}</dd></div>`).join('');
 
       if (registrado) {
         get('[data-modelos-titulo]').textContent = 'Modelos despachados';
@@ -309,15 +332,34 @@ export async function init() {
     await cargar();
 
     // Modal de confirmación: datos del contrato y del despacho de solo lectura; solo la observación es editable.
-    function abrirConfirmacion() {
+    async function abrirConfirmacion() {
       const c = contrato;
       if (!c?.disponible_para_despacho || c.despacho || enviando) return;
+      if (!embalajeConsultado) await promesaEmbalaje;
       const r = resumenConfirmacionDespacho(c);
+      const cajasActivas = Array.isArray(embalajeDetalle?.cajas) ? embalajeDetalle.cajas.filter(caja => caja.estado === 'Activa') : null;
+      const cantidadModelos = new Set(c.lineas.map(linea => linea.id_modelo ?? linea.modelo)).size;
+      const indicadores = [
+        ['bi-boxes', 'Cajas', embalajeDetalle ? num(embalajeDetalle.cajas_activas) : '—'],
+        ['bi-box-seam', 'Unidades', num(r.total)],
+        ['bi-plus-circle', 'Extras', num(r.extra)],
+        ['bi-tags', 'Modelos', num(cantidadModelos)],
+      ].map(([icono, etiqueta, valor]) => `<article><span><i class="bi ${icono}" aria-hidden="true"></i>${esc(etiqueta)}</span><strong>${esc(valor)}</strong></article>`).join('');
+      const tarjetasCajas = cajasActivas === null
+        ? '<p class="despacho-confirmacion-vacio">No se pudo consultar el detalle de las cajas. Puedes verificarlo en Embalaje; el despacho conserva su validación actual.</p>'
+        : cajasActivas.length
+          ? `<div class="despacho-confirmacion-cajas">${cajasActivas.map(caja => `<article><header><strong>Caja ${num(caja.numero_caja)} · ${esc(caja.codigo)}</strong><span>${unidades(caja.cantidad_total)}</span></header><ul>${(caja.contenidos || []).map(modelo => `<li><span>${esc(modelo.modelo || 'Modelo sin nombre')}${modelo.presentacion ? ` <small>· ${esc(modelo.presentacion)}</small>` : ''}</span><strong>× ${num(modelo.cantidad)}</strong></li>`).join('')}</ul></article>`).join('')}</div>`
+          : '<p class="despacho-confirmacion-vacio">No hay cajas activas registradas para este contrato.</p>';
+      const pendienteEmbalaje = Number(embalajeDetalle?.cantidad_pendiente) || 0;
       const cuerpo = document.createElement('div');
       cuerpo.className = 'despacho-confirmacion';
       cuerpo.dataset.confirmacionDespacho = '';
       cuerpo.innerHTML = `<section aria-labelledby="despachoModalContrato"><h3 class="despacho-confirmacion-titulo" id="despachoModalContrato">Datos del contrato</h3>${ficha(r.contrato)}</section>
-        <section aria-labelledby="despachoModalDespacho"><h3 class="despacho-confirmacion-titulo" id="despachoModalDespacho">Datos del despacho</h3>${ficha(r.despacho)}</section>
+        <section aria-labelledby="despachoModalDespacho"><h3 class="despacho-confirmacion-titulo" id="despachoModalDespacho">Datos del despacho</h3>${ficha([['Código de despacho', c.codigo]])}</section>
+        <section aria-labelledby="despachoModalResumen"><h3 class="despacho-confirmacion-titulo" id="despachoModalResumen">Resumen del despacho</h3><div class="despacho-confirmacion-indicadores">${indicadores}</div></section>
+        <section aria-labelledby="despachoModalCajas"><header class="despacho-confirmacion-seccion-header"><h3 class="despacho-confirmacion-titulo" id="despachoModalCajas">Contenido de las cajas</h3>${cajasActivas ? `<span class="badge badge-neutral">${num(cajasActivas.length)} ${cajasActivas.length === 1 ? 'caja activa' : 'cajas activas'}</span>` : ''}</header>${tarjetasCajas}
+          ${cajasActivas ? `<p class="despacho-confirmacion-total-cajas">Total: <strong>${num(embalajeDetalle.cajas_activas)} cajas · ${unidades(embalajeDetalle.cantidad_embalada)}</strong></p>` : ''}
+          ${embalajeDetalle && pendienteEmbalaje > 0 ? `<p class="despacho-confirmacion-pendiente"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${unidades(pendienteEmbalaje)} pendientes de embalar. El sistema permite confirmar el despacho con embalaje incompleto.</p>` : ''}</section>
         <section aria-labelledby="despachoModalModelos"><h3 class="despacho-confirmacion-titulo" id="despachoModalModelos">Modelos a despachar</h3>
           <div class="table-scroll despacho-confirmacion-tabla">${tabla([['Modelo'], ['Requerido', 1], ['Extra', 1], ['Cantidad', 1]],
             r.lineas.map(l => `<tr><td><span class="cell-primary">${esc(l.modelo)}</span>${l.categoria ? `<span class="cell-secondary">${esc(l.categoria)}</span>` : ''}</td>
@@ -334,7 +376,7 @@ export async function init() {
       const volver = modal.createButton('Volver', 'btn-cancel', () => modal.close());
       const aceptar = modal.createButton('Confirmar despacho', 'btn-primary-action', () => enviarConfirmacion(observacion, [volver, aceptar]));
       aceptar.dataset.enviarDespacho = '';
-      modal.open(`Confirmar despacho ${c.codigo}`, `${c.colegio || 'Colegio sin nombre'} · ${contratoSubtitulo(c)}`, cuerpo, [volver, aceptar]);
+      modal.open('Confirmar despacho', `${c.codigo} · ${c.colegio || 'Colegio sin nombre'} · ${contratoSubtitulo(c)}`, cuerpo, [volver, aceptar]);
       observacion.focus();
     }
 
@@ -363,6 +405,11 @@ export async function init() {
       const datosDespacho = r.despacho.filter(([dt]) => !['Código', 'Estado', 'Observaciones'].includes(dt));
       const modelos = new Set(r.lineas.map(l => l.modelo)).size;
       const extra = r.extra === null ? '—' : num(r.extra);
+      const tarjetasCajas = r.cajas.length ? `<div class="despacho-detalle-cajas">${r.cajas.map(caja => `<article class="despacho-detalle-caja">
+        <header><strong>${esc(caja.codigo)}</strong><span>Caja ${num(caja.numero_caja)}</span></header>
+        <p class="despacho-detalle-caja-total"><strong>${num(caja.cantidad_total)}</strong> ${num(caja.cantidad_total) === 1 ? 'unidad' : 'unidades'}</p>
+        <ul>${caja.contenidos.map(modelo => `<li><span>${esc(modelo.modelo || 'Modelo sin nombre')}${modelo.presentacion ? ` <small>· ${esc(modelo.presentacion)}</small>` : ''}</span><strong>× ${num(modelo.cantidad)}</strong></li>`).join('')}</ul>
+      </article>`).join('')}</div>` : '<p class="despacho-detalle-cajas-vacio">No hay información de cajas disponible para este despacho.</p>';
       const cuerpo = document.createElement('div');
       cuerpo.className = 'despacho-detalle';
       cuerpo.dataset.detalleDespacho = '';
@@ -393,6 +440,10 @@ export async function init() {
             ${notaDetalle('Observaciones', observaciones || 'Sin observaciones', !observaciones)}
           </section>
         </div>
+        <section class="despacho-detalle-tarjeta despacho-detalle-cajas-seccion" aria-labelledby="despachoDetalleCajas">
+          <h3 class="despacho-detalle-titulo" id="despachoDetalleCajas"><i class="bi bi-boxes" aria-hidden="true"></i>Cajas despachadas
+            ${r.cajas.length ? `<span class="despacho-detalle-contador">${num(r.cajas.length)} ${r.cajas.length === 1 ? 'caja' : 'cajas'}</span>` : ''}</h3>${tarjetasCajas}
+        </section>
         <section class="despacho-detalle-tarjeta despacho-detalle-productos" aria-labelledby="despachoDetalleProductos">
           <h3 class="despacho-detalle-titulo" id="despachoDetalleProductos"><i class="bi bi-box-seam" aria-hidden="true"></i>Productos despachados
             <span class="despacho-detalle-contador">${num(r.lineas.length)} ${r.lineas.length === 1 ? 'línea' : 'líneas'}</span></h3>

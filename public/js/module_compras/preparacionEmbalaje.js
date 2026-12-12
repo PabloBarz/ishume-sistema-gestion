@@ -15,7 +15,7 @@ import { ESTADOS_EMBALAJE } from '../shared/embalajeCalculos.js';
 import { rutaDespachoContrato } from '../shared/despachoCalculos.js';
 import { rutaEtiquetasContrato } from '../shared/cajasCalculos.js';
 import {
-  RUTA_PREPARACION_EMBALAJE, SECCIONES_PREPARACION_EMBALAJE, alertasCombinadas, borradorDuplicado, combinarContratos, consolidarModelos,
+  RUTA_PREPARACION_EMBALAJE, SECCIONES_PREPARACION_EMBALAJE, alertasCombinadas, combinarContratos, consolidarModelos,
   filtrarContratos, resumenContrato, rutaPreparacionEmbalajeContrato,
 } from '../shared/preparacionEmbalajeCalculos.js';
 
@@ -32,17 +32,14 @@ const API_EMBALAJE = '/api/embalajes';
 const num = value => formatNumber(Number(value) || 0);
 const normalizar = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const unidades = cantidad => `${num(cantidad)} ${Number(cantidad) === 1 ? 'unidad' : 'unidades'}`;
-const cajasTexto = cantidad => `${num(cantidad)} ${Number(cantidad) === 1 ? 'caja' : 'cajas'}`;
 const NO_DISPONIBLE = '<span class="cell-secondary">No disponible</span>';
 
 // Estado de la preparación (mismo texto que mostraba el módulo Preparación).
 export function notaPreparacion(c) {
-  if (c.despacho) return `El contrato tiene un despacho ${String(c.despacho.estado).toLowerCase()}; no admite nuevos avances de preparación.`;
-  if (c.disponible_para_despacho) {
-    return 'Preparación completa: la distribución del contrato está completa y todas las unidades distribuidas, incluidas las extras, están preparadas.';
-  }
+  if (c.despacho) return `Despacho ${String(c.despacho.estado).toLowerCase()}: no admite nuevos avances de preparación.`;
+  if (c.disponible_para_despacho) return 'Preparación completa.';
   const sinCompra = (c.lineas_sin_compra || []).map(l => `${l.modelo} (faltan ${unidades(l.cantidad_sin_compra)})`).join(', ');
-  return `${c.cantidad_distribuida ? `${c.porcentaje_avance} % de lo distribuido está preparado. ` : ''}Aún no puede pasar a Despacho: ${(c.motivos || []).join(' ')}${sinCompra ? ` Sin compra suficiente: ${sinCompra}.` : ''}`;
+  return [...(c.motivos || []), sinCompra ? `Sin compra suficiente: ${sinCompra}.` : ''].filter(Boolean).join(' ') || 'Hay unidades pendientes de preparación.';
 }
 
 // Fila de la lista de contratos (contrato, estado general, avances, cajas).
@@ -51,42 +48,46 @@ export function filaContratoHtml(f) {
   const p = f.preparacion;
   return `<tr><td><span class="cell-primary">${esc(f.colegio || 'Colegio sin nombre')}</span><span class="cell-secondary">${esc([contratoSubtitulo(f), f.codigo_despacho].filter(Boolean).join(' · '))}</span></td>
     <td><span class="prep-emb-estados">${badgePreparacion(p.estado)}${emb ? badgeEmbalaje(emb.estado) : ''}</span></td>
-    <td>${barra(p.porcentaje_avance, `Preparación de ${f.colegio}`)}<span class="cell-secondary">${num(p.cantidad_preparada)} de ${num(p.cantidad_distribuida)} preparadas</span></td>
-    <td>${emb ? `${barra(emb.porcentaje_avance, `Embalaje de ${f.colegio}`)}<span class="cell-secondary">${num(emb.cantidad_embalada)} de ${num(p.cantidad_distribuida)} embaladas</span>` : NO_DISPONIBLE}</td>
+    <td><div class="prep-emb-progreso ${tonoEstado(p.estado)}">${barra(p.porcentaje_avance, `Preparación de ${f.colegio}`)}</div><span class="cell-secondary">${num(p.cantidad_preparada)} de ${num(p.cantidad_distribuida)} preparadas</span></td>
+    <td>${emb ? `<div class="prep-emb-progreso ${tonoEstado(emb.estado)}">${barra(emb.porcentaje_avance, `Embalaje de ${f.colegio}`)}</div><span class="cell-secondary">${num(emb.cantidad_embalada)} de ${num(p.cantidad_distribuida)} embaladas</span>` : NO_DISPONIBLE}</td>
     <td class="num">${emb ? `${num(emb.cajas_activas)}${emb.cajas_anuladas ? `<span class="cell-secondary">${num(emb.cajas_anuladas)} ${emb.cajas_anuladas === 1 ? 'anulada' : 'anuladas'}</span>` : ''}` : '—'}</td>
     <td class="distribucion-accion"><a class="btn-secondary-action distribucion-link" href="${rutaPreparacionEmbalajeContrato(f.id_contrato)}">Abrir</a></td></tr>`;
 }
 
 // Indicadores del contrato en dos grupos: preparación y embalaje.
 export function resumenHtml(r) {
-  const dato = (etiqueta, valor, clase = '') => `<div class="prep-emb-dato ${clase}"><span>${etiqueta}</span><strong>${num(valor)}</strong></div>`;
-  const preparacion = `<article class="prep-emb-grupo" aria-label="Preparación"><header><h3><i class="bi bi-clipboard-check" aria-hidden="true"></i> Preparación</h3>${badgePreparacion(r.estado_preparacion)}</header>
-    <div class="prep-emb-datos">${dato('Asignadas', r.cantidad_asignada)}${dato('Preparadas', r.cantidad_preparada, 'is-exito')}${dato('Por preparar', r.cantidad_pendiente_preparar, 'is-alerta')}</div>
-    ${barra(r.porcentaje_preparacion, 'Avance de la preparación')}
-    <p class="cell-secondary">${num(r.cantidad_distribuida)} distribuidas${r.cantidad_pendiente_distribucion ? ` · ${unidades(r.cantidad_pendiente_distribucion)} aún sin distribuir` : ''}</p></article>`;
+  const preparacion = `<article class="prep-emb-etapa ${tonoEstado(r.estado_preparacion)}" aria-label="Preparación"><header><h3><i class="bi bi-clipboard-check" aria-hidden="true"></i> Preparación</h3>${badgePreparacion(r.estado_preparacion)}</header>
+    <p class="prep-emb-etapa-cantidad"><strong>${num(r.cantidad_preparada)}</strong> de ${num(r.cantidad_distribuida)} distribuidas · <strong>${num(r.cantidad_pendiente_preparar)}</strong> por preparar</p>
+    <div class="prep-emb-progreso ${tonoEstado(r.estado_preparacion)}">${barra(r.porcentaje_preparacion, 'Avance de la preparación')}</div></article>`;
   const embalaje = r.embalaje_disponible
-    ? `<article class="prep-emb-grupo" aria-label="Embalaje"><header><h3><i class="bi bi-box-seam" aria-hidden="true"></i> Embalaje</h3>${badgeEmbalaje(r.estado_embalaje)}</header>
-    <div class="prep-emb-datos">${dato('Embaladas', r.cantidad_embalada, 'is-exito')}${dato('Preparadas por embalar', r.cantidad_pendiente_embalar, 'is-alerta')}${dato('Cajas activas', r.cajas_activas)}</div>
-    ${barra(r.porcentaje_embalaje, 'Avance del embalaje')}
-    <p class="cell-secondary">${num(r.cantidad_embalada)} de ${num(r.cantidad_distribuida)} distribuidas están en cajas activas${r.cajas_anuladas ? ` · ${cajasTexto(r.cajas_anuladas)} ${r.cajas_anuladas === 1 ? 'anulada' : 'anuladas'}` : ''}</p></article>`
-    : `<article class="prep-emb-grupo" aria-label="Embalaje"><header><h3><i class="bi bi-box-seam" aria-hidden="true"></i> Embalaje</h3></header><p class="cell-secondary">El estado del embalaje no está disponible en este momento.</p></article>`;
+    ? `<article class="prep-emb-etapa ${tonoEstado(r.estado_embalaje)}" aria-label="Embalaje"><header><h3><i class="bi bi-box-seam" aria-hidden="true"></i> Embalaje</h3>${badgeEmbalaje(r.estado_embalaje)}</header>
+    <p class="prep-emb-etapa-cantidad"><strong>${num(r.cantidad_embalada)}</strong> embaladas · <strong>${num(r.cantidad_pendiente_embalar)}</strong> disponibles para embalar</p>
+    <div class="prep-emb-progreso ${tonoEstado(r.estado_embalaje)}">${barra(r.porcentaje_embalaje, 'Avance del embalaje')}</div></article>`
+    : `<article class="prep-emb-etapa is-pending" aria-label="Embalaje"><header><h3><i class="bi bi-box-seam" aria-hidden="true"></i> Embalaje</h3></header><p class="cell-secondary">Embalaje no disponible.</p></article>`;
   return preparacion + embalaje;
 }
+
+// Solo presentación: el estado existente decide el tono, sin alterar cálculos ni transiciones.
+const tonoEstado = estado => ({
+  Preparada: 'is-complete', 'Lista para despacho': 'is-complete', 'Embalaje completo': 'is-complete', Despachado: 'is-complete',
+  'En preparación': 'is-progress', 'En embalaje': 'is-progress',
+  'Despachado con embalaje incompleto': 'is-warning',
+  'Esperando distribución': 'is-pending', 'Sin preparar': 'is-pending', 'Sin unidades preparadas': 'is-pending', 'Sin embalar': 'is-pending',
+}[estado] || 'is-pending');
 
 // Productos agrupados por modelo: lo preparado (Preparación) y lo embalado (Embalaje) en columnas separadas.
 export function tablaModelosHtml(modelos) {
   if (!modelos.length) return '<p class="distribucion-vacio distribucion-vacio-panel">Este contrato no tiene modelos registrados.</p>';
-  return tabla([['Modelo'], ['Asignado', 1], ['Preparado', 1], ['Por preparar', 1], ['Avance'], ['Embalado', 1], ['Por embalar', 1]], modelos.map((m) => {
-    const detalle = [m.categoria, m.presentacion, `Requerido ${num(m.cantidad_requerida)} + extra ${num(m.cantidad_extra)}`,
-      m.lineas.length > 1 ? `${m.lineas.length} líneas contractuales${m.lineas.some(l => !l.version_vigente) ? ' (incluye versión anterior)' : ''}` : ''].filter(Boolean).join(' · ');
-    const embalaje = !m.embalaje_disponible ? [NO_DISPONIBLE, NO_DISPONIBLE]
-      : [`${num(m.cantidad_embalada)}${m.cantidad_excedente ? `<span class="embalaje-diferencia">${num(m.cantidad_excedente)} de más</span>` : ''}`,
-        m.embalaje_completo ? '<span class="embalaje-ok"><i class="bi bi-check-circle" aria-hidden="true"></i> 0</span>' : `<strong>${num(m.cantidad_pendiente_embalar)}</strong>`];
-    return `<tr data-modelo="${m.id_modelo}"><td><span class="cell-primary">${esc(m.modelo)}</span><span class="cell-secondary">${esc(detalle)}</span></td>
-      <td class="num">${num(m.cantidad_asignada)}</td><td class="num">${num(m.cantidad_preparada)}</td>
-      <td class="num"><strong>${num(m.cantidad_pendiente_preparar)}</strong>${m.cantidad_pendiente_distribucion ? `<span class="cell-secondary">+${num(m.cantidad_pendiente_distribucion)} sin distribuir</span>` : ''}</td>
-      <td>${barra(m.porcentaje_preparacion, `Preparación de ${m.modelo}`)}</td>
-      <td class="num">${embalaje[0]}</td><td class="num">${embalaje[1]}</td></tr>`;
+  return tabla([['Modelo'], ['Distribuidas', 1], ['Preparadas', 1], ['Por preparar', 1], ['Embaladas', 1], ['Disponibles para embalar', 1]], modelos.map((m) => {
+    const detalle = [m.categoria, m.presentacion].filter(Boolean).join(' · ');
+    const lineasHistoricas = m.lineas.length > 1 && m.lineas.some(l => !l.version_vigente)
+      ? `${m.lineas.length} líneas contractuales (incluye versión anterior)` : '';
+    const embalaje = m.embalaje_disponible ? num(m.cantidad_embalada) : NO_DISPONIBLE;
+    const pendienteEmbalaje = m.embalaje_disponible ? num(m.cantidad_pendiente_embalar) : NO_DISPONIBLE;
+    return `<tr data-modelo="${m.id_modelo}"><td><span class="cell-primary"${lineasHistoricas ? ` title="${esc(lineasHistoricas)}"` : ''}>${esc(m.modelo)}</span>${detalle ? `<span class="cell-secondary">${esc(detalle)}</span>` : ''}</td>
+      <td class="num">${num(m.cantidad_distribuida)}</td><td class="num">${num(m.cantidad_preparada)}</td>
+      <td class="num"><strong>${num(m.cantidad_pendiente_preparar)}</strong></td>
+      <td class="num">${embalaje}</td><td class="num">${pendienteEmbalaje}</td></tr>`;
   }).join(''), 'distribucion-tabla-apilable prep-emb-tabla');
 }
 
@@ -173,7 +174,8 @@ export async function init() {
     let primeraCarga = true;
     let registro = null;
     const editor = createCajasEditor(get('[data-editor-nuevas]'), {
-      modo: 'despacho', textoVacio: 'Aún no hay cajas nuevas. Agrega una caja por cada caja física que armes o usa «Una caja por modelo pendiente».',
+      modo: 'despacho', duplicable: false, ocultarModelosCompletados: true,
+      textoVacio: 'Aún no hay cajas nuevas. Agrega una caja por cada caja física que armes o usa «Una caja por modelo pendiente».',
       onChange: () => registro?.invalidar(),
     });
     const puedeEmbalar = () => hasPermission('embalaje.gestionar');
@@ -208,8 +210,7 @@ export async function init() {
       const p = preparacion;
       const e = embalaje;
       get('[data-contrato-colegio]').textContent = p.colegio || 'Colegio sin nombre';
-      get('[data-contrato-subtitulo]').textContent = [contratoSubtitulo(p), e ? `Despacho ${e.codigo_despacho}${e.despacho ? ` (${String(e.despacho.estado).toLowerCase()})` : ' (pendiente)'}` : '',
-        `Distribución: ${p.distribucion_completa ? 'completa' : String(p.estado_distribucion || '').toLowerCase()}`].filter(Boolean).join(' · ');
+      get('[data-contrato-subtitulo]').textContent = [contratoSubtitulo(p), e ? `Despacho ${e.codigo_despacho}${e.despacho ? ` (${String(e.despacho.estado).toLowerCase()})` : ''}` : ''].filter(Boolean).join(' · ');
       get('[data-ir-despacho]').href = rutaDespachoContrato(p.id_contrato);
       const alertas = alertasCombinadas(p.alertas || [], e?.alertas || []);
       const caja = get('[data-alertas-contrato]');
@@ -226,7 +227,9 @@ export async function init() {
       const registrar = get('[data-registrar-avance]');
       registrar.disabled = Boolean(p.despacho) || !pendientes.length;
       registrar.title = p.despacho ? 'El contrato ya tiene un despacho registrado.' : pendientes.length ? '' : 'No hay unidades distribuidas pendientes de preparar.';
-      get('[data-nota-preparacion]').textContent = notaPreparacion(p);
+      const notaPrep = get('[data-nota-preparacion]');
+      notaPrep.textContent = notaPreparacion(p);
+      notaPrep.hidden = p.disponible_para_despacho || !notaPrep.textContent;
 
       renderCajas();
       renderHistorial();
@@ -245,7 +248,9 @@ export async function init() {
         get('[data-activas-conteo]').textContent = '';
         return;
       }
-      get('[data-nota-embalaje]').textContent = notaEmbalaje(e);
+      const notaEmb = get('[data-nota-embalaje]');
+      notaEmb.textContent = notaEmbalaje(e);
+      notaEmb.hidden = !e.cerrado && e.cantidad_a_despachar > 0;
       const abiertas = !e.cerrado && e.cantidad_pendiente > 0;
       get('[data-panel-nueva]').hidden = !abiertas || !puedeEmbalar();
       editor.setModelos(modelosParaNuevas(e));
@@ -256,7 +261,7 @@ export async function init() {
       const editable = !e.cerrado && puedeEmbalar();
       get('[data-activas-conteo]').textContent = `${num(activas.length)} ${activas.length === 1 ? 'caja activa' : 'cajas activas'} · ${unidades(e.cantidad_embalada)}`;
       get('[data-cajas-activas]').innerHTML = activas.length
-        ? activas.map(c => cajaHtml(c, { idContrato: e.id_contrato, editable, duplicable: editable && e.cantidad_pendiente > 0 })).join('')
+        ? activas.map(c => cajaHtml(c, { idContrato: e.id_contrato, editable })).join('')
         : `<p class="distribucion-vacio">${e.cerrado ? 'El contrato se despachó sin cajas activas registradas.' : 'Aún no hay cajas activas.'}</p>`;
       const imprimir = get('[data-imprimir-etiquetas]');
       imprimir.hidden = !activas.length;
@@ -288,29 +293,14 @@ export async function init() {
     });
     get('[data-guardar-cajas]').addEventListener('click', () => { void registro.guardar(); });
     get('[data-cajas-activas]').addEventListener('click', (event) => {
-      const boton = event.target.closest('[data-editar-caja],[data-anular-caja],[data-ver-qr],[data-duplicar-caja]');
-      const codigo = boton && (boton.dataset.editarCaja || boton.dataset.anularCaja || boton.dataset.verQr || boton.dataset.duplicarCaja);
+      const boton = event.target.closest('[data-editar-caja],[data-anular-caja],[data-ver-qr]');
+      const codigo = boton && (boton.dataset.editarCaja || boton.dataset.anularCaja || boton.dataset.verQr);
       const caja = codigo ? embalaje?.cajas.find(x => x.codigo === codigo && x.estado === 'Activa') : null;
       if (!caja) return;
       if ('verQr' in boton.dataset) abrirQrCaja({ modal, contrato: embalaje, caja });
       else if ('editarCaja' in boton.dataset) abrirEdicionCaja({ modal, contrato: embalaje, caja, recargar: cargar });
       else if ('anularCaja' in boton.dataset) abrirAnulacionCaja({ modal, contrato: embalaje, caja, recargar: cargar });
-      else duplicar(caja);
     });
-
-    // «Duplicar»: agrega a las cajas nuevas (sin guardar) una copia del contenido, hasta lo que falta embalar.
-    function duplicar(caja) {
-      const enBorradores = new Map([...editor.totales()].map(([clave, t]) => [Number(clave), t.cantidad_recibida]));
-      const copia = borradorDuplicado(caja, pendientesPorModelo(embalaje), enBorradores);
-      if (!copia) { showToast('No quedan unidades preparadas por embalar de los modelos de esta caja.', 'info'); return; }
-      const borradores = editor.payload().map(b => ({ ...b, contenidos: b.contenidos.filter(c => c.id_modelo > 0) }));
-      editor.cargar([...borradores, copia.caja]);
-      registro.invalidar();
-      showToast(copia.recortada
-        ? `Copia de ${caja.codigo} agregada a las cajas nuevas, ajustada a lo que falta embalar. Revísala y guarda.`
-        : `Copia de ${caja.codigo} agregada a las cajas nuevas. Revísala y guarda para asignarle su código CD-.`, 'info');
-      get('[data-panel-nueva]').scrollIntoView({ block: 'nearest' });
-    }
 
     await cargar();
   }

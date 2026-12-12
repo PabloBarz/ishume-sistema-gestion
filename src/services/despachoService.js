@@ -67,7 +67,7 @@ export function validarStock(lineas, saldos) {
 
 // Vista de despacho de un contrato. Para uno despachado, las líneas registradas forman el historial.
 // saldos (opcional): saldo actual del Kardex por modelo, para avisar antes de confirmar si no alcanza.
-export function construirDespacho(contrato, preparadas = new Map(), despacho = null, lineasRegistradas = [], saldos = null) {
+export function construirDespacho(contrato, preparadas = new Map(), despacho = null, lineasRegistradas = [], saldos = null, cajasRegistradas = []) {
   const prep = construirPreparacion(contrato, preparadas, null);
   const lineas = lineasADespachar(prep.lineas).map(l => (saldos ? { ...l, saldo_kardex: saldos.get(l.id_modelo) ?? 0 } : l));
   const faltantes = saldos && !despacho ? faltantesStock(lineas, saldos) : [];
@@ -96,8 +96,33 @@ export function construirDespacho(contrato, preparadas = new Map(), despacho = n
       responsable: despacho.responsable ?? null, observaciones: despacho.observaciones ?? null,
       cantidad_total: total(lineasRegistradas, 'cantidad'), movimientos: lineasRegistradas.filter(l => l.id_movimiento).length,
       lineas: lineasRegistradas.map(l => ({ ...l, cantidad_extra: extraPorLinea.get(l.id_detalle_contrato) ?? null })),
+      cajas: cajasRegistradas,
     } : null,
   };
+}
+
+async function cargarCajasRegistradas(conn, idContrato, lineasContrato) {
+  const [filas] = await conn.query(`/* despacho:cajas */
+    SELECT id_despacho_caja,codigo,numero_caja FROM despacho_cajas
+    WHERE id_contrato=? AND estado='Activa' ORDER BY numero_caja`, [idContrato]);
+  if (!filas.length) return [];
+  const cajas = filas.map(f => ({ id_despacho_caja: n(f.id_despacho_caja), codigo: f.codigo,
+    numero_caja: n(f.numero_caja), cantidad_total: 0, contenidos: [] }));
+  const porId = new Map(cajas.map(c => [c.id_despacho_caja, c]));
+  const modeloPorId = new Map(lineasContrato.map(l => [n(l.id_modelo), l]));
+  const [contenidos] = await conn.query(`/* despacho:cajas_contenidos */
+    SELECT id_despacho_caja,id_modelo,cantidad FROM despacho_caja_contenidos
+    WHERE id_despacho_caja IN (?) ORDER BY id_despacho_caja,id_modelo`, [[...porId.keys()]]);
+  for (const f of contenidos) {
+    const caja = porId.get(n(f.id_despacho_caja));
+    if (!caja) continue;
+    const modelo = modeloPorId.get(n(f.id_modelo));
+    const cantidad = n(f.cantidad);
+    caja.cantidad_total += cantidad;
+    caja.contenidos.push({ id_modelo: n(f.id_modelo), modelo: modelo?.modelo || `Modelo ${n(f.id_modelo)}`,
+      presentacion: modelo?.presentacion ?? null, cantidad });
+  }
+  return cajas;
 }
 
 const SQL_DESPACHO = `SELECT id_despacho,codigo,id_contrato,fecha_creacion,fecha_despacho,estado,responsable,observaciones FROM despachos`;
@@ -163,13 +188,14 @@ export function createDespachoService({ pool = poolPredeterminado } = {}) {
         const preparadas = await cargarPreparadas(conn, idContrato);
         const despacho = (await cargarDespachos(conn, idContrato)).get(idContrato) || null;
         const registradas = despacho ? await cargarLineasRegistradas(conn, n(despacho.id_despacho)) : [];
+        const cajas = despacho ? await cargarCajasRegistradas(conn, idContrato, registradas) : [];
         const saldos = despacho ? null : await saldosPorModelo(conn, contrato.lineas.map(l => l.id_modelo));
         // Datos del contrato registrados con la compra (solo lectura): los muestran el modal de confirmación
         // y el de detalles del despacho. Una sola consulta por la clave primaria.
         const [[referencia]] = await conn.query(`/* despacho:contrato_referencia */
           SELECT cliente_nombre,origen,fecha_registro,observaciones FROM contratos_referencia WHERE id_contrato=?`, [idContrato]);
         const texto = valor => (typeof valor === 'string' ? valor.trim() : '') || null;
-        return { ...construirDespacho(contrato, preparadas, despacho, registradas, saldos), cliente_nombre: texto(referencia?.cliente_nombre),
+        return { ...construirDespacho(contrato, preparadas, despacho, registradas, saldos, cajas), cliente_nombre: texto(referencia?.cliente_nombre),
           origen_contrato: referencia?.origen ?? null, fecha_registro_contrato: referencia?.fecha_registro ?? null,
           observaciones_contrato: texto(referencia?.observaciones) };
       });

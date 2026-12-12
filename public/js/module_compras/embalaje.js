@@ -52,34 +52,35 @@ export function construirPayloadCreacion(cajas, generar = generarClaveOperacion)
   return { cajas: cajas.map(caja => ({ clave_operacion: generar(), ...caja })) };
 }
 
-// editable: con embalaje.gestionar y el contrato sin despacho. duplicable: además queda algo por embalar.
-export function cajaHtml(caja, { idContrato, editable = false, duplicable = false } = {}) {
+// editable: con embalaje.gestionar y el contrato sin despacho.
+export function cajaHtml(caja, { idContrato, editable = false } = {}) {
   const anulada = caja.estado !== 'Activa';
-  const meta = [`${unidades(caja.cantidad_total)}`, caja.responsable ? `Registrada por ${caja.responsable}` : '', caja.fecha_registro ? fechaHora(caja.fecha_registro) : '',
+  const meta = [caja.responsable ? `Registrada por ${caja.responsable}` : '', caja.fecha_registro ? fechaHora(caja.fecha_registro) : '',
     caja.fecha_actualizacion ? `Última modificación ${fechaHora(caja.fecha_actualizacion)}` : ''].filter(Boolean).join(' · ');
+  const acciones = !anulada ? `<details class="embalaje-caja-mas"><summary>Más acciones</summary><div class="embalaje-caja-acciones">
+      <button class="btn-secondary-action" type="button" data-ver-qr="${esc(caja.codigo)}"><i class="bi bi-qr-code" aria-hidden="true"></i> Ver QR</button>
+      <a class="btn-secondary-action" href="${rutaEtiquetasContrato(idContrato, caja.codigo)}"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir etiqueta</a>
+      ${editable ? `<button class="btn-cancel" type="button" data-anular-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar"><i class="bi bi-x-circle" aria-hidden="true"></i> Anular</button>` : ''}</div></details>` : '';
+  const registro = [meta ? `<p class="embalaje-caja-meta">${esc(meta)}</p>` : '',
+    caja.observaciones ? `<p class="embalaje-caja-meta">Observación: ${esc(caja.observaciones)}</p>` : '',
+    anulada ? `<p class="embalaje-caja-meta">Anulada${caja.responsable_anulacion ? ` por ${esc(caja.responsable_anulacion)}` : ''}${caja.fecha_anulacion ? ` el ${esc(fechaHora(caja.fecha_anulacion))}` : ''}. Motivo: ${esc(caja.motivo_anulacion || '—')}</p>` : ''].filter(Boolean);
   return `<article class="embalaje-caja${anulada ? ' is-anulada' : ''}" data-codigo="${esc(caja.codigo)}" aria-label="Caja ${esc(caja.codigo)}">
-    <header><a href="${rutaConsultaCaja(caja.codigo)}" title="Consultar la caja como desde su QR">${esc(caja.codigo)}</a>
-      <span class="badge ${anulada ? 'badge-danger' : 'badge-info'}">${anulada ? 'Anulada' : `Caja ${num(caja.numero_caja)}`}</span></header>
+    <header><div class="embalaje-caja-identidad"><a href="${rutaConsultaCaja(caja.codigo)}" title="Consultar la caja como desde su QR">${esc(caja.codigo)}</a>
+      <span class="badge ${anulada ? 'badge-danger' : 'badge-neutral'}">${anulada ? 'Anulada' : `Caja ${num(caja.numero_caja)}`}</span></div><strong class="embalaje-caja-total">${unidades(caja.cantidad_total)}</strong></header>
     <ul>${caja.contenidos.map(c => `<li>${esc(c.modelo)}${c.presentacion ? ` · ${esc(c.presentacion)}` : ''}: <strong>${num(c.cantidad)}</strong></li>`).join('')}</ul>
-    <p class="embalaje-caja-meta">${esc(meta)}</p>
-    ${caja.observaciones ? `<p class="embalaje-caja-meta">Observación: ${esc(caja.observaciones)}</p>` : ''}
-    ${anulada ? `<p class="embalaje-caja-meta">Caja ${num(caja.numero_caja)} anulada${caja.responsable_anulacion ? ` por ${esc(caja.responsable_anulacion)}` : ''}${caja.fecha_anulacion ? ` el ${esc(fechaHora(caja.fecha_anulacion))}` : ''}. Motivo: ${esc(caja.motivo_anulacion || '—')}</p>`
-    : `<div class="embalaje-caja-acciones"><button class="btn-secondary-action" type="button" data-ver-qr="${esc(caja.codigo)}"><i class="bi bi-qr-code" aria-hidden="true"></i> QR</button>
-      <a class="btn-secondary-action" href="${rutaEtiquetasContrato(idContrato, caja.codigo)}"><i class="bi bi-printer" aria-hidden="true"></i> Etiqueta</a>
-      ${editable ? `<button class="btn-secondary-action" type="button" data-editar-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</button>
-      ${duplicable ? `<button class="btn-secondary-action" type="button" data-duplicar-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar" title="Copia su contenido como una caja nueva sin guardar"><i class="bi bi-copy" aria-hidden="true"></i> Duplicar</button>` : ''}
-      <button class="btn-cancel" type="button" data-anular-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar"><i class="bi bi-x-circle" aria-hidden="true"></i> Anular</button>` : ''}</div>`}
+    ${editable && !anulada ? `<div class="embalaje-caja-acciones-primarias"><button class="btn-secondary-action" type="button" data-editar-caja="${esc(caja.codigo)}" data-requires-permission="embalaje.gestionar"><i class="bi bi-pencil" aria-hidden="true"></i> Editar contenido</button></div>` : ''}
+    ${registro.length ? `<details class="embalaje-caja-registro"><summary>Detalles de registro</summary>${registro.join('')}</details>` : ''}
+    ${!anulada ? acciones : ''}
   </article>`;
 }
 
 export function notaEmbalaje(c) {
   if (c.cerrado) {
-    const fecha = c.despacho?.fecha_despacho ? ` el ${fechaHora(c.despacho.fecha_despacho)}` : '';
-    return `Embalaje cerrado por el despacho ${c.codigo_despacho}${c.despacho?.estado === 'Confirmado' ? ` confirmado${fecha}` : ''}: las cajas ya no se pueden crear, editar ni anular.`;
+    return `Embalaje cerrado por el despacho ${c.codigo_despacho}${c.despacho?.estado === 'Confirmado' ? ' confirmado' : ''}: las cajas están bloqueadas.`;
   }
-  if (!c.cantidad_a_despachar) return 'Aún no hay unidades preparadas: registra avances de preparación para poder embalarlas.';
-  if (c.estado === 'Embalaje completo') return 'Embalaje completo: las cajas activas coinciden con lo que se despachará. El contenido puede cambiar hasta confirmar el despacho.';
-  return `Faltan embalar ${unidades(c.cantidad_pendiente)} preparadas. El contenido de las cajas puede cambiar hasta confirmar el despacho; la confirmación del despacho no se bloquea si el embalaje está incompleto.`;
+  if (!c.cantidad_a_despachar) return 'Aún no hay unidades preparadas; registra avances de preparación para habilitar las cajas.';
+  if (c.estado === 'Embalaje completo') return 'Embalaje completo.';
+  return `Faltan embalar ${unidades(c.cantidad_pendiente)}. El despacho no se bloquea si el embalaje está incompleto.`;
 }
 
 // ── Operaciones de escritura (las usa la pantalla «Preparación y embalaje») ──
@@ -123,8 +124,7 @@ export function createRegistroCajas({ modal, editor, obtenerContrato, recargar, 
       const confirmado = await modal.confirm({
         title: 'Registrar cajas de despacho', subtitle: `${contrato.colegio || ''} · ${contratoSubtitulo(contrato)}`,
         message: [`Se registrarán ${cajasTexto(payload.cajas.length)} con ${unidades(total)}:`, ...editor.resumenTexto().map(t => `• ${t}`), '',
-          'Cada caja recibirá un código CD- y su QR. Podrás editarlas o anularlas hasta confirmar el despacho.',
-          'Embalar no genera movimientos de Kardex.'].join('\n'),
+          'Cada caja tendrá un código CD- y QR. Podrás editarla o anularla antes del despacho.'].join('\n'),
         confirmLabel: 'Registrar cajas', cancelLabel: 'Volver',
       });
       if (!confirmado) return;
