@@ -51,6 +51,28 @@
 .caja-editor-total { margin: 0; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .caja-editor-revision { margin-top: 8px; font-size: 13px; color: var(--text-muted); }
 .caja-editor-revision p { margin: 2px 0; }
+/* Encabezados y microinteracciones exclusivas de las cajas de Recepciones. */
+.caja-editor-caja--recepcion { overflow: hidden; background: var(--surface); }
+.caja-editor-caja--recepcion > header { justify-content: space-between; padding: 12px 14px; background: var(--surface-2); }
+.caja-editor-identidad { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.caja-editor-identidad > div { min-width: 0; }
+.caja-editor-identidad h4 { color: var(--text); }
+.caja-editor-identidad p { margin: 3px 0 0; color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.caja-editor-icono { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: var(--radius-sm); background: var(--primary-light); color: var(--primary); font-size: 17px; }
+.caja-editor-caja--recepcion .caja-editor-acciones { align-items: center; }
+.caja-editor-estado { padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; transition: background-color .18s ease, color .18s ease; }
+.caja-editor-estado.is-clear { background: var(--success-light); color: var(--success); }
+.caja-editor-estado.is-issue { background: var(--warning-light); color: var(--warning); }
+.caja-editor-contraer { white-space: nowrap; }
+.caja-editor-caja--recepcion .caja-editor-cuerpo { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .2s ease, opacity .2s ease; }
+.caja-editor-caja--recepcion .caja-editor-cuerpo-interior { min-height: 0; overflow: hidden; }
+.caja-editor-caja--recepcion.is-collapsed .caja-editor-cuerpo { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.caja-editor-caja--recepcion [data-caja-fila].is-entering { animation: recepcion-fila-aparece .18s ease both; }
+.caja-editor-caja--recepcion [data-caja-fila].is-removing { animation: recepcion-fila-sale .18s ease both; pointer-events: none; }
+.caja-editor-disponibilidad { margin: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; }
+.caja-editor-disponibilidad[hidden] { display: none; }
+@keyframes recepcion-fila-aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes recepcion-fila-sale { to { opacity: 0; transform: translateX(5px); } }
 /* Recepción: cantidad con barra (0..lo que admite la caja), campo exacto y botones Nada, −, + y Todo. */
 .caja-pendiente { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
 .caja-pendiente strong { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -104,6 +126,8 @@
 
 @media (max-width: 700px) {
   .caja-editor-acciones { margin-left: 0; }
+  .caja-editor-caja--recepcion > header { align-items: flex-start; }
+  .caja-editor-caja--recepcion .caja-editor-acciones { width: 100%; }
   .caja-editor-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .caja-editor-tabla tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
   .caja-editor-tabla td { display: grid; gap: 4px; border: 0; }
@@ -114,6 +138,10 @@
   .caja-editor-tabla-barra td.caja-cantidad { grid-column: 1 / -1; min-width: 0; }
   .caja-cantidad .caja-editor-numero { width: 76px; }
   .caja-paso.btn-secondary-action { flex: 1 1 0; height: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caja-editor-caja--recepcion *, .caja-editor-caja--recepcion *::before, .caja-editor-caja--recepcion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 
 /* ── Etiquetas A4, dos por fila ─────────────────────────────────────────── */

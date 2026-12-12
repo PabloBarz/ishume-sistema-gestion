@@ -1,0 +1,316 @@
+﻿COMANDO: node --test
+CONFIGURACION: proceso de pruebas normal; pool protegido no usa DB_* y bloquea conexiones sin TEST_DB_* explícitos.
+RESULTADO CAPTURADO:
+✔ catalogo escolar: tres estados, IDs independientes, sin depender de productos (5.8373ms)
+node:internal/modules/esm/resolve:272
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\Users\user\Documents\ishume-sistema-gestion\integration-tests\authTestSupport.js' imported from C:\Users\user\Documents\ishume-sistema-gestion\tests\colegios-compras.test.js
+    at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///C:/Users/user/Documents/ishume-sistema-gestion/integration-tests/authTestSupport.js'
+}
+
+Node.js v24.21.0
+✖ tests\colegios-compras.test.js (273.1132ms)
+✔ listado completo: filtros combinados, contratos distintos, modelos válidos y paginación real (23.7474ms)
+﹣ navegador: nueva orden, revisión, guardado y navegación a órdenes guardadas (2.0319ms) # SKIP
+✔ replacement purchase keeps the imported source contract snapshot unchanged (10.6161ms)
+✔ revisión: agrupa por modelo y proveedor, valida cantidades y conserva colegios (7.5633ms)
+✔ combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos (1.0791ms)
+﹣ MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes (0.3475ms) # SKIP
+✔ códigos por proveedor: independientes, concurrentes, reintentables y sin escrituras reales (11.7005ms)
+﹣ MySQL: distribuye extras históricamente, respeta compras previas y cancelaciones con rollback (0.195ms) # SKIP
+✔ diseños: crea con proveedor único y rechaza proveedores inactivos o inexistentes (1.9661ms)
+✔ diseños: conserva proveedor histórico inactivo, pero no permite reasignar otro inactivo (1.4072ms)
+✔ consolidacion compartida: varios colegios y pedidos, identidad real y trazabilidad intacta (4.6002ms)
+node:internal/modules/esm/resolve:272
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\Users\user\Documents\ishume-sistema-gestion\integration-tests\authTestSupport.js' imported from C:\Users\user\Documents\ishume-sistema-gestion\tests\contratos.test.js
+    at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///C:/Users/user/Documents/ishume-sistema-gestion/integration-tests/authTestSupport.js'
+}
+
+Node.js v24.21.0
+✖ tests\contratos.test.js (344.1579ms)
+node:internal/modules/esm/resolve:272
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\Users\user\Documents\ishume-sistema-gestion\integration-tests\authTestSupport.js' imported from C:\Users\user\Documents\ishume-sistema-gestion\tests\correcciones-abonos.test.js
+    at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///C:/Users/user/Documents/ishume-sistema-gestion/integration-tests/authTestSupport.js'
+}
+
+Node.js v24.21.0
+✖ tests\correcciones-abonos.test.js (273.7911ms)
+✔ HTTP compartido: timeout antes de cabeceras y al leer el cuerpo; permite reintentar (307.3084ms)
+✖ Catalogo: esquema y dependencias internas de database/ishume_bd_unificada.sql (10.0477ms)
+✖ Modelos: precio obligatorio y valido en creacion y actualizacion (3.0897ms)
+✖ Modelos: guarda precio y desactiva sin consultar existencias (2.9494ms)
+✖ Contrato externo: usa nombres locales y proveedores del diseno; rechaza IDs inexistentes (2.5603ms)
+✖ Catalogo: descripcion solo en modelos y FKs de compras apuntan al modelo local (7.3476ms)
+✖ Formularios API: rechaza proveedores repetidos y descripcion demasiado larga (1.1168ms)
+node:internal/modules/esm/resolve:272
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\Users\user\Documents\ishume-sistema-gestion\integration-tests\authTestSupport.js' imported from C:\Users\user\Documents\ishume-sistema-gestion\tests\orden-compra-pdf.test.js
+    at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///C:/Users/user/Documents/ishume-sistema-gestion/integration-tests/authTestSupport.js'
+}
+
+Node.js v24.21.0
+✖ tests\orden-compra-pdf.test.js (218.7976ms)
+node:internal/modules/esm/resolve:272
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\Users\user\Documents\ishume-sistema-gestion\integration-tests\authTestSupport.js' imported from C:\Users\user\Documents\ishume-sistema-gestion\tests\pagos-backend.test.js
+    at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///C:/Users/user/Documents/ishume-sistema-gestion/integration-tests/authTestSupport.js'
+}
+
+Node.js v24.21.0
+✖ tests\pagos-backend.test.js (183.4506ms)
+✔ vista general: consulta limitada y saldos desconocidos sin pagos internos (7.6997ms)
+✔ el módulo Pagos rechaza registrar cotizaciones aunque el esquema de pagos esté disponible (0.7607ms)
+✔ sin fecha_registro mantiene el esquema base disponible (0.5381ms)
+✔ pagos: céntimos exactos, adelanto cero y límites de archivo (2.166ms)
+﹣ navegador: pagos rediseñados, órdenes reales y guardado pendiente sin escrituras (0.4699ms) # SKIP
+✔ partial receipt counts only units physically arrived and conforming (1.2885ms)
+✔ receipt with a known problem derives conforming units and preserves issue (0.3211ms)
+✔ rejects problem quantity greater than arrived quantity (0.5914ms)
+✔ rejects unknown issue types (0.1808ms)
+✔ allocates a consolidated arrival by age and keeps a mixed physical box intact (1.6557ms)
+✔ rejects consolidated quantities above the pending units of all original lines (1.871ms)
+✔ distribution of a consolidated receipt remains tied to the source order line (0.8129ms)
+✔ series masivas: por ID, bloqueo, más de 999 y conservación tras eliminar una orden (12.8396ms)
+✔ primera orden: prefijo por proveedor y contador revertible en la transaccion (3.8499ms)
+node:internal/modules/esm/resolve:272
+    throw new ERR_MODULE_NOT_FOUND(
+          ^
+
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\Users\user\Documents\ishume-sistema-gestion\integration-tests\authTestSupport.js' imported from C:\Users\user\Documents\ishume-sistema-gestion\tests\solicitudes-cotizacion.test.js
+    at finalizeResolution (node:internal/modules/esm/resolve:272:11)
+    at moduleResolve (node:internal/modules/esm/resolve:879:10)
+    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+    at #resolve (node:internal/modules/esm/loader:687:17)
+    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33)
+    at ModuleJob.link (node:internal/modules/esm/module_job:381:17) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///C:/Users/user/Documents/ishume-sistema-gestion/integration-tests/authTestSupport.js'
+}
+
+Node.js v24.21.0
+✖ tests\solicitudes-cotizacion.test.js (194.9589ms)
+ℹ tests 39
+ℹ suites 0
+ℹ pass 23
+ℹ fail 12
+ℹ cancelled 0
+ℹ skipped 4
+ℹ todo 0
+ℹ duration_ms 1271.4736
+
+✖ failing tests:
+
+test at tests\colegios-compras.test.js:1:1
+✖ tests\colegios-compras.test.js (273.1132ms)
+  'test failed'
+
+test at tests\contratos.test.js:1:1
+✖ tests\contratos.test.js (344.1579ms)
+  'test failed'
+
+test at tests\correcciones-abonos.test.js:1:1
+✖ tests\correcciones-abonos.test.js (273.7911ms)
+  'test failed'
+
+test at tests\integracion-esquemas.test.js:12:3
+✖ Catalogo: esquema y dependencias internas de database/ishume_bd_unificada.sql (10.0477ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  40 !== 23
+  
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:20:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 40,
+    expected: 23,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\integracion-esquemas.test.js:27:1
+✖ Modelos: precio obligatorio y valido en creacion y actualizacion (3.0897ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  400 !== 201
+  
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:42:16)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\integracion-esquemas.test.js:49:1
+✖ Modelos: guarda precio y desactiva sin consultar existencias (2.9494ms)
+  AssertionError [ERR_ASSERTION]: No debe revertir
+      at Object.rollback (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:55:34)
+      at enTransaccion (file:///C:/Users/user/Documents/ishume-sistema-gestion/src/services/modeloService.js:70:36)
+      at async TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:65:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
+
+test at tests\integracion-esquemas.test.js:79:1
+✖ Contrato externo: usa nombres locales y proveedores del diseno; rechaza IDs inexistentes (2.5603ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   99
+  -   7
+    ]
+  
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:89:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 99 ],
+    expected: [ 7 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\integracion-esquemas.test.js:101:1
+✖ Catalogo: descripcion solo en modelos y FKs de compras apuntan al modelo local (7.3476ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /descripcion VARCHAR\(255\)/. Input:
+  
+  'CREATE TABLE modelos (\n' +
+    '  id_modelo INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,\n' +
+    '  id_diseno INT UNSIGNED NOT NULL,\n' +
+    '  imagen_path VARCHAR(500) NULL,\n' +
+    '  nombre_modelo VARCHAR(60) NOT NULL,\n' +
+    '  presentacion VARCHAR(255) NULL,\n' +
+    '  nivel_educativo VARCHAR(30) NULL,\n' +
+    '  precio DECIMAL(10,2) NULL DEFAULT NULL,\n' +
+    '  CONSTRAINT chk_modelos_precio CHECK (precio >= 0),\n' +
+    "  CONSTRAINT chk_modelos_nivel_educativo CHECK (nivel_educativo IS NULL OR nivel_educativo IN ('PRONOEI - Inicial', 'Primaria - Superior')),\n" +
+    '  estado TINYINT(1) NOT NULL DEFAULT 1,\n' +
+    '  CONSTRAINT fk_modelos_diseno FOREIGN KEY (id_diseno)\n' +
+    '    REFERENCES disenios(id_diseno) ON UPDATE CASCADE ON DELETE RESTRICT\n' +
+    ') ENGINE=InnoDB;'
+  
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:106:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: "CREATE TABLE modelos (\n  id_modelo INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,\n  id_diseno INT UNSIGNED NOT NULL,\n  imagen_path VARCHAR(500) NULL,\n  nombre_modelo VARCHAR(60) NOT NULL,\n  presentacion VARCHAR(255) NULL,\n  nivel_educativo VARCHAR(30) NULL,\n  precio DECIMAL(10,2) NULL DEFAULT NULL,\n  CONSTRAINT chk_modelos_precio CHECK (precio >= 0),\n  CONSTRAINT chk_modelos_nivel_educativo CHECK (nivel_educativo IS NULL OR nivel_educativo IN ('PRONOEI - Inicial', 'Primaria - Superior')),\n  estado TINYINT(1) NOT NULL DEFAULT 1,\n  CONSTRAINT fk_modelos_diseno FOREIGN KEY (id_diseno)\n    REFERENCES disenios(id_diseno) ON UPDATE CASCADE ON DELETE RESTRICT\n) ENGINE=InnoDB;",
+    expected: /descripcion VARCHAR\(255\)/,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\integracion-esquemas.test.js:114:1
+✖ Formularios API: rechaza proveedores repetidos y descripcion demasiado larga (1.1168ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  400 !== 201
+  
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/integracion-esquemas.test.js:127:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 400,
+    expected: 201,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\orden-compra-pdf.test.js:1:1
+✖ tests\orden-compra-pdf.test.js (218.7976ms)
+  'test failed'
+
+test at tests\pagos-backend.test.js:1:1
+✖ tests\pagos-backend.test.js (183.4506ms)
+  'test failed'
+
+test at tests\solicitudes-cotizacion.test.js:1:1
+✖ tests\solicitudes-cotizacion.test.js (194.9589ms)
+  'test failed'
+
+

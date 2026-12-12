@@ -1,0 +1,21 @@
+﻿COMANDO: node --test tests/compra-masiva.test.js
+CONFIGURACION: TEST_MYSQL=1; TEST_DB_NAME=bd_ishume_prueba_validacion_20261211; TEST_DB_USER/PASSWORD se cargaron en memoria y se omitieron del registro.
+RESULTADO CAPTURADO:
+✔ replacement purchase keeps the imported source contract snapshot unchanged (12.0281ms)
+✔ revisión: agrupa por modelo y proveedor, valida cantidades y conserva colegios (6.3475ms)
+✔ combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos (0.7766ms)
+✔ MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes (208.2866ms)
+✔ códigos por proveedor: independientes, concurrentes, reintentables y sin escrituras reales (7.1561ms)
+✔ MySQL: distribuye extras históricamente, respeta compras previas y cancelaciones con rollback (145.5476ms)
+✔ diseños: crea con proveedor único y rechaza proveedores inactivos o inexistentes (2.8638ms)
+✔ diseños: conserva proveedor histórico inactivo, pero no permite reasignar otro inactivo (1.3219ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1308.4145
+
+

@@ -1,0 +1,2 @@
+﻿{"database":"bd_ishume_prueba_validacion_20261211","distribucionPorOrdenYLote":[{"orden":"OC-LIB-0001","lote":"REC-0001","unidades":7},{"orden":"OC-LIB-0001","lote":"REP-0001","unidades":1},{"orden":"OC-LIB-0002","lote":"REC-0001","unidades":39}]}
+

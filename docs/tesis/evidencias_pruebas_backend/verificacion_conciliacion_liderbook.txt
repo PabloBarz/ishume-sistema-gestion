@@ -1,0 +1,2 @@
+﻿{"database":"bd_ishume_prueba_validacion_20261211","ordenes":[{"codigo":"OC-LIB-0001","unidades":8},{"codigo":"OC-LIB-0002","unidades":39}],"distribucion":[{"codigo":"OC-LIB-0001","unidades":7},{"codigo":"OC-LIB-0002","unidades":39}],"recepcion":{"recibidas":47,"conformes":46,"problemas":1,"entradasKardex":10,"unidadesKardex":46},"incidencias":{"count":1,"replacements":1,"unitsReplaced":1},"replacement":{"recepciones":1,"conformes":1,"entries":1,"kardexUnits":1}}
+

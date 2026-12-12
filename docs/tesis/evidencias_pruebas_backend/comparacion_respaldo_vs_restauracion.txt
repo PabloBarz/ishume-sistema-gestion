@@ -1,0 +1,12 @@
+﻿Backup source: bd_ishume_respaldo_20261211.sql
+Restore target: bd_ishume_prueba_validacion_20261211
+INSERT statements: 36
+Tables in dump with INSERT: 36
+Rows counted in INSERT tuples: 462
+Tables restored: 40
+Rows in restored tables: 462
+Per-table row counts match: true
+Mismatches: none
+Tables in dump absent in target: none
+Personal values were not emitted.
+

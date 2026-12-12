@@ -1,0 +1,11 @@
+﻿Backup metadata only (contents excluded)
+File: bd_ishume_respaldo_20261211.sql
+Bytes: 107759
+SHA256: 2443848F94C2AEF28958F3010884CB227483C09127B0A6C5A9746E34BD8A36BE
+CREATE TABLE statements: 40
+DROP TABLE statements: 40
+INSERT statements: 36
+USE directives: 0
+CREATE DATABASE directives: 0
+Data were restored only into bd_ishume_prueba_validacion_20261211; backup SQL was not added to evidence package.
+

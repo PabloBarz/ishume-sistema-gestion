@@ -1,0 +1,2 @@
+﻿{"database":"bd_ishume_prueba_validacion_20261211","dispatch":{"despachos":1,"unidades":24,"salidas":5},"consolidated":{"ordenesDistintas":2,"lineasEnOrdenes":2,"unidades":47,"codigos":"OC-LIB-0001, OC-LIB-0002"}}
+

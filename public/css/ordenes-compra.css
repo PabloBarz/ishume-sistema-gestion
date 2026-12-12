@@ -4,8 +4,24 @@
 
 /* Resumen superior: icono con fondo pastel a la izquierda, etiqueta y cifra a la derecha. */
 #ordenEditor, .preparar-pedidos { min-width: 0; max-width: 100%; box-sizing: border-box; }
-#ordenEditor .page-header { margin-bottom: 20px; }
-#ordenEditor #colegioAgregar {
+#ordenesCompraHeaderSentinel { display: block; height: 1px; margin-top: -1px; }
+#ordenesCompraHeader.ordenes-compra-header {
+  position: sticky; top: var(--topbar-h, 0px); z-index: 40;
+  align-items: center; margin: 0 0 20px; padding: 8px 0 12px;
+  background: var(--surface, #f5f6f8);
+  transition: padding .18s ease, margin .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+#ordenesCompraHeader .ordenes-compra-titulo { min-width: 0; }
+#ordenesCompraHeader .page-subtitle { transition: opacity .15s ease, margin .15s ease; }
+#ordenesCompraHeader.is-compact {
+  margin: 0 -8px 14px; padding: 8px 12px;
+  border-bottom: 1px solid var(--border); border-radius: 0 0 10px 10px;
+  background: rgb(255 255 255 / 97%); box-shadow: 0 4px 12px rgb(0 0 0 / 7%); backdrop-filter: blur(10px);
+}
+#ordenesCompraHeader.is-compact .page-subtitle { display: none; }
+#ordenesCompraHeader .page-header-actions { display: flex; flex: 0 0 auto; align-items: center; margin-left: auto; }
+#ordenesCompraHeader .page-header-actions[hidden] { display: none; }
+#ordenesCompraHeader #colegioAgregar {
   min-height: 38px;
   padding: 8px 14px;
   border: 1px solid var(--border);
@@ -14,10 +30,11 @@
   color: var(--brand-black);
   font-weight: 600;
 }
-#ordenEditor #colegioAgregar > i { color: var(--brand-black); }
-#ordenEditor #colegioAgregar:hover:not(:disabled) { border-color: var(--border); background: var(--surface-2); color: var(--brand-black); }
-#ordenEditor #colegioAgregar:focus-visible { outline: 3px solid var(--brand-black); outline-offset: 3px; }
-#ordenEditor #colegioAgregar:disabled { opacity: .55; cursor: not-allowed; }
+#ordenesCompraHeader #colegioAgregar > i { color: var(--brand-black); }
+#ordenesCompraHeader #colegioAgregar:hover:not(:disabled) { border-color: var(--border); background: var(--surface-2); color: var(--brand-black); }
+#ordenesCompraHeader #colegioAgregar:focus-visible { outline: 3px solid var(--brand-black); outline-offset: 3px; }
+#ordenesCompraHeader #colegioAgregar:disabled { opacity: .55; cursor: not-allowed; }
+#ordenesCompraHeader #colegioAgregar[hidden] { display: none; }
 #ordenEditor .pedido-indicadores { gap: 16px; margin: 0 0 22px; }
 #ordenEditor .pedido-indicador {
   display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-areas: "icono etiqueta" "icono valor";
@@ -34,18 +51,16 @@
 
 /* Tarjeta de cada colegio. */
 #ordenEditor .colegio-card { border: 1px solid var(--border); border-radius: 14px; background: var(--brand-white); box-shadow: 0 1px 3px rgb(0 0 0 / 4%); }
-#ordenEditor .ordenes-toolbar {
-  position: sticky; top: calc(var(--topbar-h) + 8px); z-index: 35;
+#ordenEditor .colegios-seleccionados-cabecera {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
-  background: rgb(255 255 255 / 96%); box-shadow: 0 4px 14px rgb(0 0 0 / 8%); backdrop-filter: blur(10px);
+  margin: 0 0 12px; padding: 0 2px;
 }
-#ordenEditor .ordenes-toolbar[hidden] { display: none; }
-#ordenEditor .ordenes-toolbar > button,
+#ordenEditor .colegios-seleccionados-cabecera h2 { margin: 0; color: var(--text); font-size: 16px; font-weight: 700; }
 #ordenEditor .ordenes-toolbar-grupo > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; }
 #ordenEditor .ordenes-toolbar-grupo { display: flex; flex-wrap: wrap; gap: 8px; }
 #ordenEditor .ordenes-toolbar-grupo[hidden] { display: none; }
-#ordenEditor .ordenes-toolbar button:disabled { opacity: .5; cursor: not-allowed; }
+#ordenEditor .ordenes-toolbar-grupo button:disabled { opacity: .5; cursor: not-allowed; }
+#ordenEditor:has(#compraResumen:not([hidden])) { padding-bottom: 104px; }
 #ordenEditor .colegio-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; min-height: 78px; padding: 16px 20px; background: var(--brand-white); border-bottom: 1px solid var(--border); }
 #ordenEditor .colegio-header > .colegio-header-identidad { display: flex; flex: 1 1 auto; align-items: center; gap: 14px; min-width: 0; }
 #ordenEditor .colegio-icono {
@@ -69,7 +84,7 @@
 #ordenEditor .colegio-header [data-quitar]:hover { background: var(--danger-light); border-color: var(--danger); color: var(--danger); }
 
 /* Tabla de modelos: MODELO (foto + nombre + ID) | CANTIDAD | PROVEEDOR. */
-#ordenEditor .colegio-detalle > .table-scroll { margin: 0; }
+#ordenEditor .colegio-detalle > .table-scroll { margin: 0; container-type: inline-size; }
 #ordenEditor .compra-table { width: 100%; min-width: 600px; table-layout: fixed; border-collapse: collapse; }
 #ordenEditor .compra-table thead th {
   padding: 11px 20px; background: var(--surface-2); border-bottom: 1px solid var(--border);
@@ -81,8 +96,13 @@
 #ordenEditor .compra-table tbody tr:hover td { background: var(--primary-light); }
 #ordenEditor .compra-table :is(th, td):nth-child(1) { width: 46%; min-width: 0; text-align: left; }
 #ordenEditor .compra-table td:nth-child(1) { font-weight: 400; }
-#ordenEditor .compra-table :is(th, td):nth-child(2) { width: 24%; text-align: center; }
-#ordenEditor .compra-table :is(th, td):nth-child(3) { width: 30%; text-align: left; }
+#ordenEditor .compra-table :is(th, td):nth-child(2) { width: 26%; text-align: center; }
+#ordenEditor .compra-table th:nth-child(2) { text-align: center; }
+#ordenEditor .compra-table :is(th, td):nth-child(3) {
+  --proveedor-inicio: min(120px, max(24px, calc(28cqw - 132px)));
+  width: 28%; padding-left: var(--proveedor-inicio); padding-right: 24px; text-align: left;
+}
+#ordenEditor .compra-table td:nth-child(2) .compra-cantidad-control { margin-inline: auto; }
 
 #ordenEditor .compra-modelo { display: flex; align-items: center; gap: 14px; min-width: 0; }
 #ordenEditor .compra-modelo-foto {
@@ -102,7 +122,7 @@
 #ordenEditor .compra-cantidad-control input { min-height: 38px; font-size: 14px; font-weight: 600; }
 #ordenEditor .compra-table .compra-extra { min-height: 0; margin-top: 4px; }
 
-#ordenEditor .compra-proveedor { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 8px; width: min(100%, 240px); min-width: 0; color: var(--text); font-size: 13.5px; font-weight: 600; text-align: left; }
+#ordenEditor .compra-proveedor { display: grid; grid-template-columns: 28px max-content; align-items: center; gap: 8px; width: max-content; max-width: 100%; min-width: 0; margin-inline: 0; color: var(--text); font-size: 13.5px; font-weight: 600; text-align: left; }
 #ordenEditor .compra-proveedor .proveedor-icono { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
 #ordenEditor .compra-proveedor [data-proveedor] { min-width: 0; overflow-wrap: anywhere; text-transform: uppercase; }
 
@@ -136,10 +156,14 @@
 }
 
 @media (max-width: 640px) {
-  #ordenEditor .ordenes-toolbar { align-items: stretch; flex-direction: column; top: calc(var(--topbar-h) + 4px); padding: 8px; }
-  #ordenEditor .ordenes-toolbar > button { width: 100%; }
-  #ordenEditor .ordenes-toolbar-grupo { display: grid; grid-template-columns: 1fr 1fr; }
-  #ordenEditor .ordenes-toolbar-grupo > button { padding: 0 8px; font-size: 12px; }
+  #ordenesCompraHeader.ordenes-compra-header { gap: 8px; padding: 6px 0 10px; }
+  #ordenesCompraHeader.is-compact { margin: 0 -4px 12px; padding: 7px 8px; }
+  #ordenesCompraHeader .page-title { font-size: 21px; }
+  #ordenesCompraHeader #colegioAgregar { min-height: 36px; padding: 7px 10px; white-space: nowrap; }
+  #ordenEditor .colegios-seleccionados-cabecera { align-items: flex-start; flex-direction: column; gap: 8px; }
+  #ordenEditor .ordenes-toolbar-grupo { display: flex; flex-wrap: wrap; gap: 8px; }
+  #ordenEditor .ordenes-toolbar-grupo > button { min-height: 36px; padding: 0 10px; font-size: 12px; }
+  #ordenEditor:has(#compraResumen:not([hidden])) { padding-bottom: 154px; }
   #ordenEditor .pedido-indicador { padding: 14px 16px; }
   #ordenEditor .colegio-header { align-items: center; gap: 10px 12px; padding: 14px 16px; }
   #ordenEditor .colegio-header > .colegio-header-identidad { flex: 1 1 220px; gap: 10px; }
@@ -153,17 +177,25 @@
   #ordenEditor .compra-table tbody tr:nth-child(even) { background: var(--surface-2); }
   #ordenEditor .compra-table tbody tr:last-child { border-bottom: 0; }
   #ordenEditor .compra-table tbody tr td, #ordenEditor .compra-table tbody tr:nth-child(even) td, #ordenEditor .compra-table tbody tr:hover td { display: block; width: auto; padding: 0; border: 0; background: transparent; }
-  /* Anula los anchos de columna del escritorio (46 % / 24 % / 30 %) en las filas apiladas. */
+  /* Anula los anchos de columna del escritorio (46 % / 26 % / 28 %) en las filas apiladas. */
   #ordenEditor .compra-table tbody td:is(:nth-child(1), :nth-child(2), :nth-child(3)) { width: auto; min-width: 0; }
   #ordenEditor .compra-table td:nth-child(1) { grid-column: 1 / -1; }
   #ordenEditor .compra-table td:nth-child(2) { text-align: left; }
   #ordenEditor .compra-table td:nth-child(2) .compra-cantidad-control { margin-inline: 0; }
   #ordenEditor .compra-table td:nth-child(3) { text-align: left; }
+  #ordenEditor .compra-table td:nth-child(3) { padding-left: 0; }
+  #ordenEditor .compra-table td:nth-child(3) .compra-proveedor { margin-inline: 0; }
   #ordenEditor #compraResumen { left: 10px; right: 10px; bottom: 10px; }
   #ordenEditor #compraResumen .resumen-footer { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 8px 10px; padding: 10px 12px; }
   #ordenEditor .resumen-total-icono { grid-row: 1 / span 2; flex-basis: 38px; width: 38px; height: 38px; font-size: 17px; }
   #ordenEditor #compraResumen .orden-accion-texto { min-width: 0; max-height: 72px; overflow-y: auto; }
   #ordenEditor #compraResumen .btn-primary-action { grid-column: 1 / -1; width: 100%; min-height: 40px; margin-left: 0; }
+}
+
+@media (max-width: 380px) {
+  #ordenesCompraHeader.ordenes-compra-header { align-items: flex-start; }
+  #ordenesCompraHeader .page-title { font-size: 19px; }
+  #ordenesCompraHeader #colegioAgregar { padding-inline: 8px; font-size: 12px; }
 }
 
 /* Ventana de selección: buscador y encabezado permanecen visibles; solo se desplazan resultados. */

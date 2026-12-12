@@ -1,0 +1,2 @@
+﻿{"database":"bd_ishume_prueba_validacion_20261211","before":{"id":1,"idContrato":5,"codigo":"DES-000005","estado":"Confirmado","unidades":24,"salidas":5},"sameRequest":{"repetida":true,"id_despacho":1,"codigo":"DES-000005","cantidad_total":24,"movimientos":5,"mensaje":"El despacho DES-000005 ya estaba confirmado; no se duplicó."},"differentRequest":{"status":409,"rechazado":true},"dmlStatements":[],"after":{"id":1,"idContrato":5,"codigo":"DES-000005","estado":"Confirmado","unidades":24,"salidas":5},"unchanged":true}
+

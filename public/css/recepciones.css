@@ -316,14 +316,45 @@
 .recepciones-pendiente-reposicion { color: var(--warning); font-weight: 600; }
 
 /* ── Diálogo de revisión: misma cabecera y pie que los modales compartidos ── */
-.recepciones-review-dialog { width: min(560px, calc(100% - 28px)); padding: 0; border: 0; border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.recepciones-review-dialog { width: min(720px, calc(100% - 28px)); max-height: min(88vh, 780px); padding: 0; overflow: hidden; border: 0; border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
 .recepciones-review-dialog::backdrop { background: rgb(0 0 0 / 46%); backdrop-filter: blur(3px); }
-.recepciones-review-dialog form { display: grid; }
+.recepciones-review-dialog form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: inherit; }
 .recepciones-review-dialog header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 24px 16px; border-bottom: 1px solid var(--border); }
 .recepciones-review-dialog h2 { margin: 0; }
-.recepciones-review-dialog [data-review-content] { padding: 18px 24px; font-size: 14px; line-height: 1.6; }
-.recepciones-review-dialog [data-review-content] p { margin: 0 0 8px; }
-.recepciones-review-dialog ul { display: grid; gap: 4px; margin: 0 0 8px; padding-left: 20px; }
+.recepciones-review-dialog [data-review-subtitle] { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; }
+.recepciones-review-dialog [data-review-content] { display: grid; gap: 16px; padding: 18px 24px; overflow-y: auto; font-size: 14px; line-height: 1.5; }
+.recepciones-review-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.recepciones-review-stat { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.recepciones-review-stat-icon { display: grid; width: 32px; height: 32px; place-items: center; border-radius: var(--radius-xs); background: var(--primary-light); color: var(--primary); }
+.recepciones-review-stat > span:nth-child(2) { color: var(--text-muted); font-size: 12px; line-height: 1.3; }
+.recepciones-review-stat > strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.recepciones-review-stat.is-success .recepciones-review-stat-icon { background: var(--success-light); color: var(--success); }
+.recepciones-review-stat.is-warning .recepciones-review-stat-icon { background: var(--warning-light); color: var(--warning); }
+.recepciones-review-section { display: grid; gap: 8px; }
+.recepciones-review-section > h3 { margin: 0; font-size: 14px; }
+.recepciones-review-boxes { display: grid; gap: 8px; }
+.recepciones-review-box { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.recepciones-review-box-header { display: flex; align-items: center; gap: 9px; margin: -10px -12px 6px; padding: 9px 12px; border-bottom: 1px solid var(--border); border-radius: inherit; background: var(--surface-2); }
+.recepciones-review-dialog .recepciones-review-box-header { align-items: center; margin: -10px -12px 6px; padding: 9px 12px; border-bottom: 1px solid var(--border); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.recepciones-review-box-icon { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: var(--radius-xs); background: var(--primary-light); color: var(--primary); }
+.recepciones-review-box-header > div { min-width: 0; }
+.recepciones-review-box h3 { margin: 0; font-size: 13px; }
+.recepciones-review-box-header p { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; }
+.recepciones-review-box-status { margin-left: auto; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.recepciones-review-box-status.is-clear { background: var(--success-light); color: var(--success); }
+.recepciones-review-box-status.is-issue { background: var(--warning-light); color: var(--warning); }
+.recepciones-review-box ul, .recepciones-review-issues { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.recepciones-review-box li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 5px 0; border-top: 1px solid var(--border); }
+.recepciones-review-box li:first-child { border-top: 0; }
+.recepciones-review-box li > span { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.recepciones-review-box li > span small { color: var(--text-muted); font-weight: 400; }
+.recepciones-review-box li > strong { font-variant-numeric: tabular-nums; }
+.recepciones-review-problema { grid-column: 1 / -1; color: var(--warning); font-size: 12px; }
+.recepciones-review-issues li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-xs); }
+.recepciones-review-issues span { color: var(--text-muted); font-size: 12px; }
+.recepciones-review-status { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-weight: 600; }
+.recepciones-review-status.is-complete { display: flex; align-items: flex-start; gap: 8px; background: var(--success-light); color: var(--success); }
+.recepciones-review-status.is-complete i { margin-top: 2px; }
 .recepciones-review-dialog footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--border); background: var(--surface-2); }
 
 /* ══════════════════════════════════════════
@@ -408,6 +439,12 @@
   .recepciones-review-dialog header, .recepciones-review-dialog [data-review-content], .recepciones-review-dialog footer { padding-inline: 16px; }
   .recepciones-review-dialog footer { align-items: stretch; flex-direction: column-reverse; }
   .recepciones-review-dialog footer button { width: 100%; justify-content: center; }
+  .recepciones-review-dialog { max-height: 92vh; }
+  .recepciones-review-dialog [data-review-content] { gap: 12px; padding-block: 14px; }
+  .recepciones-review-stats { gap: 8px; }
+  .recepciones-review-stat { grid-template-columns: 28px minmax(0, 1fr); gap: 6px 8px; padding: 8px; }
+  .recepciones-review-stat-icon { grid-row: span 2; width: 28px; height: 28px; }
+  .recepciones-review-stat > strong { grid-column: 2; font-size: 16px; }
 }
 
 @media (max-width: 480px) {

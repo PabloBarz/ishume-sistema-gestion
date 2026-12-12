@@ -1,0 +1,14 @@
+﻿REGISTRO DE VERIFICACIÓN DE RESTAURACIÓN (resumen de consultas observadas)
+Fecha: 11/12/2026 America/Lima
+Destino: bd_ishume_prueba_validacion_20261211 (esquema aislado nuevo)
+Origen: bd_ishume_respaldo_20261211.sql; el respaldo no se incluyó en este paquete.
+
+Antes de crear el destino se verificó su inexistencia en information_schema. La importación apuntó explícitamente al destino aislado; el dump no contiene USE ni CREATE DATABASE.
+Resultado: 40 tablas creadas; 462 filas; 36 tablas con datos. Los conteos por tabla del destino coinciden con las filas importadas que contiene el respaldo. La base preexistente bd_ishume_prueba_restauracion no se sobrescribió.
+Versión observada del servidor: MariaDB 10.4.32.
+
+Detalle reproducible: ver verificacion_respaldo_metadata.txt y verificacion_restauracion_conteos_por_tabla.txt. Consultas agregadas: consultas_verificacion_aislada.sql.
+Este archivo es un resumen de verificación guardado para la evidencia; no es una transcripción íntegra de la consola de importación.
+
+
+

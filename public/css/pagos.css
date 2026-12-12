@@ -158,6 +158,18 @@ body:has(#pagosProductos.open) { overflow: hidden; }
 /* Refinamiento exclusivo de Registrar abono. */
 #pagosProductos.pagos-modal-abono #pagosAbonoForm { gap: 10px; }
 #pagosProductos.pagos-modal-abono #pagosAbonoResumen { margin: 0 0 2px; padding-top: 0; border-top: 0; }
+#pagosProductos.pagos-modal-abono #err-pagosAbonoMonto:not(:empty) {
+  min-height: 0;
+  margin: 7px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-light);
+  border-left: 3px solid var(--danger);
+  border-radius: 7px;
+  background: var(--danger-light);
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.45;
+}
 #pagosProductos.pagos-modal-abono .pagos-saldo-estimado { padding-top: 8px; }
 #pagosProductos.pagos-modal-abono > .modal-panel > .modal-body-custom { padding-block: 14px; }
 #pagosProductos.pagos-modal-abono > .modal-panel > .compra-totals { justify-content: flex-end; gap: 8px; }

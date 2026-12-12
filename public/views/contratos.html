@@ -1,23 +1,26 @@
 <section class="ordenes-contenido preparar-pedidos" aria-labelledby="contratos-title">
-  <div class="page-header"><div>
+  <span class="compras-header-sentinel" id="ordenesCompraHeaderSentinel" aria-hidden="true"></span>
+  <div class="page-header ordenes-compra-header" id="ordenesCompraHeader"><div class="ordenes-compra-titulo">
     <h1 class="page-title" id="contratos-title">Órdenes de compra</h1>
     <p class="page-subtitle" id="ordenPaso">Selecciona colegios; cada modelo ya tiene su proveedor asignado</p>
+  </div><div class="page-header-actions" id="colegioAcciones" hidden>
+    <button class="btn-cancel" id="colegioAgregar" type="button" data-requires-permission="compras.revisar" aria-expanded="false" aria-controls="colegioBuscadorPanel" hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar colegio</button>
   </div></div>
   <p id="contratoEstado" role="status" aria-live="polite">Cargando proveedores…</p>
   <div id="ordenEditor">
-  <div class="ordenes-toolbar" id="colegioAcciones" aria-label="Acciones del pedido" hidden>
-    <button class="btn-cancel" id="colegioAgregar" type="button" data-requires-permission="compras.revisar" aria-expanded="false" aria-controls="colegioBuscadorPanel" hidden><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar colegio</button>
-    <div class="ordenes-toolbar-grupo" id="colegioAccionesGrupo" aria-label="Organizar colegios" hidden>
-      <button class="btn-cancel" id="colegiosExpandirTodos" type="button"><i class="bi bi-arrows-expand" aria-hidden="true"></i> Expandir todos</button>
-      <button class="btn-cancel" id="colegiosColapsarTodos" type="button"><i class="bi bi-arrows-collapse" aria-hidden="true"></i> Contraer todos</button>
-    </div>
-  </div>
   <dl class="pedido-indicadores" aria-label="Resumen del pedido en preparación" aria-live="polite" aria-atomic="true">
     <div class="pedido-indicador"><dt>Colegios agregados</dt><dd id="pedidoIndicadorColegios">0</dd><i class="bi bi-building" aria-hidden="true"></i></div>
     <div class="pedido-indicador"><dt>Proveedores asignados</dt><dd id="pedidoIndicadorProveedores">0</dd><i class="bi bi-truck" aria-hidden="true"></i></div>
     <div class="pedido-indicador"><dt>Unidades a solicitar</dt><dd id="pedidoIndicadorUnidades">0</dd><i class="bi bi-box-seam" aria-hidden="true"></i></div>
   </dl>
   <section class="colegios-agregados" aria-label="Colegios seleccionados" hidden>
+    <div class="colegios-seleccionados-cabecera">
+      <h2>Colegios seleccionados</h2>
+      <div class="ordenes-toolbar-grupo" id="colegioAccionesGrupo" aria-label="Organizar colegios" hidden>
+        <button class="btn-cancel" id="colegiosExpandirTodos" type="button"><i class="bi bi-arrows-expand" aria-hidden="true"></i> Expandir todos</button>
+        <button class="btn-cancel" id="colegiosColapsarTodos" type="button"><i class="bi bi-arrows-collapse" aria-hidden="true"></i> Contraer todos</button>
+      </div>
+    </div>
     <div class="panel-stack" id="contratoColegios"></div>
   </section>
   <section class="card-panel orden-accion" id="compraResumen" aria-label="Preparar órdenes" hidden>

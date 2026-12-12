@@ -27,17 +27,26 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&a
 const numero = value => (/^\d+$/.test(String(value).trim()) ? Number(value) : 0);
 let secuenciaEditor = 0;
 
+export function modelosConPendienteDisponible(modelos, cantidadesAsignadas, seleccionada = '') {
+  return modelos.map(modelo => ({
+    ...modelo,
+    disponible: Math.max(0, Number(modelo.maximo || 0) - Number(cantidadesAsignadas.get(Number(modelo.clave)) || 0)),
+  })).filter(modelo => modelo.disponible > 0 || String(modelo.clave) === String(seleccionada));
+}
+
 export function createCajasEditor(contenedor, {
   modo = 'recepcion', onChange = () => {}, unaSola = false, duplicable = true,
+  ocultarModelosCompletados = false,
   claveRecepcion = 'id_orden_detalle',
   textoVacio = 'Aún no hay cajas. Agrega una caja por cada caja física recibida.', titulo = numeroCaja => `Caja ${numeroCaja}`,
 } = {}) {
   const conClasificacion = modo === 'recepcion';
+  const selectorPendientes = conClasificacion && ocultarModelosCompletados;
   const idEditor = `cajasEditor${++secuenciaEditor}`;
   let modelos = [];
   let cajas = [];
 
-  const contenidoVacio = (clave = '') => ({ clave: String(clave), recibida: '', danada: '', incorrecta: '' });
+  const contenidoVacio = (clave = '', nueva = false) => ({ clave: String(clave), recibida: '', danada: '', incorrecta: '', nueva });
   const nombreModelo = clave => modelos.find(m => String(m.clave) === String(clave))?.nombre || 'Modelo';
 
   function payload() {
@@ -91,7 +100,70 @@ export function createCajasEditor(contenedor, {
     return { modelo, disponible: Math.max(0, modelo.maximo - (enCajas - numero(contenido.recibida))) };
   }
 
-  const opciones = seleccionada => `<option value="">Elige un modelo</option>${modelos.map(m => `<option value="${esc(m.clave)}" ${String(m.clave) === String(seleccionada) ? 'selected' : ''}>${esc(m.nombre)}${m.detalle ? ` · ${esc(m.detalle)}` : ''}</option>`).join('')}`;
+  function opciones(seleccionada) {
+    const cantidades = new Map([...totales()].map(([clave, valores]) => [clave, valores.cantidad_recibida]));
+    const lista = selectorPendientes ? modelosConPendienteDisponible(modelos, cantidades, seleccionada) : modelos;
+    return `<option value="">Elige un modelo</option>${lista.map(m => `<option value="${esc(m.clave)}" ${String(m.clave) === String(seleccionada) ? 'selected' : ''}>${esc(m.nombre)}${m.detalle ? ` · ${esc(m.detalle)}` : ''}${selectorPendientes ? ` · ${formatNumber(m.disponible)} pendientes` : ''}</option>`).join('')}`;
+  }
+
+  function modelosAunDisponibles() {
+    const asignadas = new Map([...totales()].map(([clave, valores]) => [clave, valores.cantidad_recibida]));
+    return modelosConPendienteDisponible(modelos, asignadas);
+  }
+
+  function actualizarDisponibilidad() {
+    if (!selectorPendientes) return;
+    const disponibles = modelosAunDisponibles();
+    const sinPendientes = disponibles.length === 0;
+    contenedor.querySelectorAll('[data-caja-agregar-modelo]').forEach(boton => { boton.disabled = sinPendientes; });
+    const agregarCaja = contenedor.querySelector('[data-cajas-agregar]');
+    if (agregarCaja) agregarCaja.disabled = sinPendientes || (unaSola && cajas.length > 0);
+    const mensajeDisponibilidad = contenedor.querySelector('[data-caja-disponibilidad]');
+    if (mensajeDisponibilidad) mensajeDisponibilidad.hidden = !sinPendientes;
+    actualizarOpciones();
+  }
+
+  function actualizarOpciones() {
+    if (!selectorPendientes) return;
+    cajas.forEach((caja, i) => caja.contenidos.forEach((contenido, j) => {
+      const select = globalThis.document?.getElementById(`${idEditor}-${i}-${j}-modelo`);
+      if (select && select.value !== String(contenido.clave)) select.value = String(contenido.clave);
+      if (select) select.innerHTML = opciones(contenido.clave);
+    }));
+  }
+
+  function actualizarCabeceras() {
+    if (!conClasificacion) return;
+    contenedor.querySelectorAll('[data-caja]').forEach(articulo => {
+      const caja = cajas[Number(articulo.dataset.caja)];
+      if (!caja) return;
+      const unidades = caja.contenidos.reduce((sum, contenido) => sum + numero(contenido.recibida), 0);
+      const modelosEnCaja = new Set(caja.contenidos.filter(contenido => contenido.clave && numero(contenido.recibida) > 0).map(contenido => String(contenido.clave))).size;
+      const conIncidencias = caja.contenidos.some(contenido => numero(contenido.danada) + numero(contenido.incorrecta) > 0);
+      const unidadesEl = articulo.querySelector('[data-caja-unidades]');
+      const modelosEl = articulo.querySelector('[data-caja-modelos]');
+      const estadoEl = articulo.querySelector('[data-caja-estado]');
+      if (unidadesEl) unidadesEl.textContent = `${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}`;
+      if (modelosEl) modelosEl.textContent = `${formatNumber(modelosEnCaja)} ${modelosEnCaja === 1 ? 'modelo' : 'modelos'}`;
+      if (estadoEl) {
+        estadoEl.textContent = conIncidencias ? 'Con incidencias' : 'Sin incidencias';
+        estadoEl.classList.toggle('is-issue', conIncidencias);
+        estadoEl.classList.toggle('is-clear', !conIncidencias);
+      }
+    });
+  }
+
+  function quitarContenidoConTransicion(caja, contenido, fila) {
+    const inspeccion = fila.nextElementSibling?.classList.contains('caja-editor-fila-inspeccion') ? fila.nextElementSibling : null;
+    fila.classList.add('is-removing');
+    inspeccion?.classList.add('is-removing');
+    fila.querySelectorAll('button').forEach(boton => { boton.disabled = true; });
+    globalThis.setTimeout(() => {
+      const indice = caja.contenidos.indexOf(contenido);
+      if (indice >= 0 && caja.contenidos.length > 1) caja.contenidos.splice(indice, 1);
+      render();
+    }, 180);
+  }
 
   const control = (id, i, nombre, etiqueta, valor) => `<input class="input-custom caja-editor-numero" id="${id}-${nombre}" type="number" min="0" step="1" inputmode="numeric" value="${esc(valor)}" data-caja-campo="${nombre}" aria-label="${etiqueta} · caja ${i + 1}"><small class="field-error" id="err-${id}-${nombre}" role="alert"></small>`;
   const campo = (id, i, nombre, etiqueta, valor) => `<td data-label="${etiqueta}">${control(id, i, nombre, etiqueta, valor)}</td>`;
@@ -104,7 +176,7 @@ export function createCajasEditor(contenedor, {
     const actual = numero(c.recibida);
     const sinModelo = modelo ? '' : 'disabled';
     const paso = (valor, texto, etiqueta) => `<button class="btn-secondary-action caja-paso" type="button" id="${id}-paso-${valor}" data-caja-paso="${valor}" aria-label="${etiqueta} · caja ${i + 1}" ${sinModelo}>${texto}</button>`;
-    return `<tr class="caja-editor-fila" data-caja-fila="${j}">
+    return `<tr class="caja-editor-fila${selectorPendientes && c.nueva ? ' is-entering' : ''}" data-caja-fila="${j}">
       <td data-label="Modelo"><select class="input-custom" id="${id}-modelo" data-caja-campo="clave" aria-label="Modelo · caja ${i + 1}">${opciones(c.clave)}</select>
         <small class="caja-pendiente" id="${id}-pendiente">${modelo ? `Pendiente: <strong>${formatNumber(modelo.maximo)}</strong> ${modelo.maximo === 1 ? 'unidad' : 'unidades'}` : 'Elige el modelo para indicar la cantidad.'}</small></td>
       <td data-label="Llegaron" class="caja-cantidad"><div class="caja-cantidad-barra">
@@ -137,16 +209,18 @@ export function createCajasEditor(contenedor, {
 
   function cajaHtml(caja, i, abiertas = new Set()) {
     const unidades = caja.contenidos.reduce((s, c) => s + numero(c.recibida), 0);
-    return `<article class="caja-editor-caja" data-caja="${i}" aria-labelledby="${idEditor}-titulo-${i}">
-      <header><h4 id="${idEditor}-titulo-${i}"><i class="bi bi-box-seam" aria-hidden="true"></i> ${esc(titulo(i + 1))}</h4><span class="cell-secondary" data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span>
-        ${unaSola ? '' : `<div class="caja-editor-acciones">${duplicable ? '<button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button>' : ''}<button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div>`}</header>
-      <div class="table-scroll"><table class="recepciones-tabla caja-editor-tabla${conClasificacion ? ' caja-editor-tabla-barra' : ''}"><thead><tr><th>Modelo</th><th>${conClasificacion ? 'Llegaron' : 'Unidades'}</th><th><span class="caja-oculto">Quitar</span></th></tr></thead>
-      <tbody>${caja.contenidos.map((c, j) => filaHtml(c, i, j, abiertas.has(`${i}-${j}`) || Boolean(numero(c.danada) || numero(c.incorrecta)))).join('')}</tbody></table></div>
-      <div class="caja-editor-pie"><button class="btn-secondary-action" type="button" data-caja-agregar-modelo ${caja.contenidos.length >= modelos.length ? 'disabled' : ''}><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar modelo</button>
-        ${conClasificacion ? `<details class="caja-observacion-recepcion"><summary>Nota de la caja (opcional)</summary><label class="caja-editor-observacion"><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones aria-label="Nota de la caja ${i + 1}"></label></details>` : `<label class="caja-editor-observacion"><span class="form-label-custom">Observaciones de la caja (opcional)</span><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones></label>`}</div>
-    </article>`;
+    const modelosEnCaja = new Set(caja.contenidos.filter(c => c.clave && numero(c.recibida) > 0).map(c => String(c.clave))).size;
+    const conIncidencias = caja.contenidos.some(c => numero(c.danada) + numero(c.incorrecta) > 0);
+    const encabezadoRecepcion = conClasificacion ? `<div class="caja-editor-identidad"><span class="caja-editor-icono" aria-hidden="true"><i class="bi bi-box-seam"></i></span><div><h4 id="${idEditor}-titulo-${i}">${esc(titulo(i + 1))}</h4><p><span data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span><span aria-hidden="true"> · </span><span data-caja-modelos>${formatNumber(modelosEnCaja)} ${modelosEnCaja === 1 ? 'modelo' : 'modelos'}</span></p></div></div><div class="caja-editor-acciones"><span class="caja-editor-estado ${conIncidencias ? 'is-issue' : 'is-clear'}" data-caja-estado>${conIncidencias ? 'Con incidencias' : 'Sin incidencias'}</span>${duplicable ? '<button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button>' : ''}<button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button><button class="btn-secondary-action caja-editor-contraer" type="button" data-caja-toggle aria-expanded="${!caja.contraida}" aria-controls="${idEditor}-cuerpo-${i}"><i class="bi ${caja.contraida ? 'bi-chevron-down' : 'bi-chevron-up'}" aria-hidden="true"></i><span>${caja.contraida ? 'Expandir' : 'Contraer'}</span></button></div>` : `<h4 id="${idEditor}-titulo-${i}"><i class="bi bi-box-seam" aria-hidden="true"></i> ${esc(titulo(i + 1))}</h4><span class="cell-secondary" data-caja-unidades>${formatNumber(unidades)} ${unidades === 1 ? 'unidad' : 'unidades'}</span>${unaSola ? '' : `<div class="caja-editor-acciones">${duplicable ? '<button class="btn-secondary-action" type="button" data-caja-duplicar>Duplicar</button>' : ''}<button class="btn-cancel" type="button" data-caja-quitar>Quitar caja</button></div>`}`;
+    const tabla = `<div class="table-scroll"><table class="recepciones-tabla caja-editor-tabla${conClasificacion ? ' caja-editor-tabla-barra' : ''}"><thead><tr><th>Modelo</th><th>${conClasificacion ? 'Llegaron' : 'Unidades'}</th><th><span class="caja-oculto">Quitar</span></th></tr></thead>
+      <tbody>${caja.contenidos.map((c, j) => filaHtml(c, i, j, abiertas.has(`${i}-${j}`) || Boolean(numero(c.danada) || numero(c.incorrecta)))).join('')}</tbody></table></div>`;
+    const pie = `<div class="caja-editor-pie"><button class="btn-secondary-action" type="button" data-caja-agregar-modelo ${!selectorPendientes && caja.contenidos.length >= modelos.length ? 'disabled' : ''}><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar modelo</button>
+        ${conClasificacion ? `<details class="caja-observacion-recepcion"><summary>Nota de la caja (opcional)</summary><label class="caja-editor-observacion"><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones aria-label="Nota de la caja ${i + 1}"></label></details>` : `<label class="caja-editor-observacion"><span class="form-label-custom">Observaciones de la caja (opcional)</span><input class="input-custom" type="text" maxlength="255" value="${esc(caja.observaciones)}" data-caja-observaciones></label>`}</div>`;
+    const contenido = conClasificacion
+      ? `<div class="caja-editor-cuerpo${caja.contraida ? ' is-collapsed' : ''}" id="${idEditor}-cuerpo-${i}" data-caja-cuerpo${caja.contraida ? ' inert aria-hidden="true"' : ''}><div class="caja-editor-cuerpo-interior">${tabla}${pie}</div></div>`
+      : `${tabla}${pie}`;
+    return `<article class="caja-editor-caja${conClasificacion ? ' caja-editor-caja--recepcion' : ''}${caja.contraida ? ' is-collapsed' : ''}" data-caja="${i}" aria-labelledby="${idEditor}-titulo-${i}"><header>${encabezadoRecepcion}</header>${contenido}</article>`;
   }
-
   // Resumen breve: las cantidades por modelo se muestran en la tabla de modelos del formulario.
   function resumenHtml() {
     const unidades = [...totales().values()].reduce((suma, t) => suma + t.cantidad_recibida, 0);
@@ -157,10 +231,15 @@ export function createCajasEditor(contenedor, {
     const lista = contenedor.querySelector('[data-cajas-lista]');
     // Al redibujar (agregar, duplicar o quitar) se conservan abiertas las inspecciones que lo estaban.
     const abiertas = new Set([...(lista.querySelectorAll?.('[data-caja-inspeccion][open]') ?? [])].map(d => `${d.closest('[data-caja]').dataset.caja}-${d.dataset.cajaInspeccion}`));
-    lista.innerHTML = cajas.length ? cajas.map((caja, i) => cajaHtml(caja, i, abiertas)).join('')
-      : `<p class="recepciones-vacio">${esc(textoVacio)}</p>`;
+    lista.innerHTML = `${cajas.length ? cajas.map((caja, i) => cajaHtml(caja, i, abiertas)).join('')
+      : `<p class="recepciones-vacio">${esc(textoVacio)}</p>`}${selectorPendientes ? '<p class="caja-editor-disponibilidad" data-caja-disponibilidad role="status" hidden>Todos los modelos pendientes ya fueron registrados.</p>' : ''}`;
+    if (selectorPendientes) {
+      const entradas = lista.querySelectorAll('.caja-editor-fila.is-entering');
+      if (entradas.length) globalThis.requestAnimationFrame?.(() => entradas.forEach(fila => fila.classList.remove('is-entering')));
+      cajas.forEach(caja => caja.contenidos.forEach(contenido => { contenido.nueva = false; }));
+    }
     const agregar = contenedor.querySelector('[data-cajas-agregar]');
-    agregar.disabled = !modelos.length || (unaSola && cajas.length > 0);
+    agregar.disabled = !modelos.length || (selectorPendientes && modelosAunDisponibles().length === 0) || (unaSola && cajas.length > 0);
     agregar.hidden = unaSola && cajas.length > 0;
     actualizarResumen();
   }
@@ -168,6 +247,8 @@ export function createCajasEditor(contenedor, {
   function actualizarResumen() {
     contenedor.querySelector('[data-cajas-resumen]').innerHTML = resumenHtml();
     revisarCantidades();
+    actualizarCabeceras();
+    actualizarDisponibilidad();
     onChange();
   }
 
@@ -195,7 +276,12 @@ export function createCajasEditor(contenedor, {
         const inspeccion = input.closest?.('details');
         if (mensaje && inspeccion && !inspeccion.open) inspeccion.open = true;
       }
-      if (conClasificacion) sincronizarBarra(id, c, modelo, total);
+      if (conClasificacion) {
+        sincronizarBarra(id, c, modelo, total);
+        const { disponible } = disponiblePara(c);
+        const pendiente = globalThis.document?.getElementById(`${id}-pendiente`);
+        if (pendiente) pendiente.innerHTML = modelo ? `Disponible para esta fila: <strong>${formatNumber(disponible)}</strong> ${disponible === 1 ? 'unidad' : 'unidades'}` : 'Elige un modelo para indicar la cantidad.';
+      }
     }));
     if (conClasificacion) cajas.forEach((caja, i) => caja.contenidos.forEach((c, j) => {
       const resumen = globalThis.document?.getElementById(`${idEditor}-${i}-${j}-inspeccion`);
@@ -228,8 +314,13 @@ export function createCajasEditor(contenedor, {
 
   contenedor.addEventListener('click', (event) => {
     if (event.target.closest('[data-cajas-agregar]')) {
-      const libre = modelos.find(m => m.maximo > 0) || modelos[0];
-      cajas.push({ observaciones: '', contenidos: [contenidoVacio(modelos.length === 1 ? libre?.clave : '')] });
+      const disponibles = selectorPendientes ? modelosAunDisponibles() : modelos;
+      const libre = disponibles[0];
+      if (selectorPendientes && !disponibles.length) return;
+      const claveInicial = selectorPendientes
+        ? (modelos.length === 1 && disponibles.length === 1 ? libre.clave : '')
+        : (modelos.length === 1 ? libre?.clave : '');
+      cajas.push({ observaciones: '', contraida: false, contenidos: [contenidoVacio(claveInicial)] });
       render();
       contenedor.querySelector(`[data-caja="${cajas.length - 1}"] select`)?.focus();
       return;
@@ -237,6 +328,22 @@ export function createCajasEditor(contenedor, {
     const articulo = event.target.closest('[data-caja]');
     if (!articulo) return;
     const i = Number(articulo.dataset.caja);
+    if (event.target.closest('[data-caja-toggle]')) {
+      const caja = cajas[i];
+      caja.contraida = !caja.contraida;
+      articulo.classList.toggle('is-collapsed', caja.contraida);
+      const cuerpo = articulo.querySelector('[data-caja-cuerpo]');
+      const boton = articulo.querySelector('[data-caja-toggle]');
+      boton.setAttribute('aria-expanded', String(!caja.contraida));
+      boton.querySelector('span').textContent = caja.contraida ? 'Expandir' : 'Contraer';
+      boton.querySelector('i').className = `bi ${caja.contraida ? 'bi-chevron-down' : 'bi-chevron-up'}`;
+      cuerpo?.classList.toggle('is-collapsed', caja.contraida);
+      if (cuerpo) {
+        cuerpo.inert = caja.contraida;
+        cuerpo.setAttribute('aria-hidden', String(caja.contraida));
+      }
+      return;
+    }
     if (duplicable && event.target.closest('[data-caja-duplicar]')) {
       cajas.splice(i + 1, 0, structuredClone(cajas[i]));
       render();
@@ -246,7 +353,7 @@ export function createCajasEditor(contenedor, {
       render();
       contenedor.querySelector('[data-cajas-agregar]')?.focus();
     } else if (event.target.closest('[data-caja-agregar-modelo]')) {
-      cajas[i].contenidos.push(contenidoVacio());
+      cajas[i].contenidos.push(contenidoVacio('', selectorPendientes));
       render();
       contenedor.querySelector(`[data-caja="${i}"] [data-caja-fila]:last-child select`)?.focus();
     } else if (event.target.closest('[data-caja-paso]')) {
@@ -262,8 +369,10 @@ export function createCajasEditor(contenedor, {
       barra.dispatchEvent(new Event('input', { bubbles: true }));
     } else if (event.target.closest('[data-caja-quitar-modelo]')) {
       const j = Number(event.target.closest('[data-caja-fila]').dataset.cajaFila);
-      if (cajas[i].contenidos.length > 1) cajas[i].contenidos.splice(j, 1);
-      render();
+      if (cajas[i].contenidos.length > 1) {
+        if (selectorPendientes) quitarContenidoConTransicion(cajas[i], cajas[i].contenidos[j], event.target.closest('[data-caja-fila]'));
+        else { cajas[i].contenidos.splice(j, 1); render(); }
+      }
     }
   });
 
@@ -295,7 +404,23 @@ export function createCajasEditor(contenedor, {
     }
   });
   contenedor.addEventListener('change', (event) => {
-    if (event.target.matches('select[data-caja-campo="clave"]')) render();
+    if (!event.target.matches('select[data-caja-campo="clave"]')) return;
+    if (!selectorPendientes) { render(); return; }
+    const articulo = event.target.closest('[data-caja]');
+    const i = Number(articulo.dataset.caja), caja = cajas[i];
+    const j = Number(event.target.closest('[data-caja-fila]').dataset.cajaFila), contenido = caja.contenidos[j];
+    contenido.clave = event.target.value;
+    if (contenido.clave) {
+      const { disponible } = disponiblePara(contenido);
+      const recibida = Math.min(numero(contenido.recibida), disponible ?? 0);
+      contenido.recibida = String(recibida);
+      contenido.danada = String(Math.min(numero(contenido.danada), recibida));
+      contenido.incorrecta = String(Math.min(numero(contenido.incorrecta), Math.max(0, recibida - numero(contenido.danada))));
+    } else {
+      contenido.recibida = ''; contenido.danada = ''; contenido.incorrecta = '';
+    }
+    render();
+    globalThis.document?.getElementById(`${idEditor}-${i}-${j}-modelo`)?.focus();
   });
 
   render();
@@ -321,6 +446,7 @@ export function createCajasEditor(contenedor, {
     },
     totales,
     cantidadCajas: () => cajas.length,
+    hayModelosDisponibles: () => modelosAunDisponibles().length > 0,
     validar,
     payload,
     resumenTexto() {

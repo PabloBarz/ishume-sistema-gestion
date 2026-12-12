@@ -1,0 +1,47 @@
+﻿Destino: bd_ishume_prueba_validacion_20261211
+Tablas: 40
+Filas totales: 462
+Tablas con datos: 36
+
+Tabla	Filas
+auditoria_eventos	28
+categorias	2
+contratos_referencia	5
+contrato_detalles	32
+correcciones_pago_proveedor	0
+despachos	1
+despacho_cajas	1
+despacho_caja_contenidos	5
+despacho_detalles	5
+despacho_evidencias	0
+despacho_seguimientos	0
+disenios	18
+incidencias	1
+incidencia_reposiciones	1
+modelos	98
+movimientos_inventario	21
+ordenes_compra	7
+orden_detalles	24
+orden_distribuciones	32
+pagos_proveedor	2
+permisos	36
+personas	1
+preparaciones	1
+preparacion_avances	1
+preparacion_detalles	5
+proveedores	4
+recepciones	3
+recepcion_asignaciones	14
+recepcion_cajas	5
+recepcion_caja_contenidos	16
+recepcion_detalles	16
+roles	3
+rol_permisos	58
+secuencias_codigo_caja	2
+secuencias_codigo_recepcion	2
+sesiones_usuario	2
+solicitudes_cotizacion	3
+solicitud_ordenes	6
+usuarios	1
+usuario_permisos	0
+

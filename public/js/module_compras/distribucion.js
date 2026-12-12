@@ -97,6 +97,86 @@ export function payloadYaAplicado(payload, pares) {
   return payload.asignaciones.every(a => actuales.get(clavePar(a.id_recepcion_detalle, a.id_distribucion)) === a.cantidad_objetivo);
 }
 
+// Agrupa los planes por colegio y modelo conservando cada par lote/contrato como hoja de asignación.
+export function agruparDistribucionPorColegio(modelos) {
+  const colegios = new Map();
+  for (const modelo of modelos) for (const contrato of modelo.contratos) {
+    const idColegio = contrato.id_contrato_api ?? contrato.id_contrato;
+    const keyColegio = idColegio != null ? `colegio:${idColegio}` : `nombre:${normalizar(contrato.colegio)}`;
+    if (!colegios.has(keyColegio)) colegios.set(keyColegio, { key: keyColegio, nombre: contrato.colegio || 'Colegio sin nombre', modelos: new Map() });
+    const colegio = colegios.get(keyColegio);
+    const idModelo = contrato.id_modelo_contrato ?? modelo.id_modelo ?? modelo.id_recepcion_detalle;
+    const keyModelo = String(idModelo);
+    if (!colegio.modelos.has(keyModelo)) colegio.modelos.set(keyModelo, { key: `${keyColegio}|modelo:${keyModelo}`, id_modelo: idModelo, nombre: modelo.modelo, hojas: [] });
+    colegio.modelos.get(keyModelo).hojas.push({ modelo, contrato, key: clavePar(modelo.id_recepcion_detalle, contrato.id_distribucion) });
+  }
+  return [...colegios.values()].map(colegio => ({ ...colegio, modelos: [...colegio.modelos.values()] }));
+}
+
+export function cantidadAsignadaGrupo(grupo, seleccion) {
+  return grupo.hojas.reduce((total, hoja) => total + (leerCantidad(seleccion.get(hoja.key)) ?? 0), 0);
+}
+
+// Máximo posible para un colegio/modelo sin tomar unidades ya reservadas para otros colegios.
+export function capacidadGrupoDistribucion(grupo, seleccion) {
+  const claves = new Set(grupo.hojas.map(hoja => hoja.key));
+  const porLote = new Map();
+  for (const hoja of grupo.hojas) {
+    const id = hoja.modelo.id_recepcion_detalle;
+    const actual = porLote.get(id) || { modelo: hoja.modelo, pendiente: 0 };
+    actual.pendiente += Number(hoja.contrato.cantidad_pendiente) || 0;
+    porLote.set(id, actual);
+  }
+  let maximo = 0;
+  for (const [id, grupoLote] of porLote) {
+    const otras = [...seleccion].reduce((suma, [key, valor]) => key !== '' && !claves.has(key)
+      && Number(key.split(':')[0]) === Number(id) ? suma + (leerCantidad(valor) ?? 0) : suma, 0);
+    maximo += Math.min(grupoLote.pendiente, Math.max(0, Number(grupoLote.modelo.cantidad_disponible) - otras));
+  }
+  return maximo;
+}
+
+// Ajusta el total visible de una fila sin modificar las asignaciones de otros colegios.
+export function fijarCantidadGrupoDistribucion(grupo, objetivo, seleccion) {
+  if (!Number.isInteger(objetivo) || objetivo < 0 || objetivo > capacidadGrupoDistribucion(grupo, seleccion)) return false;
+  const claves = new Set(grupo.hojas.map(hoja => hoja.key));
+  const anteriores = new Map(grupo.hojas.map(hoja => [hoja.key, leerCantidad(seleccion.get(hoja.key)) ?? 0]));
+  for (const key of claves) seleccion.delete(key);
+  const capacidadLote = new Map();
+  for (const hoja of grupo.hojas) {
+    const id = hoja.modelo.id_recepcion_detalle;
+    if (capacidadLote.has(id)) continue;
+    const otras = [...seleccion].reduce((suma, [key, valor]) => Number(key.split(':')[0]) === Number(id) ? suma + (leerCantidad(valor) ?? 0) : suma, 0);
+    capacidadLote.set(id, Math.max(0, Number(hoja.modelo.cantidad_disponible) - otras));
+  }
+  let restante = objetivo;
+  const asignadas = new Map();
+  for (const hoja of grupo.hojas) {
+    const id = hoja.modelo.id_recepcion_detalle;
+    const cantidad = Math.min(anteriores.get(hoja.key), Number(hoja.contrato.cantidad_pendiente) || 0, capacidadLote.get(id), restante);
+    asignadas.set(hoja.key, cantidad);
+    capacidadLote.set(id, capacidadLote.get(id) - cantidad);
+    restante -= cantidad;
+  }
+  for (const hoja of grupo.hojas) {
+    if (!restante) break;
+    const id = hoja.modelo.id_recepcion_detalle;
+    const actual = asignadas.get(hoja.key) || 0;
+    const adicional = Math.min((Number(hoja.contrato.cantidad_pendiente) || 0) - actual, capacidadLote.get(id), restante);
+    asignadas.set(hoja.key, actual + adicional);
+    capacidadLote.set(id, capacidadLote.get(id) - adicional);
+    restante -= adicional;
+  }
+  if (restante) return false;
+  for (const [key, cantidad] of asignadas) if (cantidad > 0) seleccion.set(key, cantidad);
+  return true;
+}
+
+export function limitarIndiceColegio(indice, cantidadColegios) {
+  const ultimo = Math.max(0, Math.trunc(Number(cantidadColegios) || 0) - 1);
+  return Math.max(0, Math.min(ultimo, Math.trunc(Number(indice) || 0)));
+}
+
 // Estado visible de un lote en la tabla principal; solo «distribuible» ofrece la acción.
 export function estadoLote(lote, pendienteLinea) {
   if (!lote.cantidad_disponible) {
@@ -283,197 +363,214 @@ export async function init() {
     }
   }
 
-  // ── Modal «Distribuir unidades»: un lote (o uno de sus modelos) entre los contratos con saldo pendiente ──
+  // ── Modal «Distribuir a colegios»: asignación por colegio con límites de lote y contrato ──
   async function abrirDistribucion(idRecepcion, { idDetalle = null, datos = null, alRegistrar = async () => {} } = {}) {
     let lote = datos;
     try { if (!lote) lote = (await http(`${API}/recepciones/${idRecepcion}`)).data; } catch (error) { showToast(error.message, 'error'); return; }
     // Solo los contratos con cantidad pendiente admiten unidades.
     const vistaLote = { ...lote, modelos: lote.modelos.filter(m => (!idDetalle || m.id_recepcion_detalle === idDetalle) && m.cantidad_disponible > 0)
       .map(m => ({ ...m, completados: m.contratos.filter(c => !c.cantidad_pendiente).length, contratos: m.contratos.filter(c => c.cantidad_pendiente > 0) })) };
-    const idCampo = clave => `dist-${clave.replace(':', '-')}`;
-    let modeloActual = 0;
     const seleccion = new Map();
-    const claveCantidad = (m, c) => clavePar(m.id_recepcion_detalle, c.id_distribucion);
+    const colegios = agruparDistribucionPorColegio(vistaLote.modelos);
+    let colegioActual = 0;
+    const borradores = new Map();
+    const gruposDelColegio = () => colegios[colegioActual]?.modelos || [];
+    const idGrupo = grupo => `dist-grupo-${normalizar(grupo.key).replace(/[^a-z0-9]+/g, '-')}`;
+    const totalGrupo = grupo => cantidadAsignadaGrupo(grupo, seleccion);
+    const totalPendiente = vistaLote.modelos.reduce((s, m) => s + m.contratos.reduce((pendiente, contrato) =>
+      pendiente + (Number(contrato.cantidad_pendiente) || 0), 0), 0);
+    const cantidades = () => new Map([...seleccion].map(([key, value]) => [key, leerCantidad(value)]));
     const cuerpo = cuerpoModal(`<div class="dist-wizard" data-dist-wizard>
-      <div class="dist-overall-summary"><div><span>Total seleccionado</span><strong data-total-progress></strong></div><div><span>Modelos completos</span><strong data-models-complete></strong></div></div>
-      <div class="dist-overall-track" role="progressbar" aria-label="Unidades seleccionadas" aria-valuemin="0" aria-valuemax="${vistaLote.modelos.reduce((s,m)=>s+m.cantidad_disponible,0)}" aria-valuenow="0"><span data-overall-bar></span></div>
+      <div class="dist-overall-summary"><div><span>Unidades asignadas</span><strong data-total-progress></strong></div><div><span>Pendientes de asignación</span><strong>${num(totalPendiente)}</strong></div></div>
+      <div class="dist-overall-track" role="progressbar" aria-label="Unidades asignadas" aria-valuemin="0" aria-valuemax="${totalPendiente}" aria-valuenow="0"><span data-overall-bar></span></div>
       ${!lote.habilitada ? `<p class="distribucion-alertas" role="alert">La orden está en estado ${esc(lote.estado_orden)} y no admite nuevas distribuciones.</p>` : ''}
-      <label class="dist-model-label" for="distModelo">Modelo</label><select class="input-custom" id="distModelo" data-model-select aria-label="Seleccionar modelo">${vistaLote.modelos.map((m,i)=>`<option value="${i}">${esc(m.modelo)} · ${num(m.cantidad_disponible)} disponibles</option>`).join('')}</select>
-      <section class="dist-active-model" data-active-model></section>
-      ${vistaLote.modelos.length > 1 ? '<nav class="dist-model-nav" aria-label="Navegación entre modelos"><button type="button" class="btn-cancel" data-model-prev>Anterior</button><span data-model-position></span><button type="button" class="btn-cancel" data-model-next>Siguiente</button></nav>' : ''}
+      <section class="dist-college-section"><div class="dist-college-heading"><span class="dist-college-icon" aria-hidden="true"><i class="bi bi-mortarboard"></i></span><div class="dist-college-picker" data-college-picker></div><span class="dist-college-status" data-college-status></span></div></section>
+      <section class="dist-products-section"><header><h3>Productos del colegio</h3><button type="button" class="dist-complete-college" data-complete-college>Completar cantidades</button></header><div class="dist-products-list" data-products-list></div></section>
+      <nav class="dist-school-nav" data-school-navigation aria-label="Navegación de colegios"${colegios.length <= 1 ? ' hidden' : ''}><button type="button" class="btn-cancel" data-school-previous>← Anterior</button><span data-school-position></span><button type="button" class="btn-cancel" data-school-next>Siguiente →</button></nav>
+      <div class="dist-modal-summary"><span data-dist-status></span><strong data-dist-pending></strong></div>
       <details class="dist-observation"><summary>Agregar observación (opcional)</summary><div><input class="input-custom" id="distribucionObservacion" type="text" maxlength="255" autocomplete="off"><small class="field-error" id="err-distribucionObservacion" role="alert"></small></div></details>
     </div>`);
     const wizard = cuerpo.querySelector('[data-dist-wizard]');
-    const selector = wizard.querySelector('[data-model-select]');
-    const activeModel = wizard.querySelector('[data-active-model]');
-    const cantidades = () => new Map([...seleccion].map(([key, value]) => [key, leerCantidad(value)]));
-    const totalDisponible = vistaLote.modelos.reduce((s, m) => s + m.cantidad_disponible, 0);
-    const sumaModelo = (m) => m.contratos.reduce((s,c)=>{const valor=leerCantidad(seleccion.get(claveCantidad(m,c)));return s+(valor===null?0:valor);},0);
-    const renderModelo = () => {
-      const m = vistaLote.modelos[modeloActual];
-      if (!m) { activeModel.innerHTML = '<p class="distribucion-vacio">Este lote no tiene unidades para distribuir.</p>'; return; }
-      const asignado = sumaModelo(m), restantes = Math.max(0,m.cantidad_disponible-asignado);
-      activeModel.innerHTML = `<div class="dist-model-progress"><div class="dist-model-heading"><strong>${esc(m.modelo)}</strong><span class="dist-model-state" data-model-state${restantes?' hidden':''}>Completo</span></div><div class="dist-model-count"><strong><span data-model-assigned>${num(asignado)}</span> <span>de ${num(m.cantidad_disponible)} unidades</span></strong><span data-model-remaining>${restantes ? `${num(restantes)} sin asignar` : `${num(asignado)} asignadas`}</span></div><div class="dist-overall-track" data-model-track role="progressbar" aria-label="Avance de ${esc(m.modelo)}" aria-valuemin="0" aria-valuemax="${m.cantidad_disponible}" aria-valuenow="${asignado}"><span data-model-bar style="width:${m.cantidad_disponible?Math.min(100,Math.round(asignado*100/m.cantidad_disponible)):0}%"></span></div><small class="field-error dist-model-error" data-model-error role="alert" hidden></small><div class="dist-model-actions"><button type="button" class="btn-cancel" data-clear-model>Limpiar</button><button type="button" class="dist-assign-all" data-assign-all>Asignar todo</button></div></div>
-        <div class="dist-school-list" aria-label="Colegios con pendiente para este modelo">${m.contratos.length ? m.contratos.map(c=>{const key=claveCantidad(m,c), id=idCampo(key), raw=seleccion.has(key)?String(seleccion.get(key)):'0', parsed=leerCantidad(raw), val=parsed===null?0:parsed;return `<div class="dist-school-row"><div class="dist-school-name"><strong>${esc(c.colegio||'Colegio sin nombre')}</strong><span data-row-pending="${key}">Pendiente: ${num(c.cantidad_pendiente-val)} de ${num(c.cantidad_pendiente)}</span></div><div class="dist-quantity-control"><button type="button" data-step="-1" data-key="${key}" aria-label="Quitar una unidad" ${val<=0||parsed===null||!lote.habilitada?'disabled':''}>−</button><input class="input-custom" id="${id}" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(raw)}" data-cantidad="${key}" aria-label="Unidades para ${esc(c.colegio||'Colegio sin nombre')}" ${!lote.habilitada?'disabled':''}><button type="button" data-step="1" data-key="${key}" aria-label="Agregar una unidad" ${val>=c.cantidad_pendiente||parsed===null||!lote.habilitada?'disabled':''}>+</button></div><small class="field-error" id="err-${id}" role="alert"></small></div>`}).join(''):'<p class="distribucion-nota">Ningún colegio tiene unidades pendientes de este modelo.</p>'}</div>`;
-      const progress = activeModel.querySelector('.dist-model-progress');
-      progress.querySelector('[data-assign-all]').disabled = !lote.habilitada || !restantes || !m.contratos.length;
-      progress.querySelector('[data-clear-model]').disabled = !asignado;
+    const productos = wizard.querySelector('[data-products-list]');
+    const colegioStatus = wizard.querySelector('[data-college-status]');
+    const picker = wizard.querySelector('[data-college-picker]');
+    if (colegios.length > 1) picker.innerHTML = `<label class="dist-college-label" for="distSchoolSelect">Colegio</label><select class="input-custom" id="distSchoolSelect" data-school-select aria-label="Seleccionar colegio">${colegios.map((c,i)=>`<option value="${i}">${esc(c.nombre)}</option>`).join('')}</select>`;
+    else picker.innerHTML = `<strong>${esc(colegios[0]?.nombre || 'Colegio')}</strong>`;
+    const selectorColegio = picker.querySelector('[data-school-select]');
+    const navegacionColegios = wizard.querySelector('[data-school-navigation]');
+    const anteriorColegio = wizard.querySelector('[data-school-previous]');
+    const siguienteColegio = wizard.querySelector('[data-school-next]');
+    const posicionColegio = wizard.querySelector('[data-school-position]');
+    const actualizarNavegacionColegios = () => {
+      if (!colegios.length) return;
+      posicionColegio.textContent = `Colegio ${colegioActual + 1} de ${colegios.length}`;
+      anteriorColegio.disabled = colegioActual === 0;
+      siguienteColegio.disabled = colegioActual >= colegios.length - 1;
+    };
+    const renderColegio = () => {
+      const actual = colegios[colegioActual];
+      if (!actual) { productos.innerHTML = '<p class="distribucion-vacio">No hay colegios con productos pendientes.</p>'; colegioStatus.textContent = ''; return; }
+      productos.innerHTML = actual.modelos.map(grupo => {
+        const key = idGrupo(grupo), assigned = totalGrupo(grupo), need = grupo.hojas.reduce((s,h)=>s+(Number(h.contrato.cantidad_pendiente)||0),0);
+        const draft = borradores.get(grupo.key), raw = draft ? draft.valor : String(assigned), complete = need > 0 && assigned >= need;
+        return `<article class="dist-product-row" data-product-row="${esc(key)}"><div class="dist-product-name"><strong>${esc(grupo.nombre)}</strong><span>Necesita ${num(need)}</span></div><div class="dist-product-controls"><button type="button" data-group-step="-1" data-group="${esc(grupo.key)}" aria-label="Quitar una unidad" ${assigned<=0||!lote.habilitada?'disabled':''}>−</button><input class="input-custom" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${esc(raw)}" data-group-input="${esc(grupo.key)}" aria-label="Unidades asignadas: ${esc(grupo.nombre)}" ${!lote.habilitada?'disabled':''}><button type="button" data-group-step="1" data-group="${esc(grupo.key)}" aria-label="Agregar una unidad" ${assigned>=capacidadGrupoDistribucion(grupo,seleccion)||!lote.habilitada?'disabled':''}>+</button><span class="dist-product-check" data-group-check${complete?'':' hidden'} aria-label="Cantidad completa"><i class="bi bi-check-circle-fill" aria-hidden="true"></i></span></div><small class="field-error" data-group-error="${esc(grupo.key)}" role="alert">${esc(draft?.mensaje || '')}</small></article>`;
+      }).join('') || '<p class="distribucion-vacio">Este colegio no tiene modelos pendientes.</p>';
+      actualizarColegioActual();
     };
     let payloadPendiente = null; // se conserva tras un error de red para reintentar sin duplicar
     let enviando = false;
 
-    // Resumen dinámico por modelo: seleccionadas frente a disponibles del lote.
+    const actualizarColegioActual = () => {
+      const actual = colegios[colegioActual];
+      if (!actual) return;
+      const requeridas = actual.modelos.reduce((suma, grupo) => suma + grupo.hojas.reduce((s, h) => s + (Number(h.contrato.cantidad_pendiente) || 0), 0), 0);
+      const asignadas = actual.modelos.reduce((suma, grupo) => suma + totalGrupo(grupo), 0);
+      colegioStatus.textContent = asignadas >= requeridas && requeridas ? 'Completo' : asignadas ? 'Parcial' : 'Pendiente';
+      colegioStatus.dataset.state = asignadas >= requeridas && requeridas ? 'complete' : asignadas ? 'partial' : 'pending';
+      wizard.querySelector('[data-complete-college]').disabled = !lote.habilitada || !actual.modelos.length;
+      for (const grupo of actual.modelos) {
+        const row = productos.querySelector(`[data-product-row="${idGrupo(grupo)}"]`);
+        if (!row) continue;
+        const assigned = totalGrupo(grupo);
+        const need = grupo.hojas.reduce((s, h) => s + (Number(h.contrato.cantidad_pendiente) || 0), 0);
+        const capacity = capacidadGrupoDistribucion(grupo, seleccion);
+        const input = row.querySelector('[data-group-input]');
+        const draft = borradores.get(grupo.key);
+        const value = draft ? draft.valor : String(assigned);
+        if (input !== document.activeElement && !draft) input.value = value;
+        input.setAttribute('aria-invalid', String(Boolean(draft)));
+        row.querySelector('[data-group-check]').hidden = !(need > 0 && assigned >= need);
+        row.querySelector('[data-group-step="-1"]').disabled = !lote.habilitada || assigned <= 0;
+        row.querySelector('[data-group-step="1"]').disabled = !lote.habilitada || assigned >= capacity;
+        const error = row.querySelector('[data-group-error]');
+        error.textContent = draft?.mensaje || '';
+        error.hidden = !draft;
+      }
+    };
+
     const actualizarResumen = () => {
       const { errores, total } = validarDistribucionLote(vistaLote, cantidades());
-      const completos = vistaLote.modelos.filter(m => m.cantidad_disponible > 0 && sumaModelo(m) >= m.cantidad_disponible).length;
-      wizard.querySelector('[data-total-progress]').textContent = `${num(total)} de ${num(totalDisponible)} seleccionadas`;
-      wizard.querySelector('[data-models-complete]').textContent = `${completos} de ${vistaLote.modelos.length}`;
-      const position = wizard.querySelector('[data-model-position]');
-      if (position) position.textContent = `${modeloActual + 1} de ${vistaLote.modelos.length}`;
-      const previous = wizard.querySelector('[data-model-prev]');
-      const next = wizard.querySelector('[data-model-next]');
-      if (previous) previous.disabled = modeloActual === 0;
-      if (next) next.disabled = modeloActual === vistaLote.modelos.length - 1;
-      wizard.querySelector('[data-overall-bar]').style.width = `${totalDisponible ? Math.min(100, Math.round(total * 100 / totalDisponible)) : 0}%`;
-      const track = wizard.querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(total));
-      actualizarModeloActual();
-      revisar.disabled = !lote.habilitada || total === 0 || errores.length > 0;
+      const invalido = borradores.size > 0;
+      const faltan = Math.max(0, totalPendiente - total);
+      wizard.querySelector('[data-total-progress]').textContent = `${num(total)} de ${num(totalPendiente)} asignadas`;
+      wizard.querySelector('[data-overall-bar]').style.width = `${totalPendiente ? Math.min(100, Math.round(total * 100 / totalPendiente)) : 0}%`;
+      const track = wizard.querySelector('[role="progressbar"]');
+      track.setAttribute('aria-valuenow', String(total));
+      wizard.querySelector('[data-dist-status]').textContent = faltan ? `Faltan ${num(faltan)} unidades por asignar` : totalPendiente ? 'Todos los productos asignados' : 'No hay unidades pendientes';
+      wizard.querySelector('[data-dist-pending]').textContent = faltan ? `${num(faltan)} pendientes` : 'Completo';
+      revisar.disabled = !lote.habilitada || total === 0 || errores.length > 0 || invalido;
+      actualizarColegioActual();
     };
-    // Error bajo el campo con setError/clearErrors (patrón err-{id} de utils.js); se limpia al corregir.
-    const validarCampo = (input) => {
-      const clave = input.dataset.cantidad;
-      const error = validarDistribucionLote(vistaLote, new Map([[clave, leerCantidad(input.value)]])).errores.find(e => e.clave === clave);
-      if (error) setError(input.id, `err-${input.id}`, error.mensaje); else clearErrors([input.id]);
-    };
-    const ajustarCantidad = (clave, cambio, input) => {
-      const m = vistaLote.modelos[modeloActual];
-      const c = m?.contratos.find(x => claveCantidad(m, x) === clave);
-      if (!m || !c) return;
-      const parsed = leerCantidad(input.value);
-      if (parsed === null) return;
-      const max = Math.min(c.cantidad_pendiente, Math.max(0, m.cantidad_disponible - (sumaModelo(m) - parsed)));
-      const cantidad = Math.max(0, Math.min(max, parsed + cambio));
-      seleccion.set(clave, cantidad);
-      input.value = String(cantidad);
-      clearErrors([input.id]);
-      payloadPendiente = null;
+
+    const seleccionarColegio = indice => {
+      if (!colegios.length) return;
+      colegioActual = limitarIndiceColegio(indice, colegios.length);
+      if (selectorColegio) selectorColegio.value = String(colegioActual);
+      renderColegio();
+      actualizarNavegacionColegios();
       actualizarResumen();
     };
-    const actualizarModeloActual = () => {
-      const m = vistaLote.modelos[modeloActual];
-      if (!m) return;
-      const asignado = sumaModelo(m);
-      const restantes = Math.max(0, m.cantidad_disponible - asignado);
-      const porcentaje = m.cantidad_disponible ? Math.min(100, Math.round(asignado * 100 / m.cantidad_disponible)) : 0;
-      activeModel.querySelector('[data-model-assigned]').textContent = num(asignado);
-      activeModel.querySelector('[data-model-remaining]').textContent = restantes ? `${num(restantes)} sin asignar` : `${num(asignado)} asignadas`;
-      activeModel.querySelector('[data-model-state]').hidden = restantes > 0;
-      activeModel.querySelector('[data-model-bar]').style.width = `${porcentaje}%`;
-      activeModel.querySelector('[data-model-track]').setAttribute('aria-valuenow', String(asignado));
-      const errorModelo = validarDistribucionLote(vistaLote, cantidades()).errores.find(error => error.modelo === m.id_recepcion_detalle);
-      const mensajeError = activeModel.querySelector('[data-model-error]');
-      mensajeError.textContent = errorModelo?.mensaje || '';
-      mensajeError.hidden = !errorModelo;
-      for (const c of m.contratos) {
-        const key = claveCantidad(m, c);
-        const input = [...activeModel.querySelectorAll('[data-cantidad]')].find(field => field.dataset.cantidad === key);
-        if (!input) continue;
-        const parsed = leerCantidad(input.value);
-        const valor = parsed === null ? 0 : parsed;
-        activeModel.querySelector(`[data-row-pending="${key}"]`).textContent = `Pendiente: ${num(Math.max(0, c.cantidad_pendiente - valor))} de ${num(c.cantidad_pendiente)}`;
-        const otros = asignado - valor;
-        const max = Math.min(c.cantidad_pendiente, Math.max(0, m.cantidad_disponible - otros));
-        const controles = [...activeModel.querySelectorAll('[data-key]')].filter(button => button.dataset.key === key);
-        const menos = controles.find(button => button.dataset.step === '-1');
-        const mas = controles.find(button => button.dataset.step === '1');
-        menos.disabled = !lote.habilitada || parsed === null || valor <= 0;
-        mas.disabled = !lote.habilitada || parsed === null || valor >= max;
-      }
-      activeModel.querySelector('[data-assign-all]').disabled = !lote.habilitada || !restantes || !m.contratos.length;
-      activeModel.querySelector('[data-clear-model]').disabled = !asignado;
-    };
-    cuerpo.addEventListener('input', (event) => {
+
+    const fijarGrupo = (grupo, value) => {
+      if (!lote.habilitada || !Number.isInteger(value) || value < 0 || value > capacidadGrupoDistribucion(grupo, seleccion)) return false;
+      if (!fijarCantidadGrupoDistribucion(grupo, value, seleccion)) return false;
+      borradores.delete(grupo.key);
       payloadPendiente = null;
-      if (event.target.matches('[data-cantidad]')) {
-        seleccion.set(event.target.dataset.cantidad, event.target.value);
-        if (leerCantidad(event.target.value) !== null) clearErrors([event.target.id]);
-      }
+      actualizarResumen();
+      return true;
+    };
+
+    const leerInputGrupo = input => {
+      const grupo = gruposDelColegio().find(g => g.key === input.dataset.groupInput);
+      if (!grupo) return;
+      const value = leerCantidad(input.value);
+      const max = capacidadGrupoDistribucion(grupo, seleccion);
+      if (value === null) borradores.set(grupo.key, { valor: input.value, mensaje: 'Escribe un número entero igual o mayor que cero.' });
+      else if (value > max) borradores.set(grupo.key, { valor: input.value, mensaje: `Máximo ${num(max)} unidades disponibles para este colegio.` });
+      else fijarGrupo(grupo, value);
+      if (borradores.has(grupo.key)) payloadPendiente = null;
+      actualizarResumen();
+    };
+
+    cuerpo.addEventListener('input', event => {
+      if (event.target.matches('[data-group-input]')) leerInputGrupo(event.target);
       if (event.target.id === 'distribucionObservacion') clearErrors(['distribucionObservacion']);
-      actualizarResumen();
     });
     cuerpo.addEventListener('change', event => {
-      if (!event.target.matches('[data-cantidad]')) return;
-      seleccion.set(event.target.dataset.cantidad, event.target.value);
-      validarCampo(event.target);
-      actualizarResumen();
-    });
-    selector.addEventListener('change', () => {
-      modeloActual = Number(selector.value);
-      renderModelo();
-      cuerpo.querySelectorAll('[data-cantidad]').forEach(validarCampo);
-      actualizarResumen();
+      if (event.target.matches('[data-school-select]')) {
+        seleccionarColegio(Number(event.target.value));
+      } else if (event.target.matches('[data-group-input]')) {
+        leerInputGrupo(event.target);
+        if (!borradores.has(event.target.dataset.groupInput)) event.target.value = String(totalGrupo(gruposDelColegio().find(g => g.key === event.target.dataset.groupInput)) || 0);
+      }
     });
     cuerpo.addEventListener('wheel', event => {
-      const input = event.target.closest('[data-cantidad]');
-      if (!input) return;
+      const input = event.target.closest('[data-group-input]');
+      if (!input || !event.deltaY) return;
       event.preventDefault();
-      if (!lote.habilitada || !event.deltaY) return;
-      ajustarCantidad(input.dataset.cantidad, event.deltaY < 0 ? 1 : -1, input);
+      const grupo = gruposDelColegio().find(g => g.key === input.dataset.groupInput);
+      if (grupo) fijarGrupo(grupo, Math.max(0, Math.min(capacidadGrupoDistribucion(grupo, seleccion), totalGrupo(grupo) + (event.deltaY < 0 ? 1 : -1))));
     }, { passive: false });
-    cuerpo.addEventListener('click', (event) => {
-      const step = event.target.closest('[data-step]');
+    cuerpo.addEventListener('click', event => {
+      if (event.target.closest('[data-school-previous]')) seleccionarColegio(colegioActual - 1);
+      if (event.target.closest('[data-school-next]')) seleccionarColegio(colegioActual + 1);
+      const step = event.target.closest('[data-group-step]');
       if (step) {
-        const input = activeModel.querySelector(`[data-cantidad="${step.dataset.key}"]`);
-        if (input) ajustarCantidad(step.dataset.key, Number(step.dataset.step), input);
+        const grupo = gruposDelColegio().find(g => g.key === step.dataset.group);
+        if (grupo) fijarGrupo(grupo, Math.max(0, Math.min(capacidadGrupoDistribucion(grupo, seleccion), totalGrupo(grupo) + Number(step.dataset.groupStep))));
       }
-      if (event.target.closest('[data-assign-all]')) {
-        const m = vistaLote.modelos[modeloActual]; let room = Math.max(0, m.cantidad_disponible - sumaModelo(m));
-        for (const c of m.contratos) { const key=claveCantidad(m,c), parsed=leerCantidad(seleccion.get(key)), current=parsed===null?0:parsed, add=Math.min(room,Math.max(0,c.cantidad_pendiente-current)); seleccion.set(key,current+add); room-=add; }
-        for (const input of activeModel.querySelectorAll('[data-cantidad]')) { input.value = String(seleccion.get(input.dataset.cantidad) ?? 0); clearErrors([input.id]); }
-        actualizarResumen();
-      }
-      if (event.target.closest('[data-clear-model]')) {
-        const m = vistaLote.modelos[modeloActual]; for (const c of m.contratos) { const key=claveCantidad(m,c); seleccion.delete(key); }
-        for (const input of activeModel.querySelectorAll('[data-cantidad]')) { input.value = '0'; clearErrors([input.id]); }
-        actualizarResumen();
-      }
-      if (event.target.closest('[data-model-prev]') || event.target.closest('[data-model-next]')) {
-        cuerpo.querySelectorAll('[data-cantidad]').forEach(validarCampo);
-        if (validarDistribucionLote(vistaLote,cantidades()).errores.length) return;
-        if (event.target.closest('[data-model-prev]')) { modeloActual=Math.max(0,modeloActual-1); selector.value=String(modeloActual); renderModelo(); }
-        else { modeloActual=Math.min(vistaLote.modelos.length-1,modeloActual+1); selector.value=String(modeloActual); renderModelo(); }
+      if (event.target.closest('[data-complete-college]')) {
+        for (const grupo of gruposDelColegio()) fijarGrupo(grupo, capacidadGrupoDistribucion(grupo, seleccion));
       }
     });
 
     const cancelar = modal.createButton('Cancelar selección', 'btn-cancel', () => modal.close());
     const revisar = modal.createButton('Revisar distribución', 'btn-primary-action', () => revisarDistribucion());
     revisar.dataset.requiresPermission = 'distribucion.registrar';
-    const titulo = 'Distribuir unidades';
-    const abrirFormulario = () => modal.open(titulo, `${lote.codigo_lote} · ${lote.codigo_orden} · ${lote.proveedor}`, cuerpo, [cancelar, revisar]);
+    const titulo = 'Distribuir a colegios';
+    const abrirFormulario = () => modal.open(titulo, `${lote.proveedor} · ${lote.codigo_lote}`, cuerpo, [cancelar, revisar]);
 
     async function revisarDistribucion() {
-      clearErrors([...cuerpo.querySelectorAll('[data-cantidad]')].map(input=>input.id).concat('distribucionObservacion'));
+      clearErrors(['distribucionObservacion']);
       const nota = cuerpo.querySelector('#distribucionObservacion').value.trim();
       if (nota.length > 255) { setError('distribucionObservacion', 'err-distribucionObservacion', 'Máximo 255 caracteres.'); return; }
       const { errores, items, total } = validarDistribucionLote(vistaLote, cantidades());
+      if (borradores.size) { showToast('Corrige las cantidades marcadas antes de continuar.', 'warning'); actualizarResumen(); return; }
       if (errores.length || !total) {
         if (!total) {
-          const primerCampo = cuerpo.querySelector('[data-cantidad]');
-          if (primerCampo) setError(primerCampo.id, `err-${primerCampo.id}`, 'Indica cuántas unidades recibirá al menos un colegio.');
-          else showToast('No hay colegios con unidades pendientes para distribuir.', 'warning');
+          showToast('Indica las cantidades que vas a asignar antes de continuar.', 'warning');
         }
         actualizarResumen();
         return;
       }
       const payload = payloadPendiente || construirPayload(items, lote.pares, nota);
-      const grupos = vistaLote.modelos.map(m=>({ modelo:m, filas:items.filter(i=>i.id_recepcion_detalle===m.id_recepcion_detalle).map(i=>({item:i,contrato:m.contratos.find(c=>c.id_distribucion===i.id_distribucion)})) })).filter(g=>g.filas.length);
-      const colegios = new Set(items.map(i=>{const c=vistaLote.modelos.find(m=>m.id_recepcion_detalle===i.id_recepcion_detalle)?.contratos.find(x=>x.id_distribucion===i.id_distribucion);return c?.id_contrato_api?`api:${c.id_contrato_api}`:`nombre:${normalizar(c?.colegio)}`})).size;
-      const quedan = totalDisponible-total;
-      const review = cuerpoModal(`<section class="dist-review"><div class="dist-review-kpis"><div><span>Unidades</span><strong>${num(total)}</strong></div><div><span>Modelos</span><strong>${grupos.length}</strong></div><div><span>Colegios</span><strong>${num(colegios)}</strong></div></div>
-        <div class="dist-review-list" data-review-list>${grupos.map((g,i)=>`<section class="dist-review-model" ${i>=3?'hidden':''}><header><strong>${esc(g.modelo.modelo)}</strong><b>${num(g.filas.reduce((s,x)=>s+x.item.cantidad,0))} uds.</b></header>${g.filas.map(x=>`<div class="dist-review-row"><span>${esc(x.contrato.colegio||'Colegio sin nombre')}</span><strong>${num(x.item.cantidad)}</strong></div>`).join('')}</section>`).join('')}</div>
+      const resumenColegios = new Map();
+      for (const item of items) {
+        const modelo = vistaLote.modelos.find(m => m.id_recepcion_detalle === item.id_recepcion_detalle);
+        const contrato = modelo?.contratos.find(c => c.id_distribucion === item.id_distribucion);
+        if (!modelo || !contrato) continue;
+        const idColegio = contrato.id_contrato_api ?? contrato.id_contrato;
+        const keyColegio = idColegio != null ? `colegio:${idColegio}` : `nombre:${normalizar(contrato.colegio)}`;
+        if (!resumenColegios.has(keyColegio)) resumenColegios.set(keyColegio, { nombre: contrato.colegio || 'Colegio sin nombre', modelos: new Map() });
+        const colegio = resumenColegios.get(keyColegio);
+        const idModelo = contrato.id_modelo_contrato ?? modelo.id_modelo ?? modelo.id_recepcion_detalle;
+        const keyModelo = String(idModelo);
+        if (!colegio.modelos.has(keyModelo)) colegio.modelos.set(keyModelo, { nombre: modelo.modelo, cantidad: 0 });
+        colegio.modelos.get(keyModelo).cantidad += item.cantidad;
+      }
+      const grupos = [...resumenColegios.values()];
+      const modelosIncluidos = new Set(items.map(item => {
+        const modelo = vistaLote.modelos.find(m => m.id_recepcion_detalle === item.id_recepcion_detalle);
+        const contrato = modelo?.contratos.find(c => c.id_distribucion === item.id_distribucion);
+        return contrato?.id_modelo_contrato ?? modelo?.id_modelo ?? item.id_recepcion_detalle;
+      })).size;
+      const cantidadColegios = grupos.length;
+      const quedan = totalPendiente-total;
+      const review = cuerpoModal(`<section class="dist-review"><div class="dist-review-kpis"><div><span>Unidades</span><strong>${num(total)}</strong></div><div><span>Modelos</span><strong>${num(modelosIncluidos)}</strong></div><div><span>Colegios</span><strong>${num(cantidadColegios)}</strong></div></div>
+        <div class="dist-review-list" data-review-list>${grupos.map((colegio,i)=>`<section class="dist-review-school" ${i>=3?'hidden':''}><header><strong>${esc(colegio.nombre)}</strong><b>${num([...colegio.modelos.values()].reduce((s,m)=>s+m.cantidad,0))} uds.</b></header>${[...colegio.modelos.values()].map(modelo=>`<div class="dist-review-row"><span>${esc(modelo.nombre)}</span><strong>${num(modelo.cantidad)}</strong></div>`).join('')}</section>`).join('')}</div>
         ${grupos.length>3?'<button type="button" class="dist-show-more" data-review-more>Ver más</button>':''}<p class="dist-review-status">${quedan?`Quedarán ${num(quedan)} unidades sin asignar`:'Todas las unidades están asignadas'}</p>${nota?`<p class="dist-review-note">${esc(nota)}</p>`:''}</section>`);
       const more = review.querySelector('[data-review-more]');
-      more?.addEventListener('click',()=>{const hidden=[...review.querySelectorAll('.dist-review-model[hidden]')]; const expand=Boolean(hidden.length); review.querySelectorAll('.dist-review-model').forEach((el,i)=>{el.hidden=!expand&&i>=3;});more.textContent=expand?'Ver menos':'Ver más';});
+      more?.addEventListener('click',()=>{const hidden=[...review.querySelectorAll('.dist-review-school[hidden]')]; const expand=Boolean(hidden.length); review.querySelectorAll('.dist-review-school').forEach((el,i)=>{el.hidden=!expand&&i>=3;});more.textContent=expand?'Ver menos':'Ver más';});
       const volver = modal.createButton('Volver a editar', 'btn-cancel', abrirFormulario);
       const confirmar = modal.createButton('Confirmar distribución', 'btn-primary-action', () => registrar(payload));
       confirmar.dataset.requiresPermission='distribucion.registrar';
@@ -507,7 +604,9 @@ export async function init() {
       } finally { enviando = false; }
     }
 
-    renderModelo(); abrirFormulario();
+    renderColegio();
+    actualizarNavegacionColegios();
+    abrirFormulario();
     actualizarResumen();
   }
 

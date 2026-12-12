@@ -434,7 +434,13 @@ export async function init() {
     event.preventDefault();if(guardando||!economiaActual?.documento)return;
     clearErrors(['pagosAbonoMonto','pagosAbonoMetodo']);
     const monto=centimos(el('pagosAbonoMonto').value);
-    if(monto===null||monto>centimos(String(economiaActual.saldo),true)){el('pagosModalEstado').textContent='Ingresa un abono positivo que no supere el saldo.';setError('pagosAbonoMonto','err-pagosAbonoMonto',el('pagosModalEstado').textContent);showToast(el('pagosModalEstado').textContent,'warning');return;}
+    if(monto===null||monto>centimos(String(economiaActual.saldo),true)){
+      const mensajeAlerta='Ingresa un abono positivo que no supere el saldo.';
+      const mensajeCampo=monto===null?'Escribe un importe mayor que S/ 0.00.':`El importe supera el saldo disponible de ${moneda(economiaActual.saldo)}.`;
+      el('pagosModalEstado').textContent='';
+      setError('pagosAbonoMonto','err-pagosAbonoMonto',mensajeCampo);
+      showToast(mensajeAlerta,'warning');return;
+    }
     if(!metodosPago.includes(el('pagosAbonoMetodo').value)){el('pagosModalEstado').textContent='Selecciona el m\u00e9todo del abono.';setError('pagosAbonoMetodo','err-pagosAbonoMetodo',el('pagosModalEstado').textContent);el('pagosAbonoMetodo').focus();showToast(el('pagosModalEstado').textContent,'warning');return;}
     ocupacion(true);el('pagosModalEstado').textContent='Registrando abono…';
     try{

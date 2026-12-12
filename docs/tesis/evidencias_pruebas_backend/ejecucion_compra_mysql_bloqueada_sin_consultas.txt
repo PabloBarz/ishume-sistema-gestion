@@ -1,0 +1,51 @@
+﻿COMANDO: node --test tests/compra-masiva.test.js
+RESULTADO: intento bloqueado antes de enviar consultas; faltaban variables TEST_DB_* explícitas. Se conserva como evidencia del guard de aislamiento.
+SALIDA CAPTURADA:
+✔ replacement purchase keeps the imported source contract snapshot unchanged (14.6036ms)
+✔ revisión: agrupa por modelo y proveedor, valida cantidades y conserva colegios (6.57ms)
+✔ combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos (1.2494ms)
+✖ MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes (1.2717ms)
+✔ códigos por proveedor: independientes, concurrentes, reintentables y sin escrituras reales (14.4412ms)
+✖ MySQL: distribuye extras históricamente, respeta compras previas y cancelaciones con rollback (0.8645ms)
+✔ diseños: crea con proveedor único y rechaza proveedores inactivos o inexistentes (2.083ms)
+✔ diseños: conserva proveedor histórico inactivo, pero no permite reasignar otro inactivo (1.5848ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 667.9288
+
+✖ failing tests:
+
+test at tests\compra-masiva.test.js:84:1
+✖ MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes (1.2717ms)
+  Error: Pruebas sin base de datos aislada: no hay una base de pruebas explícita (TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD, TEST_DB_NAME). No se envió ninguna consulta.
+      at Object.rechazar (file:///C:/Users/user/Documents/ishume-sistema-gestion/src/config/db.js:64:25)
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/compra-masiva.test.js:87:22)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_BD_PRUEBAS_NO_AISLADA'
+  }
+
+test at tests\compra-masiva.test.js:277:1
+✖ MySQL: distribuye extras históricamente, respeta compras previas y cancelaciones con rollback (0.8645ms)
+  Error: Pruebas sin base de datos aislada: no hay una base de pruebas explícita (TEST_DB_HOST, TEST_DB_PORT, TEST_DB_USER, TEST_DB_PASSWORD, TEST_DB_NAME). No se envió ninguna consulta.
+      at Object.rechazar (file:///C:/Users/user/Documents/ishume-sistema-gestion/src/config/db.js:64:25)
+      at TestContext.<anonymous> (file:///C:/Users/user/Documents/ishume-sistema-gestion/tests/compra-masiva.test.js:279:25)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    code: 'ERR_BD_PRUEBAS_NO_AISLADA'
+  }
+
+

@@ -1,0 +1,31 @@
+﻿COMANDO: node --test tests/pagos-service.test.js tests/recepciones-validaciones.test.js tests/compra-masiva.test.js
+CONFIGURACION: TEST_MYSQL desactivado; casos de reglas/mock, sin conexión MySQL.
+RESULTADO CAPTURADO:
+✔ replacement purchase keeps the imported source contract snapshot unchanged (9.218ms)
+✔ revisión: agrupa por modelo y proveedor, valida cantidades y conserva colegios (5.7096ms)
+✔ combos: productos expandidos se agrupan por modelo y proveedor sin volver a sumar combos (1.1302ms)
+﹣ MySQL: inserciones, distribuciones, idempotencia y rollback sin compras permanentes (0.348ms) # SKIP
+✔ códigos por proveedor: independientes, concurrentes, reintentables y sin escrituras reales (11.5572ms)
+﹣ MySQL: distribuye extras históricamente, respeta compras previas y cancelaciones con rollback (0.1612ms) # SKIP
+✔ diseños: crea con proveedor único y rechaza proveedores inactivos o inexistentes (1.5347ms)
+✔ diseños: conserva proveedor histórico inactivo, pero no permite reasignar otro inactivo (0.8687ms)
+✔ vista general: consulta limitada y saldos desconocidos sin pagos internos (5.3987ms)
+✔ el módulo Pagos rechaza registrar cotizaciones aunque el esquema de pagos esté disponible (0.5692ms)
+✔ sin fecha_registro mantiene el esquema base disponible (0.389ms)
+✔ partial receipt counts only units physically arrived and conforming (1.313ms)
+✔ receipt with a known problem derives conforming units and preserves issue (0.453ms)
+✔ rejects problem quantity greater than arrived quantity (0.775ms)
+✔ rejects unknown issue types (0.3085ms)
+✔ allocates a consolidated arrival by age and keeps a mixed physical box intact (3.7041ms)
+✔ rejects consolidated quantities above the pending units of all original lines (0.3537ms)
+✔ distribution of a consolidated receipt remains tied to the source order line (0.6512ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 638.943
+
+

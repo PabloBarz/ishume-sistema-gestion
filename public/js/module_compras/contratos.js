@@ -16,6 +16,7 @@ const categoria = (p) => {
 };
 // Borrador de esta pestaña: sobrevive a la navegación SPA, sin persistir compras.
 const contratosBorrador = new Map();
+let observadorEncabezadoCompras = null;
 
 export async function init() {
   const el = (id) => document.getElementById(id);
@@ -27,6 +28,17 @@ export async function init() {
   const agregarColegio=el('colegioAgregar'),cancelarColegio=el('colegioCancelar'),buscadorPanel=el('colegioBuscadorPanel');
   const accionesColegio=el('colegioAcciones'),accionesGrupoColegio=el('colegioAccionesGrupo');
   const expandirTodos=el('colegiosExpandirTodos'),colapsarTodos=el('colegiosColapsarTodos');
+  observadorEncabezadoCompras?.disconnect();
+  const encabezadoCompras=el('ordenesCompraHeader'),sentinelaEncabezado=el('ordenesCompraHeaderSentinel');
+  if (encabezadoCompras && sentinelaEncabezado && 'IntersectionObserver' in window) {
+    const altoTopbar=document.querySelector('.topbar')?.getBoundingClientRect().height || 0;
+    const observer=new IntersectionObserver(([entrada])=>{
+      if (!encabezadoCompras.isConnected) { observer.disconnect(); return; }
+      encabezadoCompras.classList.toggle('is-compact',!entrada.isIntersecting);
+    },{rootMargin:`-${altoTopbar}px 0px 0px 0px`,threshold:0});
+    observadorEncabezadoCompras=observer;
+    observer.observe(sentinelaEncabezado);
+  }
   const cancelarColegioTexto=el('colegioCancelarTexto');
   const agregarSeleccionados=el('colegioAgregarSeleccionados');
   const contadorSeleccion=el('colegioSeleccionContador');
@@ -173,7 +185,7 @@ export async function init() {
   function actualizarAccionesColegio() {
     const tarjetas=[...colegios.querySelectorAll('[data-contrato]')];
     accionesColegio.hidden=bloqueado||!proveedores.length;
-    accionesGrupoColegio.hidden=tarjetas.length<2;
+    accionesGrupoColegio.hidden=tarjetas.length===0;
     const expandida=tarjetas.some(card=>!card.querySelector('[data-colegio-detalle]').hidden);
     const colapsada=tarjetas.some(card=>card.querySelector('[data-colegio-detalle]').hidden);
     expandirTodos.disabled=!colapsada||bloqueado;
