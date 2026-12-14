@@ -179,16 +179,25 @@
 
 /* ── Lotes registrados (entradas y reposiciones) ── */
 .recepciones-historial { display: grid; gap: 12px; }
-.recepcion-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.recepcion-card > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-.recepcion-card > header > div { display: grid; gap: 3px; min-width: 0; }
-.recepcion-card > header strong { font-size: 15px; font-weight: 700; }
-.recepcion-card > header small { color: var(--text-muted); font-size: 13px; overflow-wrap: anywhere; }
-.recepcion-card-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; }
-.recepcion-card > .recepciones-batch-summary { grid-column: 1; }
-.recepcion-card > .recepcion-nota { grid-column: 1 / -1; grid-row: 3; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; line-height: 1.5; }
-.recepcion-card > .recepciones-acciones { grid-column: 2; grid-row: 2; }
+.recepcion-card { display: grid; gap: 12px; min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.recepcion-card > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.recepcion-card-proveedor { display: flex !important; grid-template-columns: none !important; align-items: center; gap: 10px !important; min-width: 0; }
+.recepcion-card-proveedor .recepciones-proveedor-icono { flex-basis: 34px; height: 34px; }
+.recepcion-card-proveedor > div { display: grid; gap: 2px; min-width: 0; }
+.recepcion-card > header strong { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.recepcion-card > header small { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.recepcion-card-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; color: var(--text-muted); font-size: 12px; }
+.recepcion-card-meta time { white-space: nowrap; }
+.recepcion-card-codigos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.recepcion-card-codigos > div { display: grid; gap: 3px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.recepcion-card-codigos small { color: var(--text-muted); font-size: 11px; }
+.recepcion-card-codigos strong { color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.recepcion-card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; padding-top: 10px; border-top: 1px solid var(--border); }
+.recepcion-card-footer .recepciones-batch-summary { flex: 1 1 320px; gap: 4px 16px; font-size: 13px; }
+.recepcion-card-footer .recepciones-acciones { flex: 0 1 auto; }
+.recepcion-card > .recepcion-nota { margin: 0; padding: 9px 11px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-muted); font-size: 13px; line-height: 1.5; }
 .recepcion-card .recepciones-acciones > button,
+.recepcion-card .recepciones-acciones > a,
 .recepciones-incidencia-card .recepciones-acciones > button { height: 36px; padding: 0 14px; font-size: 13px; }
 
 /* ── Incidencias y reposiciones ── */
@@ -427,9 +436,12 @@
   .recepciones-preview { padding: 14px; }
   .recepciones-acciones { align-items: stretch; flex-direction: column; }
   .recepciones-acciones > button { width: 100%; }
-  .recepcion-card { grid-template-columns: minmax(0, 1fr); padding: 14px; }
-  .recepcion-card > .recepciones-acciones { grid-column: 1; grid-row: auto; }
-  .recepcion-card > .recepcion-nota { grid-row: auto; }
+  .recepcion-card { padding: 14px; }
+  .recepcion-card-meta { justify-content: flex-start; }
+  .recepcion-card-footer { align-items: stretch; }
+  .recepcion-card-footer .recepciones-batch-summary { flex-basis: 100%; }
+  .recepcion-card-footer .recepciones-acciones { flex: 1 1 100%; }
+  .recepcion-card-footer .recepciones-acciones > a { width: 100%; }
   .recepciones-reposicion { padding: 14px; }
   .recepciones-reposicion-modelo { grid-template-columns: minmax(0, 1fr) auto; }
   .recepciones-reposicion-modelo > span { grid-column: 1 / -1; text-align: left; }
@@ -448,6 +460,8 @@
 }
 
 @media (max-width: 480px) {
+  .recepcion-card-codigos { grid-template-columns: minmax(0, 1fr); }
+  .recepcion-card-meta time { white-space: normal; }
   .recepciones-detail-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
   .recepciones-detail-proveedor { align-self: flex-start; text-align: left; }
   .recepciones-filtros { grid-template-columns: minmax(0, 1fr); }

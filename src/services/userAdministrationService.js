@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import { registrarAuditoria } from './auditoriaService.js';
+import { normalizePersonName } from '../utils/personName.js';
 import {
   CATALOGO_PERMISOS, MODULOS_PERMISOS, ROLES, ROLES_ASIGNABLES, ROL_PREDETERMINADO,
   admitePermisosIndividuales, decidirPermiso, permisoDelCatalogo, permisosEfectivos,
@@ -50,8 +51,8 @@ function normalizePersonAndAccount(input, { includePassword = false } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw badRequest('Datos de usuario no válidos.');
   const username = requiredText(input.username, 'El nombre de usuario', 60).toLowerCase();
   const person = {
-    nombres: requiredText(input.nombres, 'Nombres', 120),
-    apellidos: requiredText(input.apellidos, 'Apellidos', 120),
+    nombres: normalizePersonName(requiredText(input.nombres, 'Nombres', 120)),
+    apellidos: normalizePersonName(requiredText(input.apellidos, 'Apellidos', 120)),
     tipo_documento: requiredText(input.tipo_documento, 'Tipo de documento', 30),
     numero_documento: requiredText(input.numero_documento, 'Número de documento', 30),
     telefono: optionalText(input.telefono, 'Teléfono', 30),

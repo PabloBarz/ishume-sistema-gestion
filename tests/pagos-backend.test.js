@@ -25,6 +25,10 @@ test('importes y contenido de documentos: valida backend sin confiar en extensi�
   const abono={monto:'10',fecha_pago:'2026-10-30',metodo_pago:'Yape'};
   for(const metodo_pago of ['Efectivo','Plin','', 'Otro'])assert.throws(()=>validarAbono({...abono,metodo_pago},1000));
   for(const metodo_pago of ['Yape','Transferencia'])assert.equal(validarAbono({...abono,metodo_pago},1000).metodo,metodo_pago);
+  assert.equal(validarAbono({...abono,numero_operacion:'012'},1000).operacion,'012');
+  assert.throws(()=>validarAbono({...abono,numero_operacion:'12'},1000),/tres dígitos/);
+  assert.equal(validarAbono({...abono,metodo_pago:'Transferencia',numero_cuenta:'001234567890'},1000).cuenta,'001234567890');
+  assert.throws(()=>validarAbono({...abono,numero_cuenta:'123'},1000),/solo corresponde/);
   assert.equal(validarAbono({...abono,fecha_pago:'fecha ignorada del navegador'},1000).metodo,'Yape');
   assert.equal(validarContenidoArchivo(png,'foto.png','image/png').tipo,'image/png');
   assert.throws(()=>validarContenidoArchivo(Buffer.from('texto'), 'foto.jpg','image/jpeg'));
@@ -37,26 +41,31 @@ test('Pagos: solo registra abonos de compras aceptadas y aprobadas, con idempote
   const original={query:pool.query,getConnection:pool.getConnection};
   const cabeceras=[10,11].map(id=>({id_solicitud:id,id_proveedor:1,codigo:'OC-MAS-'+String(id).padStart(6,'0'),estado_solicitud:'Cerrada',importe_acordado:'1500.00',proveedor:'Proveedor',fecha:'01/12/2026',fecha_limite_pago:'2027-01-15',unidades:18}));
   const ordenState=new Map([[10,'Aprobada'],[11,'Pendiente de aprobación']]);
-  let db={abonos:[]},ids=0,cola=Promise.resolve();
+  let db={abonos:[{id_abono:90,id_solicitud:11,monto:'1500.00',metodo_pago:'Yape',numero_operacion:'123',numero_cuenta:null,clave_operacion:'existente',huella:'h',fecha_pago:'2026-12-01'}]},ids=0,cola=Promise.resolve(),colaDiaria=Promise.resolve();
   function query(sql,args=[],state=db){
     if(sql.includes('information_schema')&&sql.includes('AS columnas'))return [[{columnas:0,relacion:0,unica:0,cambio:0}]];
+    if(sql.includes("COLUMN_NAME='numero_cuenta'"))return [[{disponible:1}]];
     if(sql.includes('information_schema'))return [[{n:11,relacion:1,registro:1,disponible:1}]];
     if(sql.startsWith('SELECT s.id_solicitud'))return [cabeceras.filter(row=>row.id_solicitud===args[0])];
     if(sql.startsWith('SELECT oc.estado FROM solicitud_ordenes'))return [[{estado:ordenState.get(args[0])}]];
-    if(sql.startsWith('SELECT s.importe_acordado'))return [[{importe_acordado:'1500.00',adelanto_acordado:'200.00',fecha_primer_lote:'2026-12-20',cantidad_primer_lote:18,condiciones_entregas_siguientes:null,observaciones_compra:null,fecha_limite_pago:'2027-01-15'}]];
+    if(sql.startsWith('SELECT s.importe_acordado'))return [[{importe_acordado:state.total||'1500.00',adelanto_acordado:'200.00',fecha_primer_lote:'2026-12-20',cantidad_primer_lote:18,condiciones_entregas_siguientes:null,observaciones_compra:null,fecha_limite_pago:'2027-01-15'}]];
+    if(sql.startsWith('SELECT DATE_FORMAT(DATE(CONVERT_TZ'))return [[{fecha:'2026-12-01'}]];
+    if(sql.startsWith('SELECT metodo_pago,COALESCE(SUM(monto),0) AS total FROM pagos_proveedor'))return [[...new Set(state.abonos.filter(row=>row.fecha_pago==='2026-12-01').map(row=>row.metodo_pago))].map(metodo_pago=>({metodo_pago,total:state.abonos.filter(row=>row.fecha_pago==='2026-12-01'&&row.metodo_pago===metodo_pago).reduce((n,row)=>n+Number(row.monto),0).toFixed(2)}))];
+    if(sql.startsWith('SELECT COALESCE(SUM(monto),0) AS total FROM pagos_proveedor WHERE metodo_pago'))return [[{total:state.abonos.filter(row=>row.metodo_pago===args[0]&&row.fecha_pago===args[1]&&(args.length<3||row.id_abono!==args[2])).reduce((n,row)=>n+Number(row.monto),0).toFixed(2)}]];
     if(sql.startsWith('SELECT a.id_pago AS id_abono'))return [state.abonos.filter(row=>row.id_solicitud===args[0]).map(row=>({...row,fecha_registro:'2026-12-01 12:00:00'}))];
     if(sql.startsWith('SELECT id_solicitud,huella FROM pagos_proveedor'))return [state.abonos.filter(row=>row.clave_operacion===args[0])];
-    if(sql.startsWith('INSERT INTO pagos_proveedor')){const [id_solicitud,monto,metodo_pago,numero_operacion,clave_operacion,huella]=args;state.abonos.push({id_abono:++ids,id_solicitud,monto,metodo_pago,numero_operacion,clave_operacion,huella,fecha_pago:'2026-12-01'});return [{insertId:ids}];}
+    if(sql.startsWith('INSERT INTO pagos_proveedor')){const [id_solicitud,monto,metodo_pago,numero_operacion,numero_cuenta,clave_operacion,huella]=args;state.abonos.push({id_abono:++ids,id_solicitud,monto,metodo_pago,numero_operacion,numero_cuenta,clave_operacion,huella,fecha_pago:'2026-12-01'});return [{insertId:ids}];}
     if(sql.startsWith('SELECT c.id_correccion'))return [[]];
     throw Error('Unexpected SQL: '+sql);
   }
-  pool.query=async(sql,args=[])=>query(sql,args,db);
-  pool.getConnection=async()=>{let tx=null,releaseLock=null;return {async query(sql,args=[]){if(sql.startsWith('START TRANSACTION')){tx=structuredClone(db);return [[]];}if(sql.includes('FOR UPDATE')&&!releaseLock){const prev=cola;cola=new Promise(resolve=>{releaseLock=resolve;});await prev;tx=structuredClone(db);}return query(sql,args,tx||db);},async beginTransaction(){},async commit(){if(tx&&releaseLock)db=tx;tx=null;releaseLock?.();releaseLock=null;},async rollback(){tx=null;releaseLock?.();releaseLock=null;},release(){}};};
+  pool.query=async(sql,args=[])=>sql.includes("COLUMN_NAME='numero_cuenta'")?[[{disponible:1}]]:query(sql,args,db);
+  pool.getConnection=async()=>{let tx=null,releaseLock=null,releaseDiario=null;return {async query(sql,args=[]){if(sql.includes('GET_LOCK')){const prev=colaDiaria;colaDiaria=new Promise(resolve=>{releaseDiario=resolve;});await prev;return [[{adquirido:1}]];}if(sql.includes('RELEASE_LOCK')){releaseDiario?.();releaseDiario=null;return [[{liberado:1}]];}if(sql.startsWith('START TRANSACTION')){tx=structuredClone(db);return [[]];}if(sql.includes('FOR UPDATE')&&!releaseLock){const prev=cola;cola=new Promise(resolve=>{releaseLock=resolve;});await prev;tx=structuredClone(db);}return query(sql,args,tx||db);},async beginTransaction(){},async commit(){if(tx&&releaseLock)db=tx;tx=null;releaseLock?.();releaseLock=null;},async rollback(){tx=null;releaseLock?.();releaseLock=null;},release(){releaseDiario?.();}};};
   try{
     await assert.rejects(pagosService.guardarDocumento(10,{},Buffer.alloc(0),'',''),error=>error.status===409&&/Compras/.test(error.message));
-    const abono={clave_operacion:randomUUID(),monto:'200.00',metodo_pago:'Transferencia',numero_operacion:'OP-001'};
+    const abono={clave_operacion:randomUUID(),monto:'200.00',metodo_pago:'Transferencia',numero_operacion:'OP-001',numero_cuenta:'001234567890'};
     const [first,retry]=await Promise.all([pagosService.abonar(10,abono),pagosService.abonar(10,abono)]);
-    assert.equal(first.abonado,'200.00');assert.equal(first.saldo,'1300.00');assert.equal(db.abonos.length,1);
+    assert.equal(first.abonado,'200.00');assert.equal(first.saldo,'1300.00');assert.equal(db.abonos.filter(row=>row.clave_operacion===abono.clave_operacion).length,1);
+    assert.equal(db.abonos.find(row=>row.clave_operacion===abono.clave_operacion).numero_cuenta,'001234567890','conserva ceros iniciales de la cuenta como texto');
     assert.equal(retry.repetida,true);
     const second=await pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'300.00'});
     assert.equal(second.abonado,'500.00');assert.equal(second.saldo,'1000.00');
@@ -64,6 +73,16 @@ test('Pagos: solo registra abonos de compras aceptadas y aprobadas, con idempote
     await assert.rejects(pagosService.abonar(11,{...abono,clave_operacion:randomUUID()}),/cotización está aceptada/);
     const view=await pagosService.obtener(10);assert.equal(view.importe,'1500.00');assert.equal(view.abonado,'500.00');assert.equal(view.saldo,'1000.00');
     assert.equal(view.estado_economico,'Parcial');
+    assert.equal(view.limites_diarios.metodos.Yape.usado,'1500.00','acumula Yape de otra orden');
+    await assert.rejects(pagosService.abonar(10,{...abono,metodo_pago:'Yape',numero_operacion:'123',numero_cuenta:'',clave_operacion:randomUUID(),monto:'501.00'}),/máximo permitido por operación/);
+    const yape=await pagosService.abonar(10,{...abono,metodo_pago:'Yape',numero_operacion:'012',numero_cuenta:'',clave_operacion:randomUUID(),monto:'500.00'});
+    assert.equal(yape.historial.find(row=>row.metodo_pago==='Yape').numero_operacion,'012','conserva cero inicial del código opcional');
+    await assert.rejects(pagosService.abonar(10,{...abono,metodo_pago:'Yape',numero_operacion:'123',numero_cuenta:'',clave_operacion:randomUUID(),monto:'0.01'}),/límite diario/);
+    db.abonos=db.abonos.filter(row=>row.metodo_pago!=='Transferencia');db.total='100000.00';
+    await assert.rejects(pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'40000.00'}),/máximo permitido por operación de Transferencia BCP/);
+    await pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'38000.00'});
+    await pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'38000.00'});
+    await assert.rejects(pagosService.abonar(10,{...abono,clave_operacion:randomUUID(),monto:'0.01'}),/límite diario de S\/ 76,000.00 en Transferencia BCP/);
     assert.equal(pagosRouter.stack.some(layer=>layer.route?.path==='/ordenes/:id/documento'),false,'No existe endpoint de cotización en Pagos');
   }finally{pool.query=original.query;pool.getConnection=original.getConnection;}
 });
@@ -74,6 +93,12 @@ test('corregir abono no depende de observaciones ni las consulta o modifica',asy
   let pago,auditoria;
   const consultar=async(sql,args=[])=>{
     assert.doesNotMatch(sql,/(^|[.,\s])observaciones([,\s=]|$)/i);
+    if(sql.includes('GET_LOCK'))return [[{adquirido:1}]];
+    if(sql.includes('RELEASE_LOCK'))return [[{liberado:1}]];
+    if(sql.startsWith('SELECT DATE_FORMAT(DATE(CONVERT_TZ'))return [[{fecha:'2026-11-06'}]];
+    if(sql.startsWith('SELECT metodo_pago,COALESCE(SUM(monto),0) AS total FROM pagos_proveedor'))return pago?[{metodo_pago:pago.metodo_pago,total:pago.fecha_pago==='2026-11-06'?pago.monto:'0.00'}].map(r=>[r]):[[]];
+    if(sql.startsWith('SELECT COALESCE(SUM(monto),0) AS total FROM pagos_proveedor WHERE metodo_pago'))return [[{total:pago&&pago.metodo_pago===args[0]&&pago.fecha_pago===args[1]&&pago.id_pago!==args[2]?pago.monto:'0.00'}]];
+    if(sql.includes("COLUMN_NAME='numero_cuenta'"))return [[{disponible:1}]];
     if(sql.includes('information_schema'))return [[{n:11,relacion:1,registro:1,columnas:13,unica:1,cambio:1}]];
     if(sql.startsWith('SELECT s.id_solicitud'))return [[{id_solicitud:1,id_proveedor:1,codigo:'ORDEN-MAS-PRU-001',estado_solicitud:'Cerrada',importe_acordado:'1000.00',proveedor:'Proveedor',fecha:'01/12/2026',unidades:10}]];
     if(sql.startsWith('SELECT oc.estado FROM solicitud_ordenes'))return [[{estado:'Aprobada'}]];
@@ -116,6 +141,7 @@ test('instalacion limpia: 40 tablas unificadas con secuencias de recepcion; pago
   assert.doesNotMatch(sql,/CREATE TABLE (?:cotizaciones_masivas|abonos_masivos|series_ordenes_masivas)/);
   const pagos=sql.match(/CREATE TABLE (?:IF NOT EXISTS )?pagos_proveedor\s*\([\s\S]*?\) ENGINE=InnoDB/)[0];
   assert.match(pagos,/FOREIGN KEY \(id_solicitud\)\s+REFERENCES solicitudes_cotizacion/);
+  assert.match(pagos,/numero_cuenta VARCHAR\(50\) NULL/);
   assert.doesNotMatch(pagos,/id_orden/);
   assert.match(sql,/uq_proveedor_prefijo_masivo/);
   assert.match(sql,/uq_sc_codigo/);

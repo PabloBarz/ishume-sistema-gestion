@@ -249,12 +249,15 @@ export async function init() {
       get('[data-vacio-ordenes]').hidden = visibles.length > 0;
       get('[data-vacio-ordenes]').textContent = ordenes.length ? 'Ninguna orden coincide con los filtros.' : 'No hay órdenes aprobadas para distribuir.';
       get('[data-lista-ordenes]').hidden = !visibles.length;
+      get('[data-total-ordenes]').textContent = num(visibles.length);
       const filasPagina = paginacionOrdenes.paginate(visibles, `${filtro.value}|${texto}`);
-      get('[data-tabla-ordenes]').innerHTML = visibles.length ? tabla([['Orden'], ['Proveedor'], ['Conforme recibido', 1], ['Distribuido', 1], ['Pendiente', 1], ['Estado'], ['<span class="visually-hidden">Acciones</span>']],
-        filasPagina.map(o => `<tr><td><span class="cell-primary">${esc(o.codigo_orden)}</span><span class="cell-secondary">${esc(fechaCorta(o.fecha_emision))}${o.colegios ? ` · ${esc(o.colegios)}` : ''}</span></td>
-          <td>${esc(o.proveedor)}</td><td class="num">${num(o.cantidad_conforme)}</td><td class="num">${num(o.cantidad_distribuida)}</td><td class="num">${num(o.cantidad_pendiente)}</td>
-          <td>${badge(o.estado_distribucion)}</td><td class="distribucion-accion"><a class="btn-secondary-action distribucion-link" href="#/distribucion?orden=${o.id_orden}">Abrir</a></td></tr>`).join(''), 'distribucion-tabla-apilable') : '';
-      etiquetar(get('[data-tabla-ordenes]'));
+      get('[data-tarjetas-ordenes]').innerHTML = filasPagina.map(o => `<article class="distribucion-orden-card">
+        <div class="distribucion-orden-identidad"><span class="distribucion-orden-icono" aria-hidden="true"><i class="bi bi-building"></i></span><div class="distribucion-orden-datos">
+          <h3>${esc(o.colegios || 'Colegio sin identificar')}</h3><p class="distribucion-orden-codigo">${esc(o.codigo_orden)} · ${esc(fechaCorta(o.fecha_emision))}</p><span class="distribucion-orden-proveedor"><span>Proveedor</span><strong>${esc(o.proveedor)}</strong></span>
+        </div></div><div class="distribucion-orden-estado">${badge(o.estado_distribucion)}</div>
+        <dl class="distribucion-orden-metricas"><div><dt>Conforme recibido</dt><dd>${num(o.cantidad_conforme)}</dd></div><div><dt>Distribuido</dt><dd>${num(o.cantidad_distribuida)}</dd></div><div><dt>Pendiente</dt><dd>${num(o.cantidad_pendiente)}</dd></div></dl>
+        <div class="distribucion-orden-accion"><a class="btn-secondary-action distribucion-link" href="#/distribucion?orden=${o.id_orden}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Abrir</a></div>
+      </article>`).join('');
     };
     const cargar = async () => {
       mostrarCarga('[data-estado-ordenes]', '[data-contenido-ordenes]', 'Cargando órdenes...');
@@ -566,15 +569,19 @@ export async function init() {
       })).size;
       const cantidadColegios = grupos.length;
       const quedan = totalPendiente-total;
-      const review = cuerpoModal(`<section class="dist-review"><div class="dist-review-kpis"><div><span>Unidades</span><strong>${num(total)}</strong></div><div><span>Modelos</span><strong>${num(modelosIncluidos)}</strong></div><div><span>Colegios</span><strong>${num(cantidadColegios)}</strong></div></div>
-        <div class="dist-review-list" data-review-list>${grupos.map((colegio,i)=>`<section class="dist-review-school" ${i>=3?'hidden':''}><header><strong>${esc(colegio.nombre)}</strong><b>${num([...colegio.modelos.values()].reduce((s,m)=>s+m.cantidad,0))} uds.</b></header>${[...colegio.modelos.values()].map(modelo=>`<div class="dist-review-row"><span>${esc(modelo.nombre)}</span><strong>${num(modelo.cantidad)}</strong></div>`).join('')}</section>`).join('')}</div>
-        ${grupos.length>3?'<button type="button" class="dist-show-more" data-review-more>Ver más</button>':''}<p class="dist-review-status">${quedan?`Quedarán ${num(quedan)} unidades sin asignar`:'Todas las unidades están asignadas'}</p>${nota?`<p class="dist-review-note">${esc(nota)}</p>`:''}</section>`);
-      const more = review.querySelector('[data-review-more]');
-      more?.addEventListener('click',()=>{const hidden=[...review.querySelectorAll('.dist-review-school[hidden]')]; const expand=Boolean(hidden.length); review.querySelectorAll('.dist-review-school').forEach((el,i)=>{el.hidden=!expand&&i>=3;});more.textContent=expand?'Ver menos':'Ver más';});
+      const completa = quedan === 0;
+      const review = cuerpoModal(`<section class="dist-review">
+        <div class="dist-review-heading"><span class="dist-review-icon" aria-hidden="true"><i class="bi bi-shop"></i></span><div><strong>${esc(lote.proveedor)}</strong><small>Recepción ${esc(lote.codigo_lote)} · Orden ${esc(lote.codigo_orden)}</small></div></div>
+        <div class="dist-review-kpis"><div><span><i class="bi bi-box-seam" aria-hidden="true"></i> Unidades</span><strong>${num(total)}</strong></div><div><span><i class="bi bi-grid" aria-hidden="true"></i> Modelos</span><strong>${num(modelosIncluidos)}</strong></div><div><span><i class="bi bi-building" aria-hidden="true"></i> Colegios</span><strong>${num(cantidadColegios)}</strong></div></div>
+        <div class="dist-review-section-heading"><strong>Distribución por colegio</strong><button type="button" class="dist-show-more" data-review-toggle aria-expanded="true">Contraer modelos</button></div>
+        <div class="dist-review-list" data-review-list>${grupos.map(colegio=>`<section class="dist-review-school"><header><span class="dist-review-school-name"><i class="bi bi-building" aria-hidden="true"></i><strong>${esc(colegio.nombre)}</strong></span><b>${num([...colegio.modelos.values()].reduce((s,m)=>s+m.cantidad,0))} uds.</b></header><div class="dist-review-models">${[...colegio.modelos.values()].map(modelo=>`<div class="dist-review-row"><span>${esc(modelo.nombre)}</span><strong>${num(modelo.cantidad)}</strong></div>`).join('')}</div></section>`).join('')}</div>
+        <p class="dist-review-status ${completa?'is-complete':'is-pending'}"><i class="bi ${completa?'bi-check-circle-fill':'bi-info-circle'}" aria-hidden="true"></i>${completa?'Todas las unidades están asignadas correctamente.':`Aún quedan ${num(quedan)} unidades pendientes por asignar.`}</p>${nota?`<p class="dist-review-note">${esc(nota)}</p>`:''}</section>`);
+      const toggle = review.querySelector('[data-review-toggle]');
+      toggle?.addEventListener('click',()=>{const expand=toggle.getAttribute('aria-expanded')!=='true';review.querySelectorAll('.dist-review-models').forEach(list=>{list.hidden=!expand;});toggle.setAttribute('aria-expanded',String(expand));toggle.textContent=expand?'Contraer modelos':'Expandir modelos';});
       const volver = modal.createButton('Volver a editar', 'btn-cancel', abrirFormulario);
       const confirmar = modal.createButton('Confirmar distribución', 'btn-primary-action', () => registrar(payload));
       confirmar.dataset.requiresPermission='distribucion.registrar';
-      modal.open('Revisar distribución', `${lote.codigo_lote} · ${lote.codigo_orden} · ${lote.proveedor}`, review, [volver, confirmar]);
+      modal.open('Revisar distribución', '', review, [volver, confirmar]);
     }
 
     async function registrar(payload) {

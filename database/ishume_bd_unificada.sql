@@ -273,10 +273,12 @@ CREATE TABLE pagos_proveedor (
   monto DECIMAL(12,2) NOT NULL,
   metodo_pago VARCHAR(50) NOT NULL,
   numero_operacion VARCHAR(100) NULL,
+  numero_cuenta VARCHAR(50) NULL COMMENT 'Cuenta destinataria para transferencias BCP; opcional',
   clave_operacion CHAR(36) NULL,
   huella CHAR(64) NULL,
   CONSTRAINT ck_pago_positivo CHECK (monto > 0),
   CONSTRAINT uq_pago_operacion UNIQUE (clave_operacion),
+  CONSTRAINT ck_pago_cuenta_transferencia CHECK (numero_cuenta IS NULL OR metodo_pago = 'Transferencia'),
   CONSTRAINT fk_pago_solicitud FOREIGN KEY (id_solicitud)
     REFERENCES solicitudes_cotizacion(id_solicitud) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;

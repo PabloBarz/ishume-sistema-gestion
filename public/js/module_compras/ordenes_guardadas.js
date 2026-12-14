@@ -338,6 +338,7 @@ export async function init() {
     const subtitulo=esEnvio?row.codigo:`${row.proveedor} · ${row.codigo}`;
     el('inventoryModal').classList.toggle('orden-envio-modal',esEnvio);
     el('inventoryModal').classList.toggle('orden-detalle-modal',titulo==='Detalle de la orden');
+    el('inventoryModal').classList.remove('orden-aprobacion-modal');
     modal.open(titulo,subtitulo,parrafo('Cargando orden…'),[cerrarBoton()]);
     try{const {data}=await http(`/api/compras-masivas/solicitudes/${row.id_solicitud}`);return turno===consultaModal&&root.isConnected?data:null;}
     catch(error){if(turno===consultaModal){modal.open(titulo,subtitulo,parrafo(error.message),[cerrarBoton()]);showToast(error.message,'error');}return null;}
@@ -368,17 +369,32 @@ export async function init() {
   }
   // Ventana única de aprobación: muestra lo que se aprueba y respeta las reglas del backend.
   function abrirAprobacion(row){
-    el('inventoryModal').classList.remove('orden-envio-modal');
+    el('inventoryModal').classList.remove('orden-envio-modal','orden-detalle-modal');
+    el('inventoryModal').classList.add('orden-aprobacion-modal');
     const pendientes=(row.ordenes||[]).filter(x=>x.estado==='Pendiente de aprobación');
-    const cuerpo=bloque(`<dl class="orden-consulta-datos"><div><dt>Proveedor</dt><dd>${esc(row.proveedor)}</dd></div><div><dt>Orden</dt><dd>${esc(row.codigo)}</dd></div><div><dt>Importe acordado</dt><dd>${esc(moneda(row.importe_acordado))}</dd></div><div><dt>Fecha estimada de entrega</dt><dd>${esc(row.fecha_entrega_ofrecida?fecha(row.fecha_entrega_ofrecida):'No indicada')}</dd></div><div><dt>Primer lote previsto</dt><dd>${formatNumber(row.cantidad_primer_lote||0)} unidades · ${esc(fecha(row.fecha_primer_lote))}</dd></div><div><dt>Unidades</dt><dd>${formatNumber(row.total)}</dd></div></dl>
-      <p>Órdenes internas que se aprobarán: <strong>${pendientes.map(x=>esc(x.codigo)).join(', ')}</strong></p>${row.archivo_cotizacion_url?`<p><button class="btn-cancel" type="button" data-cotizacion-preview="${esc(row.archivo_cotizacion_url)}" data-cotizacion-mime="${esc(row.archivo_cotizacion_mime||'')}" data-cotizacion-nombre="${esc(row.archivo_cotizacion_nombre||'Cotización del proveedor')}">Ver cotización</button></p>`:''}
-      <p class="panel-note">Al aprobar, la orden queda disponible en Recepciones y se habilitan los abonos en Pagos. No registra recepciones ni pagos.</p>`);
+    const ordenesInternas=pendientes.length?pendientes:(row.ordenes||[]);
+    const primerLote=row.cantidad_primer_lote==null?'No indicado':`${formatNumber(row.cantidad_primer_lote)} unidades`;
+    const cotizacion=row.archivo_cotizacion_url
+      ? `<div class="orden-aprobacion-cotizacion-dato"><div><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span><strong>Cotización del proveedor</strong><small>Revisa el documento antes de aprobar.</small></span></div><button class="btn-cancel" type="button" data-cotizacion-preview="${esc(row.archivo_cotizacion_url)}" data-cotizacion-mime="${esc(row.archivo_cotizacion_mime||'')}" data-cotizacion-nombre="${esc(row.archivo_cotizacion_nombre||'Cotización del proveedor')}"><i class="bi bi-eye" aria-hidden="true"></i> Ver</button></div>`
+      : '<div class="orden-aprobacion-sin-cotizacion"><i class="bi bi-file-earmark-x" aria-hidden="true"></i> No se adjuntó cotización</div>';
+    const cuerpo=bloque(`<div class="orden-aprobacion-contenido">
+      <section class="orden-aprobacion-resumen" aria-labelledby="ordenAprobacionResumen"><div class="orden-aprobacion-seccion-titulo"><h3 id="ordenAprobacionResumen">Resumen de la orden</h3><span class="orden-aprobacion-estado">${pendientes.length?'Por aprobar':esc(row.estado||'Sin estado')}</span></div>
+        <div class="orden-aprobacion-metricas"><div class="orden-aprobacion-metrica orden-aprobacion-metrica-principal"><span>Importe acordado</span><strong>${esc(moneda(row.importe_acordado))}</strong></div><div class="orden-aprobacion-metrica orden-aprobacion-metrica-principal"><span>Unidades</span><strong>${formatNumber(row.total)} unidades</strong></div><div class="orden-aprobacion-metrica"><span>Fecha estimada de entrega</span><strong>${esc(row.fecha_entrega_ofrecida?fecha(row.fecha_entrega_ofrecida):'No indicada')}</strong></div><div class="orden-aprobacion-metrica"><span>Primer lote previsto</span><strong>${esc(primerLote)}</strong><small>${esc(fecha(row.fecha_primer_lote))}</small></div></div>
+      </section>
+      <section class="orden-aprobacion-seccion"><h3><i class="bi bi-receipt" aria-hidden="true"></i> Órdenes internas vinculadas</h3><div class="orden-aprobacion-codigos">${ordenesInternas.map(x=>`<span>${esc(x.codigo)}</span>`).join('')||'<span>Sin órdenes internas vinculadas</span>'}</div></section>
+      <section class="orden-aprobacion-seccion"><h3><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Cotización del proveedor</h3>${cotizacion}</section>
+      <p class="orden-aprobacion-aviso"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Al aprobar, la orden estará disponible en Recepciones y se habilitarán los abonos en Pagos. Esta acción no registra recepciones ni pagos.</span></p>
+    </div>`);
     const aprobar=modal.createButton('Aprobar orden','btn-primary-action',async()=>{
+      aprobar.disabled=true;
+      const confirmada=await modal.confirm({title:'Confirmar aprobación',subtitle:`${row.proveedor} · ${row.codigo}`,
+        message:`¿Aprobar la orden ${row.codigo} de ${row.proveedor}?`,confirmLabel:'Confirmar aprobación'});
+      if(!confirmada){aprobar.disabled=false;return;}
       aprobar.disabled=true;
       try{
         const {data}=await http(`/api/compras-masivas/solicitudes/${row.id_solicitud}/aprobar`,'POST',{});
         modal.close();showToast(data.repetida?'La orden ya estaba aprobada.':'Orden aprobada. Ya está disponible en Recepciones.','success');await refrescar();
-      }catch(error){aprobar.disabled=false;showToast(error.message,'error');}
+      }catch(error){aprobar.disabled=false;abrirAprobacion(row);showToast(error.message,'error');}
     });
     aprobar.dataset.requiresPermission='compras.aprobar';
     modal.open('Aprobar orden',`${row.proveedor} · ${row.codigo}`,cuerpo,[modal.createButton('Cancelar','btn-cancel',()=>modal.close()),aprobar]);

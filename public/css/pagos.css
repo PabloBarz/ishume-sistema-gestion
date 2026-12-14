@@ -170,6 +170,18 @@ body:has(#pagosProductos.open) { overflow: hidden; }
   font-size: 12px;
   line-height: 1.45;
 }
+#pagosProductos.pagos-modal-abono .pagos-limite-alerta:not(:empty) {
+  min-height: 0;
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--danger-light);
+  border-left: 3px solid var(--danger);
+  border-radius: 7px;
+  background: var(--danger-light);
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.45;
+}
 #pagosProductos.pagos-modal-abono .pagos-saldo-estimado { padding-top: 8px; }
 #pagosProductos.pagos-modal-abono > .modal-panel > .modal-body-custom { padding-block: 14px; }
 #pagosProductos.pagos-modal-abono > .modal-panel > .compra-totals { justify-content: flex-end; gap: 8px; }

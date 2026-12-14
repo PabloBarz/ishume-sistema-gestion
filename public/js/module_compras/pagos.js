@@ -413,7 +413,7 @@ export async function init() {
       else if(accion==='abono'){el('pagosProductosTitulo').textContent='Registrar abono';
         el('pagosProveedorNombre').textContent=data.codigo+' \u00b7 '+data.proveedor;
         el('pagosAbonoResumen').innerHTML='<div><dt>Total acordado</dt><dd>'+moneda(data.importe)+'</dd></div><div><dt>Abonado acumulado</dt><dd>'+moneda(data.abonado)+'</dd></div><div><dt>Saldo actual</dt><dd>'+moneda(data.saldo)+'</dd></div>';
-        claveAbono=crypto.randomUUID();el('pagosAbonoForm').reset();clearErrors(['pagosAbonoMonto','pagosAbonoMetodo']);vistaPago('abono');actualizarSaldoEstimado();}
+        claveAbono=crypto.randomUUID();el('pagosAbonoForm').reset();metodoAbonoAnterior='';clearErrors(['pagosAbonoMonto','pagosAbonoMetodo']);vistaPago('abono');actualizarSaldoEstimado();configurarReferenciaAbono();}
       else if(accion==='editar')prepararDocumento();
       else if(accion==='historial')mostrarHistorial();
       else presentarEconomia(data);
@@ -427,12 +427,70 @@ export async function init() {
     const saldo=economiaActual?.saldo==null?null:centimos(String(economiaActual.saldo),true);
     el('pagosAbonoEstimado').textContent=moneda(monto===null||saldo===null||monto>saldo?null:(saldo-monto)/100);
   }
-  el('pagosAbonoMonto').addEventListener('input',()=>{clearErrors(['pagosAbonoMonto']);actualizarSaldoEstimado();});
-  // Igual que el importe: al elegir un método válido se quita el error del campo.
-  el('pagosAbonoMetodo').addEventListener('change',()=>{if(metodosPago.includes(el('pagosAbonoMetodo').value))clearErrors(['pagosAbonoMetodo']);});
+  const limitesLocal={Yape:{operacion:50000,diario:200000},Transferencia:{operacion:3800000,diario:7600000}};
+  function limiteMetodo(metodo){
+    const remoto=economiaActual?.limites_diarios?.metodos?.[metodo],base=limitesLocal[metodo];
+    return {operacion:remoto?centimos(String(remoto.maximo_operacion),true):base.operacion,
+      diario:remoto?centimos(String(remoto.maximo_diario),true):base.diario,
+      usado:remoto?centimos(String(remoto.usado),true):0,
+      agotado:Boolean(remoto?.agotado)};
+  }
+  function configurarReferenciaAbono(limpiar=false){
+    const metodo=el('pagosAbonoMetodo').value,yape=metodo==='Yape',transferencia=metodo==='Transferencia';
+    el('pagosAbonoOperacionLabel').innerHTML=yape?'Código de seguridad de Yape <span class="text-muted">(opcional)</span>':'Número de operación o referencia <span class="text-muted">(opcional)</span>';
+    el('pagosAbonoOperacion').maxLength=yape?3:100;el('pagosAbonoOperacion').inputMode=yape?'numeric':'text';
+    el('pagosAbonoCuentaCampo').hidden=!transferencia;
+    if(limpiar){el('pagosAbonoOperacion').value='';el('pagosAbonoCuenta').value='';}
+    validarReglasAbono();
+  }
+  function validarReglasAbono(){
+    const metodo=el('pagosAbonoMetodo').value,monto=centimos(el('pagosAbonoMonto').value),ref=el('pagosAbonoOperacion').value.trim(),cuenta=el('pagosAbonoCuenta').value.trim();
+    let mensaje='',errorReferencia='',errorCuenta='';
+    if(metodosPago.includes(metodo)){
+      const limite=limiteMetodo(metodo),disponible=Math.max(0,limite.diario-limite.usado),nombre=metodo==='Yape'?'Yape':'Transferencia BCP';
+      if(monto!==null&&monto>limite.operacion)mensaje=`El máximo permitido por operación de ${nombre} es S/ ${moneda((limite.operacion/100).toFixed(2))}.`;
+      else if(limite.agotado||disponible===0)mensaje=`Se ha alcanzado el límite diario de S/ ${moneda((limite.diario/100).toFixed(2))} en ${nombre}. No puedes registrar más abonos por este método hoy.`;
+      else if(monto!==null&&monto>disponible)mensaje=`Supera el límite diario de ${nombre}. Disponible: S/ ${moneda((disponible/100).toFixed(2))}.`;
+      if(metodo==='Yape'&&ref&&!/^\d{3}$/.test(ref))errorReferencia='El código de seguridad de Yape debe tener exactamente tres dígitos.';
+      if(metodo==='Transferencia'&&cuenta&&!economiaActual?.numero_cuenta_disponible)errorCuenta='La base actual no tiene el campo para guardar la cuenta destinataria.';
+    }
+    el('pagosAbonoLimite').textContent=mensaje;el('pagosAbonoLimite').hidden=!mensaje;
+    el('err-pagosAbonoOperacion').textContent=errorReferencia;el('pagosAbonoOperacion').setAttribute('aria-invalid',String(Boolean(errorReferencia)));
+    el('err-pagosAbonoCuenta').textContent=errorCuenta;el('pagosAbonoCuenta').setAttribute('aria-invalid',String(Boolean(errorCuenta)));
+    el('pagosAbonoGuardar').disabled=guardando||Boolean(mensaje||errorReferencia||errorCuenta);
+    return mensaje||errorReferencia||errorCuenta;
+  }
+  function actualizarCamposCorreccion(limpiar=false){
+    const metodo=el('pagosCorreccionMetodo').value,yape=metodo==='Yape',transferencia=metodo==='Transferencia';
+    el('pagosCorreccionReferenciaLabel').innerHTML=yape?'Código de seguridad de Yape <span class="text-muted">(opcional)</span>':'Número de operación o referencia <span class="text-muted">(opcional)</span>';
+    el('pagosCorreccionReferencia').maxLength=yape?3:100;el('pagosCorreccionReferencia').inputMode=yape?'numeric':'text';el('pagosCorreccionCuentaCampo').hidden=!transferencia;
+    if(limpiar){el('pagosCorreccionReferencia').value='';el('pagosCorreccionCuenta').value='';}
+    validarCorreccionLimites();
+  }
+  function validarCorreccionLimites(){
+    const metodo=el('pagosCorreccionMetodo').value,monto=centimos(el('pagosCorreccionMonto').value),ref=el('pagosCorreccionReferencia').value.trim(),cuenta=el('pagosCorreccionCuenta').value.trim();let mensaje='';
+    if(metodosPago.includes(metodo)){
+      const limite=limiteMetodo(metodo),nombre=metodo==='Yape'?'Yape':'Transferencia BCP';
+      if(monto!==null&&monto>limite.operacion)mensaje=`El máximo permitido por operación de ${nombre} es S/ ${moneda((limite.operacion/100).toFixed(2))}.`;
+      else if(ref&&metodo==='Yape'&&!/^\d{3}$/.test(ref))mensaje='El código de seguridad de Yape debe tener exactamente tres dígitos.';
+      else if(cuenta&&metodo==='Transferencia'&&!economiaActual?.numero_cuenta_disponible)mensaje='La base actual no tiene el campo para guardar la cuenta destinataria.';
+      else if(el('pagosCorreccionFecha').value===economiaActual?.limites_diarios?.fecha){
+        const usado=limite.usado,anterior=abonoEditado&&abonoEditado.metodo_pago===metodo&&abonoEditado.fecha_pago===el('pagosCorreccionFecha').value?centimos(String(abonoEditado.monto),true):0;
+        const disponible=Math.max(0,limite.diario-usado+anterior);
+        if(disponible===0)mensaje=`Se ha alcanzado el límite diario de S/ ${moneda((limite.diario/100).toFixed(2))} en ${nombre}.`;
+        else if(monto!==null&&monto>disponible)mensaje=`Supera el límite diario de ${nombre}. Disponible: S/ ${moneda((disponible/100).toFixed(2))}.`;
+      }
+    }
+    el('pagosCorreccionLimite').textContent=mensaje;el('pagosCorreccionLimite').hidden=!mensaje;return mensaje;
+  }
+  el('pagosAbonoMonto').addEventListener('input',()=>{clearErrors(['pagosAbonoMonto']);actualizarSaldoEstimado();validarReglasAbono();});
+  el('pagosAbonoOperacion').addEventListener('input',validarReglasAbono);el('pagosAbonoCuenta').addEventListener('input',validarReglasAbono);
+  let metodoAbonoAnterior='';
+  el('pagosAbonoMetodo').addEventListener('change',()=>{const actual=el('pagosAbonoMetodo').value;clearErrors(['pagosAbonoMetodo']);configurarReferenciaAbono(Boolean(metodoAbonoAnterior&&metodoAbonoAnterior!==actual));metodoAbonoAnterior=actual;});
   el('pagosAbonoForm').addEventListener('submit',async event=>{
     event.preventDefault();if(guardando||!economiaActual?.documento)return;
     clearErrors(['pagosAbonoMonto','pagosAbonoMetodo']);
+    if(validarReglasAbono()){showToast(el('pagosAbonoLimite').textContent||el('err-pagosAbonoOperacion').textContent||el('err-pagosAbonoCuenta').textContent,'warning');return;}
     const monto=centimos(el('pagosAbonoMonto').value);
     if(monto===null||monto>centimos(String(economiaActual.saldo),true)){
       const mensajeAlerta='Ingresa un abono positivo que no supere el saldo.';
@@ -444,10 +502,10 @@ export async function init() {
     if(!metodosPago.includes(el('pagosAbonoMetodo').value)){el('pagosModalEstado').textContent='Selecciona el m\u00e9todo del abono.';setError('pagosAbonoMetodo','err-pagosAbonoMetodo',el('pagosModalEstado').textContent);el('pagosAbonoMetodo').focus();showToast(el('pagosModalEstado').textContent,'warning');return;}
     ocupacion(true);el('pagosModalEstado').textContent='Registrando abono…';
     try{
-      const {data}=await http('/api/pagos/ordenes/'+orden.id_solicitud+'/abonos','POST',{clave_operacion:claveAbono,monto:(monto/100).toFixed(2),metodo_pago:el('pagosAbonoMetodo').value,numero_operacion:el('pagosAbonoOperacion').value.trim()});
+      const {data}=await http('/api/pagos/ordenes/'+orden.id_solicitud+'/abonos','POST',{clave_operacion:claveAbono,monto:(monto/100).toFixed(2),metodo_pago:el('pagosAbonoMetodo').value,numero_operacion:el('pagosAbonoOperacion').value.trim(),numero_cuenta:el('pagosAbonoCuenta').value.trim()});
       if(!activo||!root.isConnected)return;economiaActual=data;
       ocupacion(false);cerrarDetalle();await cargarGeneral(paginaGeneral);showToast('Abono registrado','success');
-    }catch(e){if(activo){el('pagosModalEstado').textContent=e.message;showToast(e.message,'error');}}finally{if(activo)ocupacion(false);}
+    }catch(e){if(activo){el('pagosModalEstado').textContent=e.message;showToast(e.message,'error');}}finally{if(activo){ocupacion(false);validarReglasAbono();}}
   });
   function mostrarHistorial() {
     vistaPago('historial');el('pagosProductosTitulo').textContent='Historial de abonos';
@@ -462,7 +520,7 @@ export async function init() {
       const cambios=(economiaActual.correcciones||[]).filter(c=>c.id_pago===a.id_abono);
       return !cambios.length?'':'<tr class="pagos-correcciones-fila"><td colspan="4"><details class="pagos-correcciones"><summary>Ver correcciones ('+cambios.length+')</summary><ol>'+cambios.map(c=>'<li><strong>'+esc(c.fecha_correccion)+'</strong><dl><div><dt>Importe</dt><dd>'+moneda(c.monto_anterior)+' &rarr; '+moneda(c.monto_nuevo)+'</dd></div><div><dt>Fecha de pago</dt><dd>'+esc(c.fecha_pago_anterior?formatDate(c.fecha_pago_anterior):'—')+' &rarr; '+esc(c.fecha_pago_nueva?formatDate(c.fecha_pago_nueva):'—')+'</dd></div><div><dt>Método</dt><dd>'+esc(c.metodo_anterior)+' &rarr; '+esc(c.metodo_nuevo)+'</dd></div><div><dt>Motivo de la corrección</dt><dd>'+esc(c.motivo)+'</dd></div></dl>'+(c.responsable_identificador?'<p>'+esc(c.responsable_identificador)+'</p>':'')+'</li>').join('')+'</ol></details></td></tr>';
     };
-    destino.innerHTML=(titulo?'<h3 class="panel-title">Historial de pagos</h3>':'')+(filas.length?'<div class="table-scroll"><table class="table-custom pagos-historial-tabla"><colgroup><col><col><col><col></colgroup><thead><tr><th>Fecha</th><th>Importe</th><th>Método</th>'+'<th>Acciones</th></tr></thead><tbody>'+filas.map(a=>'<tr class="pagos-abono-fila"><td>'+esc(formatDate(a.fecha_pago))+(a.numero_operacion?'<span class="pagos-abono-referencia">Referencia: '+esc(a.numero_operacion)+'</span>':'')+'</td><td>'+moneda(a.monto)+'</td><td>'+esc(a.metodo_pago)+'</td>'+'<td><button class="btn-link" type="button" data-requires-permission="pagos.corregir_abono" data-editar-abono="'+a.id_abono+'" aria-label="Editar abono '+a.id_abono+'" '+(!economiaActual.corregir_abonos||economiaActual.estado==='Cancelada'?'disabled':'')+'>Editar</button></td></tr>'+auditoria(a)).join('')+'</tbody></table></div>':'<p>Sin abonos registrados</p>')+(filas.length&&economiaActual.correcciones_disponibles===false?'<p class="text-sm text-muted">La edición de abonos no está disponible: el esquema de la base está desactualizado. Recréala con database/ishume_bd_unificada.sql.</p>':'');
+    destino.innerHTML=(titulo?'<h3 class="panel-title">Historial de pagos</h3>':'')+(filas.length?'<div class="table-scroll"><table class="table-custom pagos-historial-tabla"><colgroup><col><col><col><col></colgroup><thead><tr><th>Fecha</th><th>Importe</th><th>Método</th>'+'<th>Acciones</th></tr></thead><tbody>'+filas.map(a=>'<tr class="pagos-abono-fila"><td>'+esc(formatDate(a.fecha_pago))+(a.numero_operacion?'<span class="pagos-abono-referencia">'+(a.metodo_pago==='Yape'?'Código de seguridad: ':'Referencia: ')+esc(a.numero_operacion)+'</span>':'')+(a.numero_cuenta?'<span class="pagos-abono-referencia">Cuenta destinataria: '+esc(a.numero_cuenta)+'</span>':'')+'</td><td>'+moneda(a.monto)+'</td><td>'+esc(a.metodo_pago==='Transferencia'?'Transferencia BCP':a.metodo_pago)+'</td>'+'<td><button class="btn-link" type="button" data-requires-permission="pagos.corregir_abono" data-editar-abono="'+a.id_abono+'" aria-label="Editar abono '+a.id_abono+'" '+(!economiaActual.corregir_abonos||economiaActual.estado==='Cancelada'?'disabled':'')+'>Editar</button></td></tr>'+auditoria(a)).join('')+'</tbody></table></div>':'<p>Sin abonos registrados</p>')+(filas.length&&economiaActual.correcciones_disponibles===false?'<p class="text-sm text-muted">La edición de abonos no está disponible: el esquema de la base está desactualizado. Recréala con database/ishume_bd_unificada.sql.</p>':'');
   }
   el('pagosDetalle').addEventListener('click',event=>{
     const boton=event.target.closest('[data-editar-abono]');
@@ -471,8 +529,9 @@ export async function init() {
     abonoEditado={...abono};claveCorreccion=crypto.randomUUID();el('pagosCorreccionForm').reset();
     el('pagosCorreccionMonto').value=abono.monto;el('pagosCorreccionFecha').value=abono.fecha_pago;
     el('pagosCorreccionMetodo').value=metodosPago.includes(abono.metodo_pago)?abono.metodo_pago:'';
+    el('pagosCorreccionReferencia').value=abono.numero_operacion||'';el('pagosCorreccionCuenta').value=abono.numero_cuenta||'';
     el('pagosProductosTitulo').textContent='Editar abono #'+abono.id_abono;
-    el('pagosModalEstado').textContent='';vistaPago('correccion');calcularCorreccion();el('pagosCorreccionMonto').focus();
+    el('pagosModalEstado').textContent='';vistaPago('correccion');actualizarCamposCorreccion();calcularCorreccion();el('pagosCorreccionMonto').focus();
   });
   function calcularCorreccion(){
     const monto=centimos(el('pagosCorreccionMonto').value),anterior=abonoEditado?centimos(String(abonoEditado.monto)):null;
@@ -480,13 +539,15 @@ export async function init() {
     const nuevo=monto===null||anterior===null||saldo===null?null:saldo+anterior-monto;
     el('pagosCorreccionSaldo').textContent=nuevo===null||nuevo<0?'—':moneda((nuevo/100).toFixed(2));return nuevo;
   }
-  el('pagosCorreccionForm').addEventListener('input',()=>{claveCorreccion=crypto.randomUUID();calcularCorreccion();});
+  el('pagosCorreccionForm').addEventListener('input',()=>{claveCorreccion=crypto.randomUUID();calcularCorreccion();validarCorreccionLimites();});
+  el('pagosCorreccionMetodo').addEventListener('change',()=>actualizarCamposCorreccion(true));
   el('pagosCorreccionForm').addEventListener('submit',async event=>{
     event.preventDefault();if(guardando||!abonoEditado||!economiaActual?.corregir_abonos)return;
     const monto=centimos(el('pagosCorreccionMonto').value),saldo=calcularCorreccion(),motivo=el('pagosCorreccionMotivo').value.trim();
     if(monto===null||saldo===null||saldo<0){el('pagosModalEstado').textContent='El importe debe ser positivo, tener hasta dos decimales y no superar el total acordado.';return;}
+    if(validarCorreccionLimites()){el('pagosModalEstado').textContent=validarCorreccionLimites();showToast(el('pagosModalEstado').textContent,'warning');return;}
     if(!metodosPago.includes(el('pagosCorreccionMetodo').value)||!el('pagosCorreccionFecha').value||!motivo){el('pagosModalEstado').textContent='Completa fecha, método y motivo de la corrección.';return;}
-    const id=orden.id_solicitud,payload={clave_operacion:claveCorreccion,version_esperada:abonoEditado.version_correccion??0,monto:(monto/100).toFixed(2),fecha_pago:el('pagosCorreccionFecha').value,metodo_pago:el('pagosCorreccionMetodo').value,motivo};
+    const id=orden.id_solicitud,payload={clave_operacion:claveCorreccion,version_esperada:abonoEditado.version_correccion??0,monto:(monto/100).toFixed(2),fecha_pago:el('pagosCorreccionFecha').value,metodo_pago:el('pagosCorreccionMetodo').value,numero_operacion:el('pagosCorreccionReferencia').value.trim(),numero_cuenta:el('pagosCorreccionCuenta').value.trim(),motivo};
     ocupacion(true);el('pagosModalEstado').textContent='Guardando cambios…';
     try{
       const {data}=await http('/api/pagos/ordenes/'+id+'/abonos/'+abonoEditado.id_abono,'PATCH',payload);

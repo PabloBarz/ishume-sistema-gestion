@@ -392,6 +392,96 @@ export async function init() {
     const notaDetalle = (titulo, texto, vacia = false) => `<div class="despacho-detalle-nota${vacia ? ' is-vacia' : ''}">
       <p class="despacho-detalle-nota-titulo"><i class="bi bi-chat-left-text" aria-hidden="true"></i>${esc(titulo)}</p><p class="despacho-detalle-nota-texto">${esc(texto)}</p></div>`;
 
+    function imprimirDetalleDespacho() {
+      const modalActual = document.querySelector('#despachoModulo #inventoryModal');
+      const panelActual = modalActual?.querySelector('.modal-panel');
+      if (!panelActual) { showToast('No se encontró el detalle del despacho para imprimir.', 'error'); return; }
+
+      const ventana = window.open('', '_blank');
+      if (!ventana) { showToast('Permite las ventanas emergentes para imprimir el detalle.', 'warning'); return; }
+
+      const doc = ventana.document;
+      doc.documentElement.lang = document.documentElement.lang || 'es';
+      doc.head.replaceChildren();
+      const titulo = doc.createElement('title');
+      titulo.textContent = 'Detalle del despacho';
+      doc.head.append(titulo);
+      document.querySelectorAll('link[rel="stylesheet"]').forEach(enlace => {
+        const copia = doc.createElement('link');
+        copia.rel = 'stylesheet';
+        copia.href = enlace.href;
+        doc.head.append(copia);
+      });
+      document.querySelectorAll('style').forEach(estilo => doc.head.append(estilo.cloneNode(true)));
+
+      const estiloImpresion = doc.createElement('style');
+      estiloImpresion.textContent = `
+        @page { size: A4 portrait; margin: 0; }
+        @media print {
+          html, body { width: auto !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: visible !important; background: #fff !important; }
+          body { padding: 10mm !important; box-sizing: border-box !important; }
+          body, #despachoModulo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          #despachoModulo, #inventoryModal { display: block !important; position: static !important; inset: auto !important; width: auto !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #fff !important; animation: none !important; }
+          #inventoryModal .modal-panel { display: block !important; width: 100% !important; max-width: none !important; max-height: none !important; height: auto !important; margin: 0 !important; overflow: visible !important; box-shadow: none !important; animation: none !important; }
+          #inventoryModal .modal-body-custom { display: block !important; min-height: 0 !important; max-height: none !important; height: auto !important; overflow: visible !important; }
+          #inventoryModal .btn-modal-close, #inventoryModal .modal-footer-custom { display: none !important; }
+          .despacho-detalle, .despacho-detalle-columnas, .despacho-detalle-cajas, .despacho-detalle-tabla, .despacho-detalle-productos { max-height: none !important; height: auto !important; overflow: visible !important; }
+          /* Conserva la estructura del modal; neutraliza solo el breakpoint móvil del papel A4. */
+          .despacho-detalle { display: grid !important; gap: 16px !important; }
+          .despacho-detalle-hero { display: flex !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: space-between !important; gap: 18px !important; padding: 20px 22px !important; break-inside: avoid; page-break-inside: avoid; }
+          .despacho-detalle-identidad { min-width: 0 !important; }
+          .despacho-detalle-metricas { display: flex !important; flex-wrap: nowrap !important; width: auto !important; gap: 10px !important; margin: 0 !important; }
+          .despacho-detalle-metrica { flex: 0 1 auto !important; min-width: 92px !important; padding: 10px 14px !important; }
+          .despacho-detalle-metrica.is-principal { flex: 0 0 132px !important; min-width: 132px !important; }
+          .despacho-detalle-columnas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; gap: 16px !important; }
+          .despacho-detalle-columnas > .despacho-detalle-tarjeta { min-width: 0 !important; break-inside: avoid; page-break-inside: avoid; }
+          .despacho-detalle-cajas { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; gap: 10px !important; }
+          .despacho-detalle-caja { min-width: 0 !important; break-inside: avoid; page-break-inside: avoid; }
+          .despacho-detalle-cajas-seccion, .despacho-detalle-productos { break-inside: auto !important; page-break-inside: auto !important; }
+          .despacho-detalle-titulo { break-after: avoid-page; page-break-after: avoid; }
+          .despacho-detalle-dato { break-inside: avoid; page-break-inside: avoid; }
+          .despacho-detalle-caja li, .despacho-detalle-tabla tr { break-inside: avoid; page-break-inside: avoid; }
+          .despacho-detalle-dato dd, .despacho-detalle-caja li span { min-width: 0; overflow-wrap: anywhere; }
+          .despacho-detalle-tabla table { display: table !important; }
+          .despacho-detalle-tabla thead { display: table-header-group !important; }
+          .despacho-detalle-tabla tbody { display: table-row-group !important; }
+          .despacho-detalle-tabla tfoot { display: table-footer-group !important; }
+          .despacho-detalle-tabla tr { display: table-row !important; }
+          .despacho-detalle-tabla :is(th, td) { display: table-cell !important; padding: 8px 12px !important; grid-column: auto !important; }
+          .despacho-detalle-tabla .num::before { display: none !important; content: none !important; }
+        }
+      `;
+      doc.head.append(estiloImpresion);
+
+      const raiz = doc.createElement('main');
+      raiz.id = 'despachoModulo';
+      const overlay = doc.createElement('div');
+      overlay.id = 'inventoryModal';
+      overlay.className = 'modal-overlay open';
+      const panel = panelActual.cloneNode(true);
+      panel.querySelector('#inventoryModalClose')?.remove();
+      panel.querySelector('#inventoryModalFooter')?.remove();
+      overlay.append(panel);
+      raiz.append(overlay);
+      doc.body.replaceChildren(raiz);
+
+      let impresa = false;
+      const imprimir = () => {
+        if (impresa || ventana.closed) return;
+        impresa = true;
+        ventana.focus();
+        ventana.print();
+      };
+      ventana.addEventListener('afterprint', () => ventana.close(), { once: true });
+      Promise.all([
+        Promise.all([...doc.querySelectorAll('link[rel="stylesheet"]')].map(enlace => enlace.sheet
+          ? Promise.resolve()
+          : new Promise(resolve => { enlace.addEventListener('load', resolve, { once: true }); enlace.addEventListener('error', resolve, { once: true }); }))),
+        doc.fonts?.ready || Promise.resolve(),
+      ]).then(() => ventana.requestAnimationFrame(() => ventana.requestAnimationFrame(imprimir)));
+      window.setTimeout(imprimir, 5000);
+    }
+
     function abrirDetalles() {
       const r = resumenDetalleDespacho(contrato);
       if (!r) return;
@@ -461,7 +551,9 @@ export async function init() {
         </section>
         <p class="despacho-detalle-pie"><i class="bi bi-lock" aria-hidden="true"></i>Consulta de solo lectura: el despacho confirmado es definitivo y no se puede editar, eliminar ni anular.</p>`;
       const cerrar = modal.createButton('Cerrar', 'btn-cancel', () => modal.close());
-      modal.open('Detalle del despacho', `${contrato.colegio || 'Colegio sin nombre'} · ${contratoSubtitulo(contrato)}`, cuerpo, [cerrar]);
+      const imprimir = modal.createButton('Imprimir', 'btn-primary-action', imprimirDetalleDespacho);
+      imprimir.innerHTML = '<i class="bi bi-printer" aria-hidden="true"></i> Imprimir';
+      modal.open('Detalle del despacho', `${contrato.colegio || 'Colegio sin nombre'} · ${contratoSubtitulo(contrato)}`, cuerpo, [cerrar, imprimir]);
       cerrar.focus();
     }
 

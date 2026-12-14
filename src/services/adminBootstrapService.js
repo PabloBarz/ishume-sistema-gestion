@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { normalizePersonName } from '../utils/personName.js';
 
 const cleanOptional = (value) => value === '' || value === undefined ? null : value;
 
@@ -11,8 +12,8 @@ function validateAdminInput(input) {
     }
   }
   const normalized = {
-    nombres: input.nombres.trim(),
-    apellidos: input.apellidos.trim(),
+    nombres: normalizePersonName(input.nombres),
+    apellidos: normalizePersonName(input.apellidos),
     tipo_documento: cleanOptional(input.tipo_documento?.trim()),
     numero_documento: cleanOptional(input.numero_documento?.trim()),
     telefono: cleanOptional(input.telefono?.trim()),

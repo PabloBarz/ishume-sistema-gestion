@@ -19,7 +19,9 @@ export function validarCorreccionAbono(p){
   const a=validarAbono(p,999999999999),fecha=fechaValida(p.fecha_pago);
   if(typeof p.motivo!=='string'||!p.motivo.trim()||p.motivo.trim().length>500)throw fallo('Indica el motivo de la corrección (máximo 500 caracteres).');
   if(!Number.isSafeInteger(p.version_esperada)||p.version_esperada<0)throw fallo('Versión del abono inválida.');
-  return {monto:a.monto,metodo:a.metodo,fecha,motivo:p.motivo.trim(),version:p.version_esperada};
+  return {monto:a.monto,metodo:a.metodo,operacion:a.operacion,cuenta:a.cuenta,
+    actualizarOperacion:Object.hasOwn(p,'numero_operacion'),actualizarCuenta:Object.hasOwn(p,'numero_cuenta'),
+    fecha,motivo:p.motivo.trim(),version:p.version_esperada};
 }
 export function validarAbono(p,saldo) {
   const monto=importeCentimos(p.monto);
@@ -27,7 +29,12 @@ export function validarAbono(p,saldo) {
   if(!['Yape','Transferencia'].includes(p.metodo_pago))throw fallo('Selecciona un método de pago válido.');
   const operacion=p.numero_operacion??'';
   if(typeof operacion!=='string'||operacion.length>100)throw fallo('Número de operación inválido.');
-  return {monto,metodo:p.metodo_pago,operacion:operacion.trim()||null};
+  const referencia=operacion.trim();
+  if(p.metodo_pago==='Yape'&&referencia&&!/^\d{3}$/.test(referencia))throw fallo('El código de seguridad de Yape debe tener exactamente tres dígitos.');
+  const cuenta=p.numero_cuenta??'';
+  if(typeof cuenta!=='string'||cuenta.length>50)throw fallo('El número de cuenta destinataria no es válido.');
+  if(p.metodo_pago==='Yape'&&cuenta.trim())throw fallo('El número de cuenta destinataria solo corresponde a Transferencia BCP.');
+  return {monto,metodo:p.metodo_pago,operacion:referencia||null,cuenta:p.metodo_pago==='Transferencia'?(cuenta.trim()||null):null};
 }
 export function claveValida(clave) {
   if(typeof clave!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(clave))throw fallo('La operación no tiene una clave válida.');

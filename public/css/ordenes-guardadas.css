@@ -109,6 +109,41 @@
 #ordenesGuardadas .orden-detalle-modelos li > span { min-width: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
 #ordenesGuardadas .orden-detalle-modelos li > strong { flex: 0 0 64px; color: var(--text); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Modal «Aprobar orden»: resumen comercial y acciones en una jerarquía compacta. */
+#ordenesGuardadas #inventoryModal.orden-aprobacion-modal .modal-panel { width: min(580px,100%); }
+#ordenesGuardadas #inventoryModal.orden-aprobacion-modal .modal-body-custom { padding: 16px 20px; }
+#ordenesGuardadas .orden-aprobacion-contenido { display: grid; gap: 13px; min-width: 0; }
+#ordenesGuardadas .orden-aprobacion-seccion-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; }
+#ordenesGuardadas .orden-aprobacion-seccion h3,
+#ordenesGuardadas .orden-aprobacion-seccion-titulo h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 14px; font-weight: 700; }
+#ordenesGuardadas .orden-aprobacion-seccion h3 > i { color: var(--text-muted); font-size: 14px; }
+#ordenesGuardadas .orden-aprobacion-estado { flex: 0 0 auto; padding: 4px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text-muted); font-size: 11px; font-weight: 600; }
+#ordenesGuardadas .orden-aprobacion-metricas { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+#ordenesGuardadas .orden-aprobacion-metrica { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--brand-white); }
+#ordenesGuardadas .orden-aprobacion-metrica-principal { background: var(--surface-2); }
+#ordenesGuardadas .orden-aprobacion-metrica > span { color: var(--text-muted); font-size: 11px; }
+#ordenesGuardadas .orden-aprobacion-metrica > strong { color: var(--text); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-aprobacion-metrica-principal > strong { color: var(--primary-dark); font-size: 17px; font-variant-numeric: tabular-nums; }
+#ordenesGuardadas .orden-aprobacion-metrica > small { color: var(--text-muted); font-size: 11px; }
+#ordenesGuardadas .orden-aprobacion-seccion { min-width: 0; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--brand-white); }
+#ordenesGuardadas .orden-aprobacion-seccion > h3 { margin-bottom: 9px; }
+#ordenesGuardadas .orden-aprobacion-codigos { display: flex; flex-wrap: wrap; gap: 6px; }
+#ordenesGuardadas .orden-aprobacion-codigos > span { max-width: 100%; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato > div > i,
+#ordenesGuardadas .orden-aprobacion-sin-cotizacion > i { flex: 0 0 auto; color: var(--primary-dark); font-size: 17px; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato > div > span { display: grid; gap: 2px; min-width: 0; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato strong { color: var(--text); font-size: 12px; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato small { color: var(--text-muted); font-size: 11px; }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato .btn-cancel { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; border-color: var(--border); background: var(--brand-white); color: var(--text); }
+#ordenesGuardadas .orden-aprobacion-cotizacion-dato .btn-cancel:hover { background: var(--surface-2); }
+#ordenesGuardadas .orden-aprobacion-sin-cotizacion { display: flex; align-items: center; gap: 9px; color: var(--text-muted); font-size: 12px; }
+#ordenesGuardadas .orden-aprobacion-sin-cotizacion > i { color: var(--text-muted); }
+#ordenesGuardadas .orden-aprobacion-aviso { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+#ordenesGuardadas .orden-aprobacion-aviso > i { flex: 0 0 auto; margin-top: 2px; color: var(--text-muted); }
+#ordenesGuardadas #inventoryModal.orden-aprobacion-modal .modal-footer-custom { padding: 12px 20px; }
+
 @media (max-width: 640px) {
   #ordenesGuardadas #ordenesBuscador { padding: 12px 14px; }
   #ordenesGuardadas .orden-tarjeta[data-grupo] > .pendientes-proveedor-encabezado,
@@ -126,4 +161,8 @@
   #ordenesGuardadas #inventoryModal.orden-detalle-modal .modal-body-custom { padding: 14px; }
   #ordenesGuardadas .orden-detalle-contenido { gap: 13px; }
   #ordenesGuardadas .orden-detalle-acuerdo { grid-template-columns: 1fr; gap: 9px; }
+  #ordenesGuardadas #inventoryModal.orden-aprobacion-modal .modal-body-custom { padding: 14px; }
+  #ordenesGuardadas #inventoryModal.orden-aprobacion-modal .modal-footer-custom { padding: 10px 14px; }
+  #ordenesGuardadas .orden-aprobacion-metricas { gap: 7px; }
+  #ordenesGuardadas .orden-aprobacion-metrica { padding: 9px 10px; }
 }
